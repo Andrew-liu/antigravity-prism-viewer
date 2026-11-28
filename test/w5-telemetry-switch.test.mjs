@@ -365,11 +365,11 @@ test('W5-1 (PR #115 + beta.4 cold-start): standalone chooseQuotaGroupFallback wo
     assert.equal(kids[1], wChip, 'weekly chip must sit second in .bar');
     assert.equal(kids[2], sChip, 'speed chip follows weekly chip');
 
-    // Default telemetryQuotaMode='compact': 5h=91% vs weekly=33% -> only tighter weekly chip is shown in bar
+    // Default telemetryQuotaMode='compact': prefers 5h chip when both 5h and weekly exist
     assert.equal(ctrl.getState().quotaMode, 'compact');
-    assert.equal(fChip.hidden, true, 'compact mode hides looser 5h chip when weekly is tighter');
+    assert.equal(fChip.hidden, false, 'compact mode prefers 5h chip when both 5h and weekly exist');
     assert.equal(sr.getElementById('five-balance').textContent, '91%');
-    assert.equal(wChip.hidden, false, 'compact mode shows tighter weekly chip');
+    assert.equal(wChip.hidden, true, 'compact mode hides weekly chip when 5h is available');
     assert.equal(sr.getElementById('week-balance').textContent, '33%');
     assert.equal(wChip.getAttribute('data-warn'), '1', '<=35% must set data-warn="1"');
     assert.ok((wChip.getAttribute('title') || '').includes('Wk 33%'));
@@ -409,7 +409,7 @@ test('W5-1 (PR #115 + beta.4 cold-start): standalone chooseQuotaGroupFallback wo
     assert.equal(wChip.hidden, true);
     assert.equal(sr.getElementById('context-week-quota').textContent, '—');
 
-    // When __agCsUsageCore IS loaded later, delegate to it first (Argon: 5h=77%, weekly=55% -> compact shows weekly 55%)
+    // When __agCsUsageCore IS loaded later, delegate to it first (Argon: 5h=77%, weekly=55% -> compact prefers 5h 77%)
     let usageCoreCalls = 0;
     env.win.__agCsUsageCore = {
       chooseQuotaGroup(gs, m) {
@@ -421,8 +421,8 @@ test('W5-1 (PR #115 + beta.4 cold-start): standalone chooseQuotaGroupFallback wo
     assert.ok(usageCoreCalls >= 1, 'must prefer __agCsUsageCore.chooseQuotaGroup when available');
     assert.equal(sr.getElementById('five-balance').textContent, '77%');
     assert.equal(sr.getElementById('week-balance').textContent, '55%');
-    assert.equal(fChip.hidden, true);
-    assert.equal(wChip.hidden, false);
+    assert.equal(fChip.hidden, false);
+    assert.equal(wChip.hidden, true);
   } finally {
     ctrl.destroy();
   }
@@ -707,29 +707,34 @@ test('W6-Footer-UX: decoupled footerTier/barTier 6-tier layout, compact vs both 
     resizeTo(1120);
     assert.equal(bar.getAttribute('data-wide'), '1');
 
-    // 720px (primary width 660-879px): outer stays '0' (model name intact!), bar enters tier '1' (hides speed & sub-badge)
+    // 720px (>= 420px): outer stays '0' and bar stays '0' (keeps 5h, TPS, cache, context visible)
     resizeTo(720);
     assert.equal(env.footer.getAttribute('data-t'), '0', '720px outer footer must stay data-t="0" so model name never truncates');
-    assert.equal(bar.getAttribute('data-t'), '1', '720px bar must enter tier 1 to hide tok/s and sub-badge');
+    assert.equal(bar.getAttribute('data-t'), '0', '720px bar stays tier 0 to keep 5h quota, TPS, cache, and context visible');
     assert.equal(bar.getAttribute('data-wide'), null);
 
-    // 600px (530-659px): outer still '0', bar enters '1 2' (also hides cache)
-    resizeTo(600);
-    assert.equal(env.footer.getAttribute('data-t'), '0');
-    assert.equal(bar.getAttribute('data-t'), '1 2');
-
-    // 480px (440-529px): outer STILL '0' (model name intact!), bar enters '1 2 3' (hides quota, keeps 88% ring)
-    resizeTo(480);
-    assert.equal(env.footer.getAttribute('data-t'), '0', '480px outer footer must still stay data-t="0"');
-    assert.equal(bar.getAttribute('data-t'), '1 2 3');
-
-    // 400px (360-439px): outer folds model name ('1'), bar enters '1 2 3 4'
+    // 400px (380-419px): outer folds model name ('1'), bar enters tier '1' (hides speed & sub-badge)
     resizeTo(400);
     assert.equal(env.footer.getAttribute('data-t'), '1');
+    assert.equal(bar.getAttribute('data-t'), '1');
+
+    // 360px (340-379px): outer stays '1', bar enters '1 2' (also hides cache)
+    resizeTo(360);
+    assert.equal(env.footer.getAttribute('data-t'), '1');
+    assert.equal(bar.getAttribute('data-t'), '1 2');
+
+    // 320px (300-339px): outer folds model+permissions ('1 2'), bar enters '1 2 3' (hides quota, keeps ring)
+    resizeTo(320);
+    assert.equal(env.footer.getAttribute('data-t'), '1 2');
+    assert.equal(bar.getAttribute('data-t'), '1 2 3');
+
+    // 280px (260-299px): bar enters '1 2 3 4'
+    resizeTo(280);
+    assert.equal(env.footer.getAttribute('data-t'), '1 2');
     assert.equal(bar.getAttribute('data-t'), '1 2 3 4');
 
-    // 340px (<360px): outer folds model+permissions ('1 2'), bar enters '1 2 3 4 5' (26px pill)
-    resizeTo(340);
+    // 240px (<260px): outer folds model+permissions ('1 2'), bar enters '1 2 3 4 5' (26px pill)
+    resizeTo(240);
     assert.equal(env.footer.getAttribute('data-t'), '1 2');
     assert.equal(bar.getAttribute('data-t'), '1 2 3 4 5');
 

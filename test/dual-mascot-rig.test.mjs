@@ -1009,8 +1009,11 @@ test('Issue #1 & perf guard: dual mascots (cat + clawd) track side-panel push/dr
   const callsAfterInit = rectCalls;
   ftRoCb([{ contentRect: { width: 610 } }]);
   assert.equal(ftAttrs.get('data-t'), '0');
+  assert.equal(barAttrs.get('data-t'), '0');
+  ftRoCb([{ contentRect: { width: 370 } }]);
+  assert.equal(ftAttrs.get('data-t'), '1');
   assert.equal(barAttrs.get('data-t'), '1 2');
-  ftRoCb([{ contentRect: { width: 340 } }]);
+  ftRoCb([{ contentRect: { width: 250 } }]);
   assert.equal(ftAttrs.get('data-t'), '1 2');
   assert.equal(barAttrs.get('data-t'), '1 2 3 4 5');
   assert.equal(rectCalls, callsAfterInit, 'ResizeObserver path must use contentRect.width with 0 getBoundingClientRect reflows');
@@ -1329,7 +1332,7 @@ test('Red-team regressions: wide rebound (reducedMotion=false), narrower restore
 
     // Simulate SPA conversation switch: old footer detached, new footer + fresh external bar mounted
     activeFt.isConnected = false;
-    const newFt = mkFt(340);
+    const newFt = mkFt(250);
     const newBar = mkExtBar('ag-pulse-status-bar-2');
     activeFt = newFt;
     activeBar = newBar;

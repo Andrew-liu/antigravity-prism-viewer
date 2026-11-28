@@ -799,7 +799,7 @@ test('P0-2 pulse inline-fallback: tierRo uses entry.contentRect.width without ex
   assert.equal(footer.getAttribute('data-t'), '0');
 
   // Verify narrow width transitions outer footer to '1 2' and inner bar to tier 5 ('1 2 3 4 5'), and 0-width entry skips getBoundingClientRect
-  roCb([{ target: footer, contentRect: { width: 300, height: 32 } }]);
+  roCb([{ target: footer, contentRect: { width: 250, height: 32 } }]);
   env.flushRafs(16);
   assert.equal(footer.getAttribute('data-t'), '1 2');
   const mountedBar = sb.__agPrismTelemetry.getPrimaryBar();

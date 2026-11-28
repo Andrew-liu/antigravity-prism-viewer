@@ -1919,12 +1919,12 @@ test('inline-fallback renders 5h and weekly quota chips in composer bar, hides u
     assert.equal(barChildren[1], wChip, 'weekly quota chip sits before speed chip');
     assert.equal(barChildren[2], sChip);
 
-    // Default compact mode picks the tighter window (weekly 34% < 5h 92%) while detail card shows both
-    assert.equal(fChip.hidden, true, 'default compact mode hides looser 5h chip when weekly is tighter');
+    // Default compact mode prefers the 5h window when both 5h and weekly exist while detail card shows both
+    assert.equal(fChip.hidden, false, 'default compact mode prefers 5h chip when both 5h and weekly are available');
     assert.equal(sr.getElementById('five-balance').textContent, '92%');
     assert.equal(fChip.getAttribute('data-warn'), null);
 
-    assert.equal(wChip.hidden, false);
+    assert.equal(wChip.hidden, true, 'default compact mode hides weekly chip when 5h is available');
     assert.equal(sr.getElementById('week-balance').textContent, '34%');
     assert.equal(wChip.getAttribute('data-warn'), '1', '<= 35% must mark data-warn="1"');
     assert.ok((wChip.getAttribute('title') || '').includes('周 34%'));
