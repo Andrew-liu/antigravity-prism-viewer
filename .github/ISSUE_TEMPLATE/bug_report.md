@@ -8,7 +8,7 @@ labels: bug
 ## Environment / 运行环境
 - **OS & Version**: (e.g., Windows 11 24H2 / macOS 15.1 / Ubuntu 24.04)
 - **Antigravity Version**:
-- **Antigravity Prism Viewer Version**: `v2.0.0`
+- **Antigravity Prism Viewer Version**: `v2.0.1`
 - **Installation Method**: (`install.ps1` / `install.sh` / `node tools/install-plugin.cjs`)
 
 ## Steps to Reproduce / 复现步骤

@@ -5,6 +5,22 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.1] - 2026-11-29
+
+> **Antigravity Prism Viewer `v2.0.1`（交互精修、300Hz 热路径与稳定性增强版）**：修复实机交互细节、合入上游 P0 与 300Hz A 类性能优化，并完善 Windows `agy` CLI 状态栏与开源合规细节。
+
+### 新增与交互优化
+- **思考流光输入框与设置页分区重构**：移植 `WhiteBr1ck/agy-powertools` 思考中输入框动态流光边框特效（WebGL2 + SVG 降级），重构设置面板为清晰的功能分区，将四项浅/深对照配色收口至设置页，并移除与全屏大盘重复的独立大盘按钮及侧栏统计。
+- **底部四图标明暗切换自适应**：新增 `themeObserver` 与 `ui-runtime` 主题同步联动，系统浅色/深色切换时底部四图标与悬浮卡对比度及四项配色瞬时自动刷新，无需重新选配风格；同步修复数值右对齐与悬停卡片防闪烁。
+- **全屏光学统计大盘体验加固**：顶部避让 `30px` Windows 原生标题栏（消除右上角 `— □ ×` 压边）、修复「请求与缓存异常」表格容器高度与无限滚动分页、对齐「模型用量」表格数值列并消除切 Tab 闪烁。
+
+### 关键修复与 300Hz 性能优化
+- **会话回底自动刷新修复**：豁免宿主脱离队尾的 `[data-testid="detached-window-spacer"]` 分页缓冲容器；点击回底按钮时脱离态直接放行宿主原生 `reattach()`，平滑滑行完成后回调宿主 React `onClick` 确保 `isFollowing` 稳定恢复为 `true`。
+- **桌宠 7 层叠叠乐像素贴合校准**：按主宠/鲸鱼/迷你蟹脚底基准线与动态姿态（`stand` / `squash` / `loaf` / `sleep`）头顶高度实时计算层间步进，消除大宠压头与小宠悬空，并彻底清除叠叠乐半空阴影条。
+- **Windows `agy` CLI 状态栏报错修复**：当 Windows `node.exe` 路径含空格（如 `C:\Program Files\nodejs\node.exe`）时改为生成无引号 `node <scriptPath>`，避免 `agy` CLI（Go `cmd /C`）将双引号转义为 `\"` 导致启动报错。
+- **上游 P0 修复与 300Hz A 类热路径优化**：移除 `.xterm` 字体强覆写恢复终端 Nerd Font 图标、区分侧栏选中与后台运行行高亮、解耦 Orchestrator 晶柱与 `composerRestyle`、消除地平线 8-bit 色带、加固 `telemetry-scope` 竞态与统一 Gemini 配额池归类；引入 `dom-bus` 定时器复用与 `replayRecords`、`ripple-core` `TANH_LUT`/平方斜率早退、`prism-rim-canvas` 渐变缓存、`conv-aura` 稳态流式缓存及 `slider-coexist` 统一总线订阅。
+- **开源合规与文档重构**：统一面向用户的品牌文案与 GPL-3.0 §5(a) 文件修改声明，重构中英文 README（置顶动态效果演示与 52 周热力图预览）。
+
 ## [2.0.0] - 2026-11-29
 
 > **Antigravity Prism Viewer `v2.0.0`（纯 UI 与用量统计大盘重构版）**：从 `RMvdesi/obsidian-prism` Fork 并执行大刀阔斧聚焦重构，**严格承诺零模型/Harness 干预**（0 `hooks.json`、0 MCP 工具注入、0 Prompt/规则注入、0 宿主 `app.asar`/`state.vscdb` 改动）。
