@@ -19,11 +19,6 @@ const {
   DAEMON_SHUTDOWN_SIGNALS,
   registerDaemonShutdownSignals,
 } = await import('../sidecars/daemon/main.mjs');
-const {
-  readLinuxEnvDGoMemLimit,
-  resolveLinuxHostExecutable,
-  launchHostWithCdpFlag,
-} = await import('../sidecars/daemon/conversation-archive.mjs');
 
 function makeTempDir(prefix = 'obsidian-prism-linux-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -523,57 +518,6 @@ test('Daemon SIGHUP shutdown hook triggers stop(false) with re-entrancy guard', 
   }
 });
 
-test('conversation-archive Linux launchHostWithCdpFlag resolves binary and reloads valid GOMEMLIMIT only', () => {
-  const tmpRoot = makeTempDir();
-  try {
-    const confDir = path.join(tmpRoot, '.config', 'environment.d');
-    fs.mkdirSync(confDir, { recursive: true });
-    const confPath = path.join(confDir, '90-obsidian-prism-gomemlimit.conf');
-    fs.writeFileSync(confPath, 'GOMEMLIMIT=3GiB\n', 'utf8');
-
-    assert.equal(readLinuxEnvDGoMemLimit({ homeDir: tmpRoot }), '3GiB');
-
-    const detected = resolveLinuxHostExecutable('', {
-      homeDir: tmpRoot,
-      existsSync: (p) => p === '/opt/Antigravity/antigravity',
-    });
-    assert.equal(detected, '/opt/Antigravity/antigravity');
-
-    let launched = null;
-    const ok = launchHostWithCdpFlag('', 'linux', {
-      homeDir: tmpRoot,
-      env: { PATH: '/usr/bin', ELECTRON_RUN_AS_NODE: '1' },
-      existsSync: (p) => p === '/usr/share/antigravity/antigravity',
-      spawnFn(exe, args, opts) {
-        launched = { exe, args, opts };
-        return { pid: 54321, on() {}, unref() {} };
-      },
-    });
-    assert.equal(ok, true);
-    assert.equal(launched.exe, '/usr/share/antigravity/antigravity');
-    assert.deepEqual(launched.args, ['--remote-debugging-port=0']);
-    assert.equal(launched.opts.env.GOMEMLIMIT, '3GiB');
-    assert.equal(launched.opts.env.ELECTRON_RUN_AS_NODE, undefined);
-
-    // Malicious GOMEMLIMIT line must be rejected and NOT injected
-    fs.writeFileSync(confPath, 'GOMEMLIMIT=3GiB$(touch /tmp/bad)\n', 'utf8');
-    let launchedBad = null;
-    launchHostWithCdpFlag('/custom/antigravity', 'linux', {
-      homeDir: tmpRoot,
-      env: { PATH: '/usr/bin' },
-      existsSync: (p) => p === '/custom/antigravity',
-      spawnFn(exe, args, opts) {
-        launchedBad = { exe, args, opts };
-        return { pid: 54322, on() {}, unref() {} };
-      },
-    });
-    assert.equal(launchedBad.exe, '/custom/antigravity');
-    assert.equal(launchedBad.opts.env.GOMEMLIMIT, undefined);
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
-  }
-});
-
 test('installPlugin / uninstallPlugin Linux branch: case-sensitive paths, managed launcher, shadow copy, and watcher detection', async () => {
   assert.equal(installer.pathsEqual('/tmp/Obsidian', '/tmp/obsidian', 'linux'), false);
   assert.equal(installer.pathsEqual('/tmp/Obsidian', '/tmp/Obsidian', 'linux'), true);
@@ -709,7 +653,6 @@ test('style.css Antigravity 2.29.1 selectors, zero :has(), ASCII-only, Ch1 budge
     'style.css',
     'cdp.js',
     'sidecars/daemon/main.mjs',
-    'sidecars/daemon/conversation-archive.mjs',
     'tools/install-plugin.cjs',
     '.github/workflows/release.yml',
     'test/v108-linux-support.test.mjs',

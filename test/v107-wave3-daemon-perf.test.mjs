@@ -19,11 +19,6 @@ import {
   LATEST_RELEASE_API,
 } from '../sidecars/daemon/update-service.mjs';
 import { discoverLocalConversations } from '../vendor/pulse-dashboard/sidecars/panel/local-conversations.mjs';
-import {
-  scanConversationStorage,
-  scanConversationStorageAsync,
-  saveCatalogIndex,
-} from '../sidecars/daemon/conversation-archive.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -773,7 +768,6 @@ test('Wave3 P2-6a & P2-6b: discoverLocalConversations bounded concurrency + mtim
     }
     // Non-GUID noise file should be safely ignored
     fs.writeFileSync(path.join(convDir, 'not-a-guid.db'), 'ignored');
-    saveCatalogIndex(archiveDir, summaries);
 
     // 1) P2-6a: discoverLocalConversations returns all 40 with mtimeMs matching disk & stable readSignature
     const disc1 = await discoverLocalConversations({ host: 'app', home: tmpHome });
@@ -791,31 +785,6 @@ test('Wave3 P2-6a & P2-6b: discoverLocalConversations bounded concurrency + mtim
       assert.ok(Math.abs(item.mtimeMs - expected) < 2, `Expected mtimeMs (${item.mtimeMs}) close to stat (${expected})`);
       assert.equal(await item.readSignature(), item.signature);
     }
-
-    // 2) P2-6b: scanConversationStorageAsync matches sync scanConversationStorage strictly
-    const scanOpts = {
-      convDir,
-      archiveDir,
-      subagentMaxAgeHours: 6,
-      mainMaxAgeDays: 10,
-      keepRecentMain: 4,
-      excludeIds: [ids[3]],
-      now,
-    };
-    const syncReport = scanConversationStorage(scanOpts);
-    const asyncReport = await scanConversationStorageAsync(scanOpts);
-    assert.deepEqual(asyncReport, syncReport, 'scanConversationStorageAsync must produce identical output to sync scanConversationStorage');
-    assert.equal(asyncReport.conversationCount, 40);
-    assert.equal(asyncReport.mainCount, 16);
-    assert.equal(asyncReport.subagentCount, 16);
-    assert.equal(asyncReport.unknownCount, 8);
-    assert.ok(asyncReport.archivableSubagentCount > 0);
-    assert.ok(asyncReport.archivableOldMainCount > 0);
-
-    // Also verify with explicit inline summaries override
-    const syncInline = scanConversationStorage({ ...scanOpts, summaries });
-    const asyncInline = await scanConversationStorageAsync({ ...scanOpts, summaries });
-    assert.deepEqual(asyncInline, syncInline);
   } finally {
     fs.rmSync(tmpHome, { recursive: true, force: true });
   }

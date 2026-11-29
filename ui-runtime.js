@@ -99,7 +99,7 @@ for (const [bKey, sKey] of BOOL_ALIAS_PAIRS) { const v = out[bKey] !== undefined
 out.placeholderStyle = out.promptStyle = (out.placeholderStyle ?? out.promptStyle) === 'host' ? 'host' : 'studio';
 out.mascot = out.mascot === 'off' || out.mascot === false ? 'off' : /^(minis|quad(-minis)?|r:[ckdw0-4,+m]+)$/.test(out.mascot) ? out.mascot : 'crab';
 out.convRipple = normConvRipple(out.convRipple);
-for (const k of ['sidebarCompact', 'codeLigatures', 'autoArchiveOnExit', 'ignoreReducedMotion']) out[k] = out[k] === true || out[k] === 'on';
+for (const k of ['sidebarCompact', 'codeLigatures', 'ignoreReducedMotion']) out[k] = out[k] === true || out[k] === 'on';
 for (const k of ['sidebarNavFold', 'autoUpdate']) out[k] = out[k] === 'on' || out[k] === true ? 'on' : 'off';
 out.smoothCaret = out.smoothCaret === undefined ? true : out.smoothCaret !== false && out.smoothCaret !== 'off';
 out.accentTone = pickOf(out.accentTone, 'follow|cobalt|iris|amber|mono', 'follow');
@@ -125,7 +125,7 @@ if ('performanceMode' in patch) patch.performanceMode = normPerfMode(patch.perfo
 for (const [a, b] of [['language', 'lang'], ['placeholderStyle', 'promptStyle']]) if (a in patch) patch[b] = patch[a]; else if (b in patch) patch[a] = patch[b];
 for (const [bKey, sKey] of BOOL_ALIAS_PAIRS) if (bKey in patch || sKey in patch) { const on = (bKey in patch ? patch[bKey] : patch[sKey]) !== false && (bKey in patch ? patch[bKey] : patch[sKey]) !== 'off'; patch[bKey] = on; patch[sKey] = on ? 'on' : 'off'; }
 if ('convRipple' in patch) patch.convRipple = normConvRipple(patch.convRipple);
-for (const k of ['sidebarCompact', 'codeLigatures', 'autoArchiveOnExit', 'ignoreReducedMotion']) if (typeof patch[k] === 'string') patch[k] = patch[k] === 'on' || patch[k] === 'true';
+for (const k of ['sidebarCompact', 'codeLigatures', 'ignoreReducedMotion']) if (typeof patch[k] === 'string') patch[k] = patch[k] === 'on' || patch[k] === 'true';
 if (typeof patch.smoothCaret === 'string') patch.smoothCaret = patch.smoothCaret !== 'off' && patch.smoothCaret !== 'false';
 for (const k of ONOFF_STR_KEYS) if (typeof patch[k] === 'boolean') patch[k] = patch[k] ? 'on' : 'off';
 return patch;

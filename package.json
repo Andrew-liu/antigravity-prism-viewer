@@ -36,7 +36,6 @@
     "watch": "node inject.js --watch",
     "daemon": "node sidecars/daemon/main.mjs",
     "remove": "node remove.js",
-    "install:plugin": "node tools/install-plugin.cjs --install",
-    "archive:conversations": "node sidecars/daemon/conversation-archive.mjs"
+    "install:plugin": "node tools/install-plugin.cjs --install"
   }
 }

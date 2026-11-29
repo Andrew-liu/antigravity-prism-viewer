@@ -89,6 +89,12 @@ const DEFAULT_OBSOLETE_PATHS = Object.freeze([
   'vendor/periodic-picker/oled-cyber-screen.js',
   'vendor/periodic-picker/pbr-grain-assets.js',
   'vendor/periodic-picker/audio-fx.js',
+  // v2.0.0 精简退役运维模块（会话归档与 GOMEMLIMIT，坚守纯外观与只读统计边界）
+  'sidecars/daemon/conversation-archive.mjs',
+  'sidecars/daemon/gomemlimit-service.mjs',
+  'sidecars/daemon/storage-guard-ui.mjs',
+  'src/daemon/storage-guard-actions.mjs',
+  'src/daemon/storage-guard-coordinator.mjs',
 ]);
 const ATOMIC_UPGRADE_RETRY_BACKOFFS_MS = Object.freeze([100, 250, 500]);
 

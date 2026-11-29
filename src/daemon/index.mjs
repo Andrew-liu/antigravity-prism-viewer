@@ -107,10 +107,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       updateCheckInitialDelayMs = 45000,
       updateCheckIntervalMs = 6 * 60 * 60 * 1000,
       enableAutoUpdateTimer = true,
-      storageGuardStatePath = null,
-      storageGuardInitialDelayMs = 35000,
-      storageGuardIntervalMs = 300000,
-      enableStorageGuardTimer = true,
       silent = false,
       quotaCooldownNow = null,
       pendingRunInBgMarkerPath = '',
@@ -198,7 +194,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       redact: (t) => this._redactSensitiveText(t),
       resolveTelemetryDataDir: () => this.telemetrySubsystem.resolveDataDir(),
       onTelemetryDisabled: () => this.telemetrySubsystem.releaseIdle(true),
-      onAutoArchiveSettingChanged: () => this.updateStorageSubsystem.invalidateStorageHealthCache(),
       onConfigRefreshed: (cfg) => this.updateStorageSubsystem.syncUpdateServiceChannel(cfg),
       getMethodOverride: getOwnMethod,
       invokeRebuildBundle: (o) => this.rebuildBundle(o),
@@ -217,10 +212,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       updateCheckInitialDelayMs,
       updateCheckIntervalMs,
       enableAutoUpdateTimer,
-      storageGuardStatePath,
-      storageGuardInitialDelayMs,
-      storageGuardIntervalMs,
-      enableStorageGuardTimer,
       getCdp,
       isRunning: () => this.daemonLoop.running,
       log: (m) => this.log(m),
@@ -409,23 +400,7 @@ export class PrismDaemon extends PrismDaemonCompatBase {
   _buildCombinedUpdateStatus(o) { return this._s().updateStorageSubsystem.buildCombinedUpdateStatus(o); }
   runUpdateCheck(o) { return this._s().updateStorageSubsystem.runUpdateCheck(o); }
   executeRepoAction(r, s) { return this._s().updateStorageSubsystem.executeRepoAction(r, s); }
-  _getAutoArchiveOnExitSetting() { return this._s().updateStorageSubsystem.getAutoArchiveOnExitSetting(); }
-  _readStorageGuardState() { return this._s().updateStorageSubsystem.readStorageGuardState(); }
-  _writeStorageGuardState(p) { return this._s().updateStorageSubsystem.writeStorageGuardState(p); }
-  _rememberVisibleMainIds(ids) { return this._s().updateStorageSubsystem.rememberVisibleMainIds(ids); }
-  _collectArchiveExtraSignals(c, v, e) { return this._s().updateStorageSubsystem.collectArchiveExtraSignals(c, v, e); }
-  _flushCatalogIndexFromMemory(a, c, d) { return this._s().updateStorageSubsystem.flushCatalogIndexFromMemory(a, c, d); }
-  _checkActiveHostIdleState(o) { return this._s().updateStorageSubsystem.checkActiveHostIdleState(o); }
-  _snapshotUsageBeforeArchive(c, o) { return this._s().updateStorageSubsystem.snapshotUsageBeforeArchive(c, o); }
-  _resolveCdpQuitTarget(o) { return this._s().updateStorageSubsystem.resolveCdpQuitTarget(o); }
-  _handleStorageAction(a, o, r) { return this._s().updateStorageSubsystem.handleStorageAction(a, o, r); }
-  _handleRestoreArchiveAction(r, o) { return this._s().updateStorageSubsystem.handleRestoreArchiveAction(r, o); }
-  _handleStorageSnoozeAction(r) { return this._s().updateStorageSubsystem.handleStorageSnoozeAction(r); }
-  _handleGoMemLimitAction(a, r) { return this._s().updateStorageSubsystem.handleGoMemLimitAction(a, r); }
   _handleAddonsAction(a, r) { return this._s().updateStorageSubsystem.handleAddonsAction(a, r); }
-  _resolveStorageGuardLanguage(e, c, o) { return this._s().updateStorageSubsystem.resolveStorageGuardLanguage(e, c, o); }
-  _checkStorageGuardAndNotify(o) { return this._s().updateStorageSubsystem.checkStorageGuardAndNotify(o); }
-  _maybeRunAutoArchiveOnExit(o) { return this._s().updateStorageSubsystem.maybeRunAutoArchiveOnExit(o); }
   _handleUninstallAction(r) { return this._s().updateStorageSubsystem.handleUninstallAction(r); }
 
   _isRelaunchGuardAllowed() { return this._s().relaunchGuard.isRelaunchGuardAllowed(); }

@@ -239,28 +239,8 @@ export class PrismDaemonCompatBase {
   set _updateCheckInFlight(v) { this._s().updateStorageSubsystem._updateCheckInFlight = v; }
   get _updateCheckInFlightChannel() { return this._s().updateStorageSubsystem._updateCheckInFlightChannel; }
   set _updateCheckInFlightChannel(v) { this._s().updateStorageSubsystem._updateCheckInFlightChannel = v; }
-  get _storageHealthCache() { return this._s().updateStorageSubsystem._storageHealthCache; }
-  set _storageHealthCache(v) { this._s().updateStorageSubsystem._storageHealthCache = v; }
-  get _storageHealthAt() { return this._s().updateStorageSubsystem._storageHealthAt; }
-  set _storageHealthAt(v) { this._s().updateStorageSubsystem._storageHealthAt = v; }
-  get _storageGuardStateFile() { return this._s().updateStorageSubsystem._storageGuardStateFile; }
-  set _storageGuardStateFile(v) { this._s().updateStorageSubsystem._storageGuardStateFile = v; }
-  get _storageGuardBannerShownAt() { return this._s().updateStorageSubsystem._storageGuardBannerShownAt; }
-  set _storageGuardBannerShownAt(v) { this._s().updateStorageSubsystem._storageGuardBannerShownAt = v; }
-  get _lastStorageIndexRefreshAt() { return this._s().updateStorageSubsystem._lastStorageIndexRefreshAt; }
-  set _lastStorageIndexRefreshAt(v) { this._s().updateStorageSubsystem._lastStorageIndexRefreshAt = v; }
-  get _lastVisibleMainIds() { return this._s().updateStorageSubsystem._lastVisibleMainIds; }
-  set _lastVisibleMainIds(v) { this._s().updateStorageSubsystem._lastVisibleMainIds = v; }
   get _sawLiveHost() { return this._s().updateStorageSubsystem._sawLiveHost; }
   set _sawLiveHost(v) { this._s().updateStorageSubsystem._sawLiveHost = v; }
-  get _autoArchiveExitRan() { return this._s().updateStorageSubsystem._autoArchiveExitRan; }
-  set _autoArchiveExitRan(v) { this._s().updateStorageSubsystem._autoArchiveExitRan = v; }
-  get _autoArchiveInFlight() { return this._s().updateStorageSubsystem._autoArchiveInFlight; }
-  set _autoArchiveInFlight(v) { this._s().updateStorageSubsystem._autoArchiveInFlight = v; }
-  get _archiveActionInFlight() { return this._s().updateStorageSubsystem._archiveActionInFlight; }
-  set _archiveActionInFlight(v) { this._s().updateStorageSubsystem._archiveActionInFlight = v; }
-  get _archiveScheduledAt() { return this._s().updateStorageSubsystem._archiveScheduledAt; }
-  set _archiveScheduledAt(v) { this._s().updateStorageSubsystem._archiveScheduledAt = v; }
   get _isUninstalling() { return this._s().updateStorageSubsystem._isUninstalling; }
   set _isUninstalling(v) { this._s().updateStorageSubsystem._isUninstalling = v; }
 

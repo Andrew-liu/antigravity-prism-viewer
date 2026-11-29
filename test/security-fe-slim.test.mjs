@@ -781,38 +781,9 @@ test('settings-panel persists active sub-tab, localizes Conversation DB Health a
     assert.equal(sec.querySelector('[data-ag-cs-group="modules"]').hidden, false, 'Modules group must remain visible on reopen');
     assert.equal(sec.querySelector('[data-ag-cs-group="appearance"]').hidden, true, 'Non-Modules groups must stay hidden when Modules subtab is restored');
 
-    // 2) Storage health & archive UI uses 3-locale i18n-locales entries and __agPrismRepoBridge
-    const requiredStorageKeys = [
-      'storageHealthTitle',
-      'storageHealthIdle',
-      'storageArchiveBtn',
-      'storageOk',
-      'storageWarn',
-      'storageSummaryTpl',
-      'storageReadyTpl',
-    ];
-    for (const lang of ['zh-CN', 'zh-TW', 'en']) {
-      const ui = i18nLocales.getUiStrings(lang);
-      for (const k of requiredStorageKeys) {
-        assert.ok(typeof ui[k] === 'string' && ui[k].trim().length > 0, `Missing ${k} for ${lang}`);
-      }
-      state.language = lang;
-      sec.remove();
-      mount();
-      sec = doc.getElementById(settingsPanel.SETTINGS_SEC_ID);
-      const chip = sec.querySelector('[data-ag-cs-storage-status]');
-      const archiveBtn = sec.querySelector('[data-ag-cs-storage-archive="1"]');
-      assert.equal(archiveBtn.textContent, ui.storageArchiveBtn, `Archive button must localize for ${lang}`);
-      await new Promise((r) => setTimeout(r, 10));
-      assert.equal(chip.getAttribute('data-status'), 'warn');
-      assert.ok(chip.textContent.includes(ui.storageWarn), `Health chip must include localized warn copy for ${lang}: ${chip.textContent}`);
-
-      archiveBtn.click();
-      await new Promise((r) => setTimeout(r, 10));
-      assert.equal(chip.getAttribute('data-status'), 'updated');
-      assert.ok(chip.textContent.includes('/tmp/archive-subagents.sh'), `Ready chip must display script path for ${lang}`);
-    }
-    assert.ok(repoActions.includes('storage-health') && repoActions.includes('prepare-archive'), 'Storage actions must route through __agPrismRepoBridge');
+    // 2) Verify retired Conversation DB Health / Archive / GOMEMLIMIT UI stays absent and repo bridge has no duplicate pending queue
+    assert.equal(sec.querySelector('[data-ag-cs-storage-status]'), null, 'Retired storage health chip must not mount');
+    assert.equal(sec.querySelector('[data-ag-cs-gomemlimit-box]'), null, 'Retired GOMEMLIMIT controls must not mount');
 
     const spSrc = fs.readFileSync(path.join(ROOT, 'settings-panel.js'), 'utf8');
     assert.equal(spSrc.includes('localRepoPending'), false, 'Duplicate localRepoPending RPC bridge must be removed from settings-panel.js');

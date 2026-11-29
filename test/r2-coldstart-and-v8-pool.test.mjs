@@ -12,7 +12,6 @@ import { PrismDaemon } from '../sidecars/daemon/main.mjs';
 import { DaemonLogger } from '../src/daemon/logger.mjs';
 import { putUsageDiskCache, flushUsageDiskCache } from '../src/daemon/telemetry-cache.mjs';
 import { resolveSafeWatchDir } from '../src/daemon/daemon-loop.mjs';
-import { handleStorageAction } from '../src/daemon/storage-guard-actions.mjs';
 import { HOST_FSM_STATES, ENTRY_FSM_STATES } from '../src/daemon/session-fsm.mjs';
 
 const require = createRequire(import.meta.url);
@@ -393,45 +392,6 @@ test('R2 Task 5: 24h zero-footprint residency (telemetry dirty-diff, poll backof
       healthyStreak: 3,
     });
     assert.ok(daemon.daemonLoop._computeNextPollDelayMs() >= 15000, 'Healthy subscribed windows must back off to 15-30s');
-
-    // 3) storage-guard-actions storage-health 无新对话变动指数退避至 15-30min
-    const convDir = path.join(tmpDir, 'conversations');
-    const archiveDir = path.join(tmpDir, 'archive');
-    fs.mkdirSync(convDir, { recursive: true });
-    fs.mkdirSync(archiveDir, { recursive: true });
-    let scanProbeNow = 1000000000;
-    const updMock = {
-      rootDir: ROOT,
-      _storageGuardStateFile: path.join(tmpDir, 'guard-state.json'),
-      getCdp: () => cdp,
-      getSessions: () => new Map(),
-      telemetry: {
-        getWarmReaderSummaries: () => ({}),
-        ensureLsClient: async () => ({ call: async () => ({}) }),
-        beginActivity() {},
-        endActivity() {},
-        getDiscoveredSubagents: () => new Map(),
-        getStoreSessions: () => new Map(),
-      },
-      invalidateStorageHealthCache() { this._storageHealthCache = null; this._storageHealthAt = 0; },
-    };
-    const r1 = await handleStorageAction(updMock, 'storage-health', { convDir, archiveDir, now: scanProbeNow, lsMemoryMb: 120 });
-    assert.equal(r1.ok, true);
-    assert.equal(r1.warn, false);
-    // 6 分钟后（首次过 5min，重新扫描一次确认 convDir 未变 -> idleStreak 升为 1 -> TTL 翻倍为 10min）
-    scanProbeNow += 6 * 60 * 1000;
-    await handleStorageAction(updMock, 'storage-health', { convDir, archiveDir, now: scanProbeNow, lsMemoryMb: 120 });
-    assert.equal(updMock._storageHealthIdleStreak, 1);
-    // 再过 11 分钟（确认仍未变 -> idleStreak 升为 2 -> TTL 升为 20min）
-    scanProbeNow += 11 * 60 * 1000;
-    await handleStorageAction(updMock, 'storage-health', { convDir, archiveDir, now: scanProbeNow, lsMemoryMb: 120 });
-    assert.equal(updMock._storageHealthIdleStreak, 2);
-    // 再过 16 分钟（< 20min 退避 TTL -> 直接命中缓存不重新扫描！）
-    const cachedAtBefore = updMock._storageHealthAt;
-    scanProbeNow += 16 * 60 * 1000;
-    const rCached = await handleStorageAction(updMock, 'storage-health', { convDir, archiveDir, now: scanProbeNow, lsMemoryMb: 120 });
-    assert.equal(rCached, updMock._storageHealthCache);
-    assert.equal(updMock._storageHealthAt, cachedAtBefore, 'Unchanged convDir must hit exponential backoff cache up to 15-30min');
 
     // 4) logger 高频突发缓冲 + 错误级同步落盘
     const logPath = path.join(tmpDir, 'daemon.log');

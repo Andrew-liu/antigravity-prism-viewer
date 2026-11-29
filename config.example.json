@@ -50,6 +50,5 @@
   "linkTarget": "builtin",
   "hostLocalization": "auto",
   "autoUpdate": "off",
-  "autoArchiveOnExit": false,
   "pollIntervalMs": 2500
 }

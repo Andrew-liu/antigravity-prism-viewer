@@ -154,13 +154,11 @@ async function handleRepoBinding(rpc, entry, payload, executionContextId) {
         : {};
   delete inputPayload._testOverrides;
   delete inputPayload.forceBusy;
-  delete inputPayload.convDir;
-  delete inputPayload.archiveDir;
 
   const passthroughKeys = [
     'confirm', 'purgeData', 'force', 'manual', 'version',
-    'value', 'batchName', 'batch', 'lang', 'mode', 'oldMain', 'hours', 'listOnly',
-    'autoArchiveOnExit', 'addonId', 'manifestUrl', 'expectedManifestSha256',
+    'value', 'lang', 'mode',
+    'addonId', 'manifestUrl', 'expectedManifestSha256',
   ];
   for (const k of passthroughKeys) {
     if (inputPayload[k] === undefined && parsed?.[k] !== undefined) inputPayload[k] = parsed[k];

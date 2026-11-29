@@ -608,51 +608,38 @@ test('#209 Windows zero-PowerShell/zero-WMI discoverProcesses via native tasklis
   assert.equal(portCalls.some((c) => /powershell|pwsh/i.test(c.bin)), false, 'discoverWindowsPorts must NEVER invoke PowerShell');
 });
 
-test('PR #19: isMainEntry handles Windows Junction / symlinked CLI entrypoints in main.mjs & conversation-archive.mjs', async () => {
+test('PR #19: isMainEntry handles Windows Junction / symlinked CLI entrypoints in main.mjs', async () => {
   const fs = await import('node:fs');
   const os = await import('node:os');
   const path = await import('node:path');
   const { pathToFileURL, fileURLToPath } = await import('node:url');
-  const { execFileSync } = await import('node:child_process');
   const { isMainEntry: mainIsEntry } = await import('../sidecars/daemon/main.mjs');
-  const { isMainEntry: archiveIsEntry } = await import('../sidecars/daemon/conversation-archive.mjs');
 
   const daemonDir = path.resolve(fileURLToPath(new URL('../sidecars/daemon', import.meta.url)));
   const mainFile = path.join(daemonDir, 'main.mjs');
-  const archiveFile = path.join(daemonDir, 'conversation-archive.mjs');
+  const otherFile = path.join(daemonDir, 'redact.mjs');
   const mainUrl = pathToFileURL(mainFile).href;
-  const archiveUrl = pathToFileURL(archiveFile).href;
 
   const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-pr19-'));
   const linkDir = path.join(tmpBase, 'daemon-link');
   try {
     fs.symlinkSync(daemonDir, linkDir, process.platform === 'win32' ? 'junction' : 'dir');
     const linkedMain = path.join(linkDir, 'main.mjs');
-    const linkedArchive = path.join(linkDir, 'conversation-archive.mjs');
+    const linkedOther = path.join(linkDir, 'redact.mjs');
 
     assert.equal(mainIsEntry(linkedMain, mainFile), true, 'main.mjs isMainEntry must return true for junction/symlinked argv[1]');
     assert.equal(mainIsEntry(linkedMain, mainUrl), true, 'main.mjs isMainEntry must accept file:// moduleUrl');
-    assert.equal(archiveIsEntry(linkedArchive, archiveUrl), true, 'conversation-archive.mjs isMainEntry must return true for junction/symlinked argv[1]');
 
     if (process.platform === 'win32') {
       const flippedDrive = linkedMain.replace(/^([A-Za-z]):/, (_, d) => `${d === d.toUpperCase() ? d.toLowerCase() : d.toUpperCase()}:`);
       assert.equal(mainIsEntry(flippedDrive, mainFile), true, 'Win32 drive-letter casing difference must still match');
-      assert.equal(archiveIsEntry(linkedArchive.toUpperCase(), archiveUrl), true, 'Win32 case-insensitive junction path must match');
     }
 
     // Negative cases
     assert.equal(mainIsEntry('', mainFile), false);
     assert.equal(mainIsEntry(path.join(linkDir, 'non-existent.mjs'), mainFile), false);
-    assert.equal(mainIsEntry(linkedArchive, mainFile), false, 'Different script must not match');
-    assert.equal(archiveIsEntry(linkedMain, archiveUrl), false, 'Different script must not match');
-
-    // End-to-end CLI execution through junction/symlink directory (isolated HOME/USERPROFILE)
-    const cliOut = execFileSync(process.execPath, [linkedArchive, '--list-batches', '--json'], {
-      encoding: 'utf8',
-      timeout: 8000,
-      env: { ...process.env, USERPROFILE: tmpBase, HOME: tmpBase },
-    });
-    assert.deepEqual(JSON.parse(cliOut), [], 'CLI invoked via junction/symlink must enter CLI main branch and output JSON batches');
+    assert.equal(mainIsEntry(linkedOther, mainFile), false, 'Different script must not match');
+    assert.equal(mainIsEntry(otherFile, mainFile), false, 'Different script must not match');
 
     // Security redline preserved in src/daemon/fs-atomic.mjs
     const fsAtomicSrc = fs.readFileSync(path.resolve(daemonDir, '..', '..', 'src', 'daemon', 'fs-atomic.mjs'), 'utf8');
@@ -2102,15 +2089,13 @@ test('Self-referential rootConversationId on main conversations is never misclas
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('Boundary: legacy poisoned { cascadeId: X, subagent: true, parentId: "", rootId: X } is fully healed across usage-core, daemon, and archive catalog', async () => {
+test('Boundary: legacy poisoned { cascadeId: X, subagent: true, parentId: "", rootId: X } is fully healed across usage-core and daemon', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
   const { PrismDaemon } = await import('../sidecars/daemon/main.mjs');
-  const arch = await import('../sidecars/daemon/conversation-archive.mjs');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-self-root-empty-parent-'));
   const cacheFile = path.join(tmpDir, 'usage-cache.json');
-  const archiveDir = path.join(tmpDir, 'archive');
   const nowSec = Math.floor(Date.now() / 1000);
   const dKey = usageCore.homeDayKey(new Date(nowSec * 1000));
   const mainId = '4a5b6c7d-1234-4abc-8def-112233445566';
@@ -2216,15 +2201,6 @@ test('Boundary: legacy poisoned { cascadeId: X, subagent: true, parentId: "", ro
   assert.equal(batchRes.records[0]?.record?.subagent, false);
   assert.equal(batchRes.records[0]?.record?.rootId, undefined);
   daemon._flushUsageDiskCache();
-
-  // 3) conversation-archive: saveCatalogIndex must not persist self-referential parentId/rootId into .last-catalog-index.json
-  arch.saveCatalogIndex(archiveDir, {
-    [mainId]: { summary: 'Main With Self Refs', parentId: mainIdUpper, rootConversationId: mainIdUpper, subagent: true },
-  });
-  const catalogJson = arch.loadCatalogIndex(archiveDir);
-  assert.equal(catalogJson.entries[mainId]?.subagent, false, 'Catalog index must classify self-ref entry as main');
-  assert.equal(catalogJson.entries[mainId]?.parentId, undefined, 'Catalog index must not write self-referential parentId');
-  assert.equal(catalogJson.entries[mainId]?.rootId, undefined, 'Catalog index must not write self-referential rootId');
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

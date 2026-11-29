@@ -1,10 +1,8 @@
 {
   "command": "node",
-  "args": [
-    "main.mjs"
-  ],
+  "args": ["main.mjs"],
   "restart_policy": "always",
-  "display_name": "Obsidian Prism Daemon",
-  "description": "Zero-ASAR live optical UI injection, reload persistence, Git sync bridge, and on-demand telemetry for Obsidian Prism.",
+  "display_name": "Antigravity Prism Viewer Daemon",
+  "description": "Pure optical UI injection and local read-only usage/cache analytics daemon for Antigravity Prism Viewer.",
   "has_web_ui": false
 }

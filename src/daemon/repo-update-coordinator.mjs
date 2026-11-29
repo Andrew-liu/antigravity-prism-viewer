@@ -398,37 +398,6 @@ export async function executeRepoAction(upd, rawInput = {}, secondArg = undefine
           : {};
     rawInput = { ...extra, action: rawInput };
   }
-  if (
-    rawInput?.action === 'storage-health' ||
-    rawInput?.action === 'storage-detail' ||
-    rawInput?.action === 'prepare-archive' ||
-    rawInput?.action === 'prepare-restore' ||
-    rawInput?.action === 'archive-and-restart'
-  ) {
-    return upd.handleStorageAction(rawInput.action, rawInput?._testOverrides || null, rawInput);
-  }
-  if (rawInput?.action === 'restore-archive') {
-    return upd.handleRestoreArchiveAction(rawInput, rawInput?._testOverrides || null);
-  }
-  if (rawInput?.action === 'storage-snooze') {
-    return upd.handleStorageSnoozeAction(rawInput);
-  }
-  if (rawInput?.action === 'storage-auto-exit') {
-    const enabled = rawInput?.autoArchiveOnExit === true || rawInput?.value === true || rawInput?.value === 'on';
-    const updated = upd.updateConfigSetting('autoArchiveOnExit', enabled);
-    if (updated) {
-      upd.invalidateStorageHealthCache();
-      await upd.invokeBroadcastConfigRefresh().catch(() => {});
-    }
-    return { ok: Boolean(updated), action: 'storage-auto-exit', autoArchiveOnExit: enabled };
-  }
-  if (
-    rawInput?.action === 'gomemlimit-status' ||
-    rawInput?.action === 'gomemlimit-set' ||
-    rawInput?.action === 'gomemlimit-clear'
-  ) {
-    return upd.handleGoMemLimitAction(rawInput.action, rawInput);
-  }
   if (rawInput?.action === 'uninstall') {
     return upd.handleUninstallAction(rawInput);
   }

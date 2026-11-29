@@ -257,7 +257,7 @@ test('Antigravity Prism Viewer brand compliance, GPL-3.0 LICENSE, NOTICE, CITATI
   assert.equal(sidecarJson.command, 'node');
   assert.deepEqual(sidecarJson.args, ['main.mjs']);
   assert.equal(sidecarJson.restart_policy, 'always');
-  assert.equal(sidecarJson.display_name, 'Obsidian Prism Daemon');
+  assert.equal(sidecarJson.display_name, 'Antigravity Prism Viewer Daemon');
   assert.equal(sidecarJson.has_web_ui, false);
 
   // Verify GPL-3.0 LICENSE, NOTICE, CITATION.cff & upstream MIT credits + non-affiliation disclaimer

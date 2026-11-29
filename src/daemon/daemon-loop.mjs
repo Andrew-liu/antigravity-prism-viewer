@@ -2,7 +2,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import * as conversationArchive from '../../sidecars/daemon/conversation-archive.mjs';
 import {
   DEFAULT_ROOT_DIR,
   resolvePortFileCandidates,
@@ -168,7 +167,7 @@ export class DaemonLoop {
       rootDir: this._getRootDir(),
       defaultRootDir: DEFAULT_ROOT_DIR,
       extraMarkerPath: this._pendingRunInBgMarkerPath,
-      getDefaultAppStoragePath: conversationArchive.getDefaultAntigravityAppStoragePath,
+      getDefaultAppStoragePath: () => this._getCdp()?.getAntigravityAppStoragePath?.(),
       log: (m) => this.log(m),
     });
   }
@@ -626,7 +625,6 @@ export class DaemonLoop {
 
     reg.hostFsmState = HOST_FSM_STATES.STOPPING;
     tel.flushUsageDiskCache();
-    upd.triggerDetachedExitArchiveSync(conversationArchive, cleanPageDom, _testOverrides);
 
     ch.services.markStopping();
     this.running = false;

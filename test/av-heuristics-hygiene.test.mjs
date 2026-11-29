@@ -41,7 +41,6 @@ test('av-hygiene 1: main.mjs, src/daemon/*.mjs & track-3 daemon modules have zer
     .sort()
     .map((f) => [`src/daemon/${f}`, readUtf8Strict(`src/daemon/${f}`)]);
   const allDaemonEntryFiles = [['sidecars/daemon/main.mjs', mainSrc], ...srcDaemonFiles];
-  const archiveSrc = readUtf8Strict('sidecars/daemon/conversation-archive.mjs');
   const redactSrc = readUtf8Strict('sidecars/daemon/redact.mjs');
   const rulesSrc = readUtf8Strict('sidecars/daemon/sensitive-path-rules.json');
   readUtf8Strict('test/av-heuristics-hygiene.test.mjs');
@@ -59,15 +58,6 @@ test('av-hygiene 1: main.mjs, src/daemon/*.mjs & track-3 daemon modules have zer
     for (const [label, re] of mainForbiddenPatterns) {
       assert.equal(re.test(content), false, `${rel} must contain 0 ${label}`);
     }
-  }
-
-  const archiveForbiddenPatterns = [
-    ...mainForbiddenPatterns,
-    ['Get-' + 'CimInstance', new RegExp('Get-' + 'CimInstance', 'i')],
-    ['wm' + 'ic', new RegExp('\\bwm' + 'ic\\b', 'i')],
-  ];
-  for (const [label, re] of archiveForbiddenPatterns) {
-    assert.equal(re.test(archiveSrc), false, `sidecars/daemon/conversation-archive.mjs must contain 0 ${label}`);
   }
 
   const inlineCredentialLiterals = [
@@ -102,7 +92,6 @@ test('av-hygiene 1: main.mjs, src/daemon/*.mjs & track-3 daemon modules have zer
   const track3OtherFiles = [
     ['sidecars/daemon/redact.mjs', redactSrc],
     ['sidecars/daemon/addon-registry.mjs', fs.readFileSync(path.join(ROOT_DIR, 'sidecars/daemon/addon-registry.mjs'), 'utf8')],
-    ['sidecars/daemon/storage-guard-ui.mjs', fs.readFileSync(path.join(ROOT_DIR, 'sidecars/daemon/storage-guard-ui.mjs'), 'utf8')],
     ['sidecars/daemon/update-service.mjs', fs.readFileSync(path.join(ROOT_DIR, 'sidecars/daemon/update-service.mjs'), 'utf8')],
   ];
   const runtimeTriggerRes = [

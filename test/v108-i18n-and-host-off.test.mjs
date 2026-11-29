@@ -903,39 +903,6 @@ test('Battle 2 Regression: Daemon _syncIsolatedHostI18n strictly targets main-fr
   assert.deepEqual(evaluated.map((e) => [e.contextId, e.isPause]), [[2, true], [2, false]]);
 });
 
-test('PR #50 Integration: _resolveStorageGuardLanguage honors Windows UI Display Language', async () => {
-  const daemonMod = await import('../sidecars/daemon/main.mjs');
-  const { PrismDaemon } = daemonMod;
-  const prevLcAll = process.env.LC_ALL;
-  const prevLcMsg = process.env.LC_MESSAGES;
-  const prevLang = process.env.LANG;
-  const origIntl = Intl.DateTimeFormat;
-  try {
-    process.env.LC_ALL = '';
-    process.env.LC_MESSAGES = '';
-    process.env.LANG = '';
-    Intl.DateTimeFormat = function () {
-      return { resolvedOptions: () => ({ locale: 'zh-CN' }) };
-    };
-    cdp._setWindowsUiLocaleReaderForTest(() => 'en-US');
-
-    const daemon = new PrismDaemon({ rootDir: ROOT, silent: true, enableStorageGuardTimer: false, enableAutoUpdateTimer: false });
-    daemon.cdp = cdp;
-    const langEn = await daemon._resolveStorageGuardLanguage(null, { language: 'auto' });
-    assert.equal(langEn, 'en', '_resolveStorageGuardLanguage must prefer Windows UI language en-US over Intl zh-CN');
-
-    cdp._setWindowsUiLocaleReaderForTest(() => 'zh-Hans-CN');
-    const langZh = await daemon._resolveStorageGuardLanguage(null, { language: 'auto' });
-    assert.equal(langZh, 'zh-CN', '_resolveStorageGuardLanguage must resolve Windows UI language zh-Hans-CN');
-  } finally {
-    Intl.DateTimeFormat = origIntl;
-    cdp._setWindowsUiLocaleReaderForTest(null);
-    if (prevLcAll === undefined) delete process.env.LC_ALL; else process.env.LC_ALL = prevLcAll;
-    if (prevLcMsg === undefined) delete process.env.LC_MESSAGES; else process.env.LC_MESSAGES = prevLcMsg;
-    if (prevLang === undefined) delete process.env.LANG; else process.env.LANG = prevLang;
-  }
-});
-
 test('Pre-release hardening: Ch1->Ch9 brand-mark slimming, Mascot cleanup selectors, REMOVE_EXPRESSION attrs, inject.js mascot refresh & v2.35.1 compat', async () => {
   // 1) assets/brand-mark-svg.js moved out of Channel 1 into Channel 9 + SETTINGS_REMOVE_EXPRESSION cleanup + disk cache sourceHash
   const ch1Expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: 'auto' });
