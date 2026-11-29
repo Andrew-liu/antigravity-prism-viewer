@@ -12,12 +12,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   'use strict';
 
-  /**
-   * 双宠像素骨架与物理引擎（Aligned to Official Claude Clawd Pixel Grammar）
-   * - 主宠栅格 PX = 3 (每格 3 CSS px), 离散动画节拍 TICK = 100ms
-   * - 主体与腿爪耳尾零黑描边、零眼高光噪点、纯方块几何、暗部色 's'、1x2 竖瞳 'o'
-   * - 动作道具采用同色系柔和中间调渲染
-   */
+  // Modified 2026-11-29 by Andrew-liu (Antigravity Prism Viewer, forked from RMvdesi/obsidian-prism, GPL-3.0-only)
+  // Pixel mascot rig: PX=3, TICK=100ms, zero-outline blocky geometry.
   const PX = 3;
   const TICK = 100;
   const { max, min, round, abs, floor, random, sin, cos, PI } = Math;

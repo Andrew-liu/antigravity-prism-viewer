@@ -51,12 +51,11 @@ notices are preserved in full in `THIRD_PARTY_NOTICES.md`:
 
   - wycocoyu/agy-context-dashboard (https://github.com/wycocoyu/agy-context-dashboard)
     Copyright (c) 2026 wycocoyu — MIT License (compatible with GPL-3.0-only) —
-    4-icon bottom telemetry layout, current session / global insights / daily-weekly
-    activity / model usage views, and agy CLI statusline reference
+    4-icon bottom telemetry layout, hover context breakdown, and agy CLI statusline reference
   - WhiteBr1ck/agy-powertools (https://github.com/WhiteBr1ck/agy-powertools)
     Copyright (c) 2026 WhiteBr1ck — MIT License (compatible with GPL-3.0-only) —
-    read-only trajectory SQLite parsing, request log & cache-anomaly detection, and
-    one-click installer script reference
+    thinking-state composer orbital beam, read-only trajectory SQLite parsing,
+    request log & cache-anomaly detection, and one-click installer script reference
   - superzzz123/agy-prism-suite (https://github.com/superzzz123/agy-prism-suite)
     Copyright (c) 2026 superzzz123 — MIT License (compatible with GPL-3.0-only) —
     fullscreen optical usage dashboard visual layout, KPI strip, trend chart, and

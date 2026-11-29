@@ -1,3 +1,4 @@
+// Modified 2026-11-29 by Andrew-liu (Antigravity Prism Viewer, forked from RMvdesi/obsidian-prism, GPL-3.0-only)
 (function (root, factory) {
 if (typeof module === 'object' && module.exports) module.exports = factory;
 else root.__agCsUiMain = factory;

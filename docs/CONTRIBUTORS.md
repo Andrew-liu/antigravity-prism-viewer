@@ -1,8 +1,8 @@
 # Contributors / 社区贡献者名录
 
-> **Obsidian Prism** 的每一次演进都离不开社区伙伴的热情参与。无论是高质量的 Pull Request、纵深安全加固、性能剖析，还是清晰精准的 Bug 复现与体验建议，我们都将在此永久记录并诚挚致谢。
+> 以下完整保留上游 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)**（原作者 **RMvdesi**）的社区贡献者历史名录；**Antigravity Prism Viewer** 在此基础上继续演进，感谢每一位贡献者。
 >
-> Every milestone of **Obsidian Prism** is shaped by our community. Whether through Pull Requests, security hardening, deep performance profiling, or clear bug reports and UX feedback, every contribution is permanently credited here.
+> Below is the preserved historical community contributors roll of upstream **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism)** (authored by **RMvdesi**), upon which **Antigravity Prism Viewer** is forked and built.
 
 ---
 
@@ -76,6 +76,6 @@
 
 ## How to Contribute / 参与贡献
 
-欢迎通过 [Issues](https://github.com/RMvdesi/obsidian-prism/issues) 提交缺陷复现、性能分析与新点子，或提交 [Pull Requests](https://github.com/RMvdesi/obsidian-prism/pulls) 参与改进；每个版本的详细社区致谢也会同步记录在 [`CHANGELOG.md`](../CHANGELOG.md) 中。
+欢迎通过 [Issues](https://github.com/Andrew-liu/antigravity-prism-viewer/issues) 提交缺陷复现、性能分析与新点子，或提交 [Pull Requests](https://github.com/Andrew-liu/antigravity-prism-viewer/pulls) 参与 **Antigravity Prism Viewer** 改进；每个版本的详细致谢也会同步记录在 [`CHANGELOG.md`](../CHANGELOG.md) 中。
 
 *Issues, performance profiles, UX suggestions, and Pull Requests are always welcome — every accepted contribution is credited here and in [`CHANGELOG.md`](../CHANGELOG.md).*

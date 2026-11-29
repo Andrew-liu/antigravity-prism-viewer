@@ -35,40 +35,33 @@
 
 ## 统计大盘与界面预览
 
-<p align="center">
-  <img src="assets/screenshots/dashboard-overview.png" width="100%" alt="Antigravity Prism Viewer 全屏光学用量统计大盘（全局洞察）" />
-</p>
-<p align="center">
-  <sub><strong>全屏光学用量统计大盘</strong>：聚合 Desktop 与 <code>agy</code> CLI 本地只读记录，一屏掌握 5h/7d 共享额度池、5 格 KPI 总览、5 维堆叠柱/折线趋势与模型均速/峰值 TPS 诊断。</sub>
-</p>
-
 <table>
   <tr>
+    <th width="50%">全屏光学用量统计大盘（全局洞察）</th>
     <th width="50%">52 周活跃热力图 &amp; 每日/每周活动统计</th>
-    <th width="50%">请求记录与缓存异常诊断</th>
   </tr>
   <tr>
+    <td>
+      <img src="assets/screenshots/dashboard-overview.png" width="100%" alt="Antigravity Prism Viewer 全屏光学用量统计大盘（全局洞察）" />
+      <p>聚合 Desktop 与 <code>agy</code> CLI 本地只读记录，一屏掌握 5h/7d 共享额度池、5 格 KPI、5 维堆叠柱/折线趋势与模型均速/峰值 TPS 诊断。</p>
+    </td>
     <td>
       <img src="assets/screenshots/dashboard-activity.png" width="100%" alt="52 周活跃热力图与每日每周活动分布" />
       <p>内置今日 24 小时活跃柱图、近 7 天分布与完整 <strong>52 周（53 周网格）活跃热力图</strong>，长期编码与推理节奏一目了然。</p>
     </td>
+  </tr>
+  <tr>
+    <th>请求记录与缓存异常诊断</th>
+    <th>底部四图标状态条（明暗自适应换色）</th>
+  </tr>
+  <tr>
     <td>
       <img src="assets/screenshots/dashboard-requests.png" width="100%" alt="请求记录与缓存异常诊断" />
       <p>合并 Desktop 与 <code>agy</code> CLI 本地请求流水，支持无限滚动与按类型检索，自动标记缓存清零、骤降、未命中、压缩与报错。</p>
     </td>
-  </tr>
-  <tr>
-    <th>底部四图标状态条（Token · 缓存 · 上下文 · 5h 额度）</th>
-    <th>设置页四项浅/深模式自适应配色</th>
-  </tr>
-  <tr>
     <td>
       <img src="assets/screenshots/bottom-bar.png" width="100%" alt="底部四图标状态条" />
-      <p>右对齐展示实时速率、缓存命中率、上下文占用与 5 小时额度，250ms 悬停卡片直达全屏统计大盘并支持明暗主题自动切换对比度。</p>
-    </td>
-    <td>
-      <img src="assets/screenshots/color-customizer.png" width="100%" alt="四项浅深对照自由换色" />
-      <p>集成于重构后的设置面板，支持浅色与深色模式独立配色、4 套预设一键套用与系统明暗切换零延迟自动同步。</p>
+      <p>右对齐展示实时速率、缓存命中率、上下文占用与 5 小时额度，250ms 悬停卡直达全屏统计大盘，浅/深两套自定义配色随日夜切换自动同步。</p>
     </td>
   </tr>
   <tr>

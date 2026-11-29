@@ -1,4 +1,5 @@
 // Host Workbench Enhancer (host-workbench-enhancer.js)
+// Modified 2026-11-29 by Andrew-liu (Antigravity Prism Viewer, forked from RMvdesi/obsidian-prism, GPL-3.0-only)
 
 (function (root) {
   'use strict';

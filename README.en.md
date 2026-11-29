@@ -35,40 +35,33 @@
 
 ## Dashboard &amp; Visual Preview
 
-<p align="center">
-  <img src="assets/screenshots/dashboard-overview.png" width="100%" alt="Antigravity Prism Viewer Fullscreen Optical Usage Dashboard (Overview)" />
-</p>
-<p align="center">
-  <sub><strong>Fullscreen Optical Usage Dashboard</strong>: merges Desktop and <code>agy</code> CLI local read-only logs into one view — 5h/7d shared quota pools, 5-slot KPI summary, 5-dimension stacked bar/line trends, and model Avg/Peak TPS diagnostics.</sub>
-</p>
-
 <table>
   <tr>
+    <th width="50%">Fullscreen Optical Usage Dashboard (Overview)</th>
     <th width="50%">52-Week Activity Heatmap &amp; Daily/Weekly Trends</th>
-    <th width="50%">Request Log &amp; Cache Anomaly Diagnostics</th>
   </tr>
   <tr>
+    <td>
+      <img src="assets/screenshots/dashboard-overview.png" width="100%" alt="Antigravity Prism Viewer Fullscreen Optical Usage Dashboard (Overview)" />
+      <p>Merges Desktop and <code>agy</code> CLI local read-only logs into one view — 5h/7d shared quota pools, 5-slot KPIs, 5-dimension stacked bar/line trends, and model Avg/Peak TPS diagnostics.</p>
+    </td>
     <td>
       <img src="assets/screenshots/dashboard-activity.png" width="100%" alt="52-week activity heatmap and 24h/7d breakdown" />
       <p>Includes Today 24h hourly bars, 7-day activity breakdown, and a gapless <strong>52-week (53-week grid) activity heatmap</strong> for long-term usage visibility.</p>
     </td>
+  </tr>
+  <tr>
+    <th>Request Log &amp; Cache Anomaly Diagnostics</th>
+    <th>4-Icon Bottom Telemetry Bar (Light/Dark Adaptive)</th>
+  </tr>
+  <tr>
     <td>
       <img src="assets/screenshots/dashboard-requests.png" width="100%" alt="Request log and cache anomaly diagnostics" />
       <p>Merges Desktop and <code>agy</code> CLI request streams with infinite scroll and filters, flagging cache <code>Cleared / Dropped / Missed / Compaction</code> and redacted errors.</p>
     </td>
-  </tr>
-  <tr>
-    <th>4-Icon Bottom Telemetry Bar (Token · Cache · Context · 5h Quota)</th>
-    <th>Light &amp; Dark Adaptive 4-Icon Color Settings</th>
-  </tr>
-  <tr>
     <td>
       <img src="assets/screenshots/bottom-bar.png" width="100%" alt="4-icon bottom telemetry bar" />
       <p>Right-aligned live pills for throughput, cache hit rate, context fill, and 5h quota with 250ms hover breakdown cards and automatic contrast sync across Light/Dark themes.</p>
-    </td>
-    <td>
-      <img src="assets/screenshots/color-customizer.png" width="100%" alt="Light and dark 4-icon color customizer" />
-      <p>Integrated inside the redesigned Settings panel with independent Light/Dark palettes, 4 presets, and instant sync whenever host light/dark mode switches.</p>
     </td>
   </tr>
   <tr>

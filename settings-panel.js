@@ -1,4 +1,5 @@
 // Settings Control Center
+// Modified 2026-11-29 by Andrew-liu (Antigravity Prism Viewer, forked from RMvdesi/obsidian-prism, GPL-3.0-only)
 (function (root) {
   'use strict';
   const G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
@@ -1532,8 +1533,8 @@
 
   const UPSTREAM_CREDITS = [
     ['RMvdesi/obsidian-prism', 'GPL-3.0 · Upstream Fork Base'],
-    ['wycocoyu/agy-context-dashboard', 'MIT · 4-Icon Telemetry, Sidebar Views & CLI'],
-    ['WhiteBr1ck/agy-powertools', 'MIT · Read-Only Trajectory SQLite & Cache Anomaly'],
+    ['wycocoyu/agy-context-dashboard', 'MIT · 4-Icon Telemetry & agy CLI Statusline'],
+    ['WhiteBr1ck/agy-powertools', 'MIT · Thinking Beam, Read-Only SQLite & Cache Anomaly'],
     ['superzzz123/agy-prism-suite', 'MIT · Optical Usage Dashboard Visual Reference'],
     ['0DNANCY/agy-claude-style', 'MIT · 0DNANCY'],
     ['ATtacK030130/antigrative-dashboard', 'MIT · AG Pulse'],
