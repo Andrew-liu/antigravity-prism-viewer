@@ -862,7 +862,7 @@ test('style.css covers all 6 Wave-2 config hooks, eliminates double borders & en
     '[data-ag-cs-sidebar="on"][data-ag-cs-sidebar-collapsed="1"]',
     '[data-testid="conversation-navigator"]{pointer-events:auto !important;}',
     '.ag-cs-nav-outline-popover::before',
-    '.code-line,kbd,[data-lexical-editor="true"] code,.monaco-editor .view-lines,.xterm,.xterm-rows',
+    '.code-line,kbd,[data-lexical-editor="true"] code,.monaco-editor .view-lines',
     '[data-ag-cs-logo-ink="foreground"]',
     '.ag-cs-settings-brand-svg',
   ]) {

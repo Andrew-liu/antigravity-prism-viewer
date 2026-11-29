@@ -84,6 +84,9 @@
   ];
   const PRISM_LEVELS = 7;
   const HUE_LEVELS = 32;
+  const TANH_LUT = new Float32Array(513);
+  for (let i = 0; i < 513; i++) TANH_LUT[i] = M.tanh(i * 0.01);
+  const fTanh = (x) => { const a = x < 0 ? -x : x, v = a >= 5.12 ? 1 : TANH_LUT[(a * 100 + 0.5) | 0]; return x < 0 ? -v : v; };
   function hash(a, b) {
     let h = (a * 374761393 + b * 668265263) | 0;
     h = M.imul(h ^ (h >>> 13), 1274126177) | 0;
@@ -313,7 +316,7 @@
           const rG = gain * rExp[r - r0], rB = r * columns;
           for (let c = c0; c <= c1; c++) {
             const i = rB + c; let v = height[i] + rG * cExp[c - c0], av = v < 0 ? -v : v;
-            if (av > knee) v = (v < 0 ? -1 : 1) * (knee + span * M.tanh((av - knee) / span));
+            if (av > knee) v = (v < 0 ? -1 : 1) * (knee + span * fTanh((av - knee) / span));
             height[i] = v;
           }
         }
@@ -1056,7 +1059,7 @@ color = vec4(rgb * a, a);
     const effective = { dark: true, ink: [0, 0, 0], wave: [0, 0, 0], fontFamily: 'monospace', aura: null, nebula: nebulaState, prismStrength: 1, auraPhase: 0, ambientIntensity: 1, spectrumCode: 0, alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1, cloudDriftPx: 0, breathSinW: 0, breathCosW: 1 };
     let lastNebulaEnabled = true, instanceZones = normalizeZones(options && options.calmZones);
     let appliedKey = null, lastZonesRef = null, lastZonesNormalized = [];
-    let lastTick = -1, lastDraw = -Infinity, glowing = false, prismBurst = 0, stale = true;
+    let lastTick = -1, lastDrift = -1, lastDraw = -Infinity, glowing = false, prismBurst = 0, stale = true;
     function initGrid(cN, rN) {
       columns = clampDim(cN); rows = clampDim(rN); cells = columns * rows;
       glow = new Float32Array(cells); patch = new Float32Array(cells); glyphs = new Uint8Array(cells);
@@ -1064,7 +1067,7 @@ color = vec4(rgb * a, a);
       breathSin = new Float32Array(cells); breathCos = new Float32Array(cells); wasLit = new Uint8Array(cells);
       colClouds = new Array(M.max(0, columns));
       cloudColumns.clear();
-      appliedKey = null; lastTick = -1; lastIdleRefreshMs = -Infinity; glowing = false; stale = true;
+      appliedKey = null; lastTick = -1; lastDrift = -1; lastIdleRefreshMs = -Infinity; glowing = false; stale = true;
       const featherCols = M.max(1, columns * RIPPLE.edgeFeather), featherRows = M.max(1, rows * RIPPLE.edgeFeather);
       for (let row = 0; row < rows; row++) {
         const y = row * cellHeight + cellHeight / 2;
@@ -1320,8 +1323,9 @@ color = vec4(rgb * a, a);
         const themeScale = (eff.dark ? 1 : RIPPLE.lightAlphaScale) * eff.alphaScale;
         const breathHalf = RIPPLE.breathDepth * 0.5;
         const cap = RIPPLE.waveAlphaCap;
-        const slopeScale = RIPPLE.prismSlopeScale;
+        const slopeScaleSq = RIPPLE.prismSlopeScale * RIPPLE.prismSlopeScale;
         const prismThreshold = M.min(0.95, M.max(0, RIPPLE.prismThreshold * (1 - 0.38 * burst)));
+        const prismThSq = prismThreshold * prismThreshold;
         const crestScale = 0.78 + 0.34 * burst;
         const bandScale = RIPPLE.prismBands / TAU;
         const invCap = 1 / cap;
@@ -1332,8 +1336,12 @@ color = vec4(rgb * a, a);
         const height = waves.height;
         const { data } = renderer;
         if (needCpuCloud) {
-          for (let c = 0; c < columns; c++) {
-            colClouds[c] = cloudColumn(c + drift);
+          if (!isGpuMod) {
+            for (let c = 0; c < columns; c++) colClouds[c] = cloudColumn(c + drift);
+            lastDrift = drift;
+          } else if (drift !== lastDrift) {
+            colClouds.fill(null);
+            lastDrift = drift;
           }
         }
         let brightest = 0;
@@ -1364,19 +1372,19 @@ color = vec4(rgb * a, a);
               continue;
             }
             const breath = 1 - breathHalf * (1 + bs * breathCos[cell] + bc * breathSin[cell]);
-            const strength = M.tanh(RIPPLE.waveGain * (here < 0 ? -here : here));
+            const strength = here === 0 ? 0 : fTanh(RIPPLE.waveGain * (here < 0 ? -here : here));
             const decayed = prevG * decay;
             const shown = decayed > strength ? decayed : strength;
             const lit = shown < 0.01 ? 0 : shown;
             glow[cell] = lit;
             wasLit[cell] = lit > 0 ? 1 : 0;
-            let alpha = isGpuMod && lit === 0 ? idleAlpha : idleAlpha * colClouds[column][row] * breath;
+            let alpha = isGpuMod && lit === 0 ? idleAlpha : idleAlpha * (colClouds[column] || (colClouds[column] = cloudColumn(column + drift)))[row] * breath;
             let packed = 0;
             let waveMix = strength;
             if (lit > 0) {
               if (lit > brightest) brightest = lit;
               const rawRatio = (patch[cell] * (lit * RIPPLE.glowAlpha + strength * RIPPLE.waveAlpha)) * invCap;
-              alpha += cap * M.tanh(rawRatio);
+              alpha += cap * fTanh(rawRatio);
               const sBoost = strength * 1.15;
               const lBoost = lit * 0.42;
               const mixRaw = sBoost > lBoost ? sBoost : lBoost;
@@ -1387,14 +1395,14 @@ color = vec4(rgb * a, a);
               const below = hasBelow ? height[cell + columns] : here;
               const gx = (right - left) * inv2CellW;
               const gy = (below - above) * inv2CellH;
-              const slopeG = M.sqrt(gx * gx + gy * gy) * slopeScale;
-              const crestG = strength * crestScale;
-              const g = slopeG > crestG ? slopeG : crestG;
+              const s2 = (gx * gx + gy * gy) * slopeScaleSq;
+              let g = strength * crestScale;
+              if (s2 > g * g && s2 > prismThSq) g = M.sqrt(s2);
               if (g > prismThreshold) {
                 const amt = smooth((g - prismThreshold) * invPrismSpan);
                 const level = M.round(amt * PRISM_LEVELS);
                 if (level > 0) {
-                  let hue = M.atan2(gy, gx + 1e-6) * bandScale + M.tanh(here * 2.4) * 0.3;
+                  let hue = M.atan2(gy, gx + 1e-6) * bandScale + fTanh(here * 2.4) * 0.3;
                   hue -= M.floor(hue);
                   packed = (level << 5) | (M.floor(hue * HUE_LEVELS) & 31);
                 }
@@ -1595,31 +1603,32 @@ const vec3 DAY_SIENNA = vec3(0.635, 0.247, 0.141);
 const vec3 ICE_MIST = vec3(0.839, 0.933, 1.000);
 const vec3 WARM_DARK_B = vec3(0.851, 0.467, 0.341);
 const vec3 MONO_DARK_HI = vec3(0.847, 0.878, 0.929);
-float sf(float t){return smoothstep(0.,1.,fract(t));}
-vec3 blueLoop(float x){
-float t=fract(x)*4.,f=sf(t);
-vec3 i=mix(DEEP_SPACE_BLUE,ZENITH_BLUE,.84),c=mix(SKY_BLUE,HAZE_BLUE,.35);
-return t<1.?mix(ZENITH_BLUE,i,f):t<2.?mix(i,SKY_BLUE,f):t<3.?mix(SKY_BLUE,c,f):mix(c,ZENITH_BLUE,f);
+highp float sf(highp float t){return smoothstep(0.,1.,fract(t));}
+highp vec3 lmix(highp vec3 a,highp vec3 b,highp float f){return sqrt(max(mix(a*a,b*b,clamp(f,0.,1.)),vec3(0.)));}
+highp vec3 blueLoop(highp float x){
+highp float t=fract(x)*4.,f=sf(t);
+highp vec3 i=lmix(DEEP_SPACE_BLUE,ZENITH_BLUE,.84),c=lmix(SKY_BLUE,HAZE_BLUE,.35);
+return t<1.?lmix(ZENITH_BLUE,i,f):t<2.?lmix(i,SKY_BLUE,f):t<3.?lmix(SKY_BLUE,c,f):lmix(c,ZENITH_BLUE,f);
 }
-vec3 prismLoop(float x){
-float t=fract(x)*7.,f=sf(t);
-vec3 cr=vec3(.94,.4,.48),am=vec3(.95,.64,.32);
-return t<1.?mix(PRISM_COBALT,PRISM_IRIS,f):t<2.?mix(PRISM_IRIS,cr,f):t<3.?mix(cr,am,f):t<4.?mix(am,cr,f):t<5.?mix(cr,PRISM_IRIS,f):t<6.?mix(PRISM_IRIS,SKY_BLUE,f):mix(SKY_BLUE,PRISM_COBALT,f);
+highp vec3 prismLoop(highp float x){
+highp float t=fract(x)*7.,f=sf(t);
+highp vec3 cr=vec3(.94,.4,.48),am=vec3(.95,.64,.32);
+return t<1.?lmix(PRISM_COBALT,PRISM_IRIS,f):t<2.?lmix(PRISM_IRIS,cr,f):t<3.?lmix(cr,am,f):t<4.?lmix(am,cr,f):t<5.?lmix(cr,PRISM_IRIS,f):t<6.?lmix(PRISM_IRIS,SKY_BLUE,f):lmix(SKY_BLUE,PRISM_COBALT,f);
 }
-vec3 neonLoop(float x){
-float t=fract(x)*4.,f=sf(t);
-vec3 m=vec3(.863,.361,.878);
-return t<1.?mix(SKY_BLUE,PRISM_IRIS,f):t<2.?mix(PRISM_IRIS,m,f):t<3.?mix(m,PRISM_COBALT,f):mix(PRISM_COBALT,SKY_BLUE,f);
+highp vec3 neonLoop(highp float x){
+highp float t=fract(x)*4.,f=sf(t);
+highp vec3 m=vec3(.863,.361,.878);
+return t<1.?lmix(SKY_BLUE,PRISM_IRIS,f):t<2.?lmix(PRISM_IRIS,m,f):t<3.?lmix(m,PRISM_COBALT,f):lmix(PRISM_COBALT,SKY_BLUE,f);
 }
 vec3 daylightInkLoop(float x){
 float t=fract(x)*5.,f=sf(t);
 return t<1.?mix(DAY_COBALT,DAY_IRIS,f):t<2.?mix(DAY_IRIS,DAY_CORAL,f):t<3.?mix(DAY_CORAL,DAY_AMBER,f):t<4.?mix(DAY_AMBER,DAY_CERULEAN,f):mix(DAY_CERULEAN,DAY_COBALT,f);
 }
-vec3 evalBaseDark(float ph){
-return uSpecModes.x>.5?mix(uBaseA,uBaseB,.5+.5*sin(ph*6.2831853)):blueLoop(ph);
+highp vec3 evalBaseDark(highp float ph){
+return uSpecModes.x>.5?lmix(uBaseA,uBaseB,.5+.5*sin(ph*6.2831853)):blueLoop(ph);
 }
-vec3 evalPrismDark(float ph){
-if(uSpecModes.y>.5)return uSpecModes.y>1.5?neonLoop(ph):mix(uPrismA,uPrismB,.5+.5*sin(ph*6.2831853+1.1));
+highp vec3 evalPrismDark(highp float ph){
+if(uSpecModes.y>.5)return uSpecModes.y>1.5?neonLoop(ph):lmix(uPrismA,uPrismB,.5+.5*sin(ph*6.2831853+1.1));
 return prismLoop(ph);
 }
 vec3 evalInkLight(float ph,float washPh){
@@ -1637,32 +1646,24 @@ highp vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
 float reach = max(uReach, 0.01);
 float stretch = uPre1.w;
 float surgeUp = max(uSurge, 0.0);
-float y = uv.y / reach;
-float yCut = y - 0.25 * stretch;
-if (yCut > 1.6 + 0.22 * surgeUp) { outColor = vec4(0.0); return; }
-float topFeather = 1.0 - smoothstep(1.15 + 0.14 * surgeUp, 1.58 + 0.22 * surgeUp, yCut);
-highp float t = uTime;
-float waveA = sin(uv.x * 5.2 - t * 0.68);
-float waveB = sin(uv.x * 8.6 + t * 0.46 + 1.4);
-float curtain = 0.5 + 0.32 * waveA + 0.18 * waveB;
-float xEdge = mix(0.35, 1.0, smoothstep(0.0, 0.3, uv.x) * (1.0 - smoothstep(0.7, 1.0, uv.x)));
-float jutWave = (waveA * 0.65 + waveB * 0.35) * 0.24;
-float hMin = max(y + stretch * (0.36 * (-0.2975 + jutWave) - 0.048125), 0.0);
-float glowUpper = exp(-hMin * hMin * 4.0) * (0.76 + 0.42 * curtain) * xEdge;
-if (glowUpper * topFeather < 0.0008 && abs(uSurge) < 0.0001) { outColor = vec4(0.0); return; }
-highp vec2 px = gl_FragCoord.xy / max(uDpr, 0.5);
-highp vec2 res = uRes / max(uDpr, 0.5);
-highp vec2 p = (px - res * 0.5) / max(res.y, 1.0);
-highp vec2 q = p + 0.09 * vec2(fbm3(p * 2.0 + vec2(t * 0.16, 0.0)), fbm3(p * 2.0 + vec2(3.1, -t * 0.13))) - 0.045;
-float jut = (fbm3(vec2(px.x / 220.0 + t * 0.18, t * 0.11)) - 0.5) * 0.68 + jutWave;
-float h = max(y + stretch * (0.36 * jut + 0.11 * (fbm3(vec2(px.x / 90.0 - t * 0.21, t * 0.14 + 3.0)) - 0.5)), 0.0);
-float glow = exp(-h * h * 4.0) * (0.76 + 0.42 * curtain) * xEdge;
+highp float y=uv.y/reach,yCut=y-.25*stretch;
+if(yCut>1.6+.22*surgeUp){outColor=vec4(0.);return;}
+highp float topFeather=1.-smoothstep(1.15+.14*surgeUp,1.58+.22*surgeUp,yCut),t=uTime;
+highp float waveA=sin(uv.x*5.2-t*.68),waveB=sin(uv.x*8.6+t*.46+1.4),curtain=.5+.32*waveA+.18*waveB;
+highp float xEdge=mix(.35,1.,smoothstep(0.,.3,uv.x)*(1.-smoothstep(.7,1.,uv.x))),jutWave=(waveA*.65+waveB*.35)*.24;
+highp float hMin=max(y+stretch*(.36*(-.2975+jutWave)-.048125),0.);
+highp float glowUpper=exp(-hMin*hMin*4.)*(.76+.42*curtain)*xEdge;
+if(glowUpper * topFeather < 0.0008&&abs(uSurge)<.0001){outColor=vec4(0.);return;}
+highp vec2 px=gl_FragCoord.xy/max(uDpr,.5),res=uRes/max(uDpr,.5),p=(px-res*.5)/max(res.y,1.);
+highp vec2 q=p+.09*vec2(fbm3(p * 2.0+vec2(t*.16,0.)),fbm3(p * 2.0+vec2(3.1,-t*.13)))-.045;
+highp float jut=(fbm3(vec2(px.x/220.+t*.18,t*.11))-.5)*.68+jutWave;
+highp float h=max(y+stretch*(.36*jut+.11*(fbm3(vec2(px.x/90.-t*.21,t*.14+3.))-.5)),0.);
+highp float glow=exp(-h*h*4.)*(.76+.42*curtain)*xEdge;
 if (glow * topFeather < 0.0008 && abs(uSurge) < 0.0001) { outColor = vec4(0.0); return; }
-float basePhase = px.x / max(res.x, 1.0) * 0.9 + t * 0.15 + 0.22 * fbm3(q * 1.5);
-float semW = uPre1.y;
-vec3 base = sm(evalBaseDark(basePhase), basePhase);
-float n = fbm(q * 3.0 + t * 0.16);
-float field = (1.0 - exp(-1.8 * glow * (0.75 + 0.45 * n))) * INV_FIELD_NORM;
+highp float basePhase=px.x/max(res.x,1.)*.9+t*.15+.22*fbm3(q*1.5);
+float semW=uPre1.y;
+highp vec3 base=sm(evalBaseDark(basePhase),basePhase);
+highp float n=fbm(q*3.+t*.16),field=(1.-exp(-1.8*glow*(.75+.45*n)))*INV_FIELD_NORM;
 float effPrism = uPre1.z;
 float pPhase = 0.0;
 if (uDark <= 0.5 || effPrism > 0.0001 || abs(uSurge) > 0.0001) {
@@ -1731,15 +1732,16 @@ float washGain = mix(1.02, 1.62, clamp(uIntensity, 0.0, 1.0));
 a = clamp(field * 0.66 * washGain * effPres, 0.0, 0.84);
 da = clamp(dA * (0.52 + 0.44 * sqrt(a)) * effPres, 0.0, 0.88);
 }
-float outAlpha = clamp(a + da * (1.0 - a), 0.0, 1.0);
-vec3 premulRgb = clamp(c, 0.0, 1.0) * a * (1.0 - da) + clamp(dc, 0.0, 1.0) * da;
-if (outAlpha > 0.0015) {
-highp vec2 dp = gl_FragCoord.xy + fract(t * 3.0) * vec2(37.0, 19.0);
-float tpdf = ign(dp) - ign(dp.yx + vec2(11.3, 27.1));
-premulRgb += (tpdf / 255.0) * min(1.0, outAlpha * 2.5);
-outAlpha = clamp(outAlpha + tpdf * (0.5 / 255.0), 0.0, 1.0);
+highp float outAlpha=clamp(a+da*(1.-a),0.,1.);
+highp vec3 premulRgb=clamp(c,0.,1.)*a*(1.-da)+clamp(dc,0.,1.)*da;
+if(outAlpha>.0006){
+highp vec2 dp=gl_FragCoord.xy+fract(t*1.7)*vec2(37.,19.);
+highp vec3 d3=vec3(ign(dp)-ign(dp.yx+vec2(11.3,27.1)),ign(dp+vec2(17.1,31.7))-ign(dp.yx+vec2(43.9,7.3)),ign(dp+vec2(53.3,13.9))-ign(dp.yx+vec2(29.7,61.1)));
+highp float dF=smoothstep(.0006,.008,outAlpha);
+outAlpha=clamp(outAlpha+d3.x*(.85/255.)*dF,0.,1.);
+premulRgb=clamp(premulRgb+d3*(1.15/255.)*dF,vec3(0.),vec3(outAlpha));
 }
-outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
+outColor=clamp(vec4(premulRgb,outAlpha),0.,1.);
 }`;
   const GLOW_FRAG_SHADER = HORIZON_FRAGMENT_SHADER;
   const _H_BASE_D = [
@@ -2111,7 +2113,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     RIPPLE, SPECTRUM, SPECTRUM_LIGHT, HORIZON_SPECTRUM, HORIZON_PRISM_STOPS, HORIZON_DAYLIGHT_STOPS,
     HORIZON_SPECTRUM_MODES, HORIZON_SEMANTIC_MODES, HORIZON_FRAGMENT_SHADER, GLOW_VERT_SHADER, GLOW_FRAG_SHADER,
     VERTEX_SHADER, FRAGMENT_SHADER, WORKER_SHADERS, getGlyphSpectrumStops, computeHorizonUniforms, packFieldDrawParams, detectHostSpectrumCode,
-    DEFAULT_HORIZON_AURA, GLYPHS, hash, valueNoise, fractalNoise, glyphIndex, cloudClear, patchClear,
+    DEFAULT_HORIZON_AURA, GLYPHS, TANH_LUT, fTanh, hash, valueNoise, fractalNoise, glyphIndex, cloudClear, patchClear,
     spectrumRgb, horizonPrismRgb, resolveHorizonSpectrumCode, resolveHorizonSemanticCode, resolveHorizonDpr,
     computeNebulaLobes, createWaveField, parseCssColorToRgb, parseAmbientScale, createGlyphField, mountBrandHorizonGlow,
   };

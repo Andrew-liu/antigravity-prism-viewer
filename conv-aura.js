@@ -404,8 +404,8 @@
       if (convAura) {
         const a = convAura;
         if (a.seatParent !== seatParent || a.convView !== convView || !a.host.isConnected || !a.canvas.isConnected) {
-          const switchedPane = a.convView !== convView, nowRe = readNowMs(), [runRe, phaseRe] = readPhase();
-          const canDeferRelayout = !switchedPane && !a.backingReleased && !!(a.ro) && a.width > 0 && a.height > 0 && typeof requestAnimationFrame === 'function' && !docRef.hidden;
+          const nowRe = readNowMs(), [runRe, phaseRe] = readPhase();
+          const canDeferRelayout = !a.backingReleased && !!(a.ro) && a.width > 0 && a.height > 0 && typeof requestAnimationFrame === 'function' && !docRef.hidden;
           const [reW, reH] = canDeferRelayout ? [0, 0] : readSize();
           try { a.ro?.disconnect(); } catch {}
           a.seatParent = seatParent; a.convView = convView; a.parked = false;
@@ -631,7 +631,15 @@
         if (state.liftoffAt > 0 && !inLiftoffEbb) state.liftoffAt = 0;
 
         const prevPhaseBeforeAdv = state.phase;
-        const phase = advancePhase(now, true);
+        const sc0 = state.convView || getD();
+        const cacheHitRun = !!(
+          prevPhaseBeforeAdv === 'running' && !inLiftoffEbb && !forceImmediateDraw &&
+          !externalAwaiting && !externalErrorPending &&
+          cachedRunningScope === sc0 && cachedRunningVal && cachedRunningAt >= 0 && M.abs(now - cachedRunningAt) < 200 &&
+          cachedDecisionScope === sc0 && !cachedDecisionVal && cachedDecisionAt >= 0 && M.abs(now - cachedDecisionAt) < 200 &&
+          cachedErrorAt >= 0 && M.abs(now - cachedErrorAt) < 200
+        );
+        const phase = cacheHitRun ? 'running' : advancePhase(now, true);
         const phaseJustChanged = phase !== prevPhaseBeforeAdv;
         const dark = isDarkTheme();
         const spectrum = resolveSpectrum();
