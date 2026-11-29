@@ -2257,7 +2257,7 @@ modelInfo: latestPrimaryModelInfo ? { ...latestPrimaryModelInfo } : null, perf: 
 suppressEntryMotion(ms) { streamChoreoCtl.suppressEntryMotion?.(ms); },
 destroy() {
 teardownCore();
-for (const k of 'Telemetry,EffortSlider,Omni,HostI18n,Dashboard,ComposerBeam'.split(',')) safe(() => wMod('__agPrism' + k)?.destroy?.());
+for (const k of 'Telemetry,EffortSlider,Omni,HostI18n,Dashboard,ComposerBeam'.split(',')) { safe(() => wMod('__agPrism' + k)?.destroy?.()); safe(() => { delete W['__agPrism' + k]; delete GT['__agPrism' + k]; }); }
 safe(() => W.__agPrismInlineDiff?.unbindHooks?.());
 const sc = streamChoreoCtl;
 for (const [o, k] of [[sc, 'cancelDeferredHydration'], [sc, 'flushAllStreamArtifacts'], [0, restoreAllHostAnimatedIcons], [smoothCaretCtl, 'teardown'], [prismRimCtl, 'teardown'], [rippleCtl, 'unmount'], [convAuraCtl, 'unmount'], [sc, 'clearWorkedForAutoUnfoldAttrs'], [0, unmountCrab], [0, restoreHostTurbo]]) safe(() => (o ? o[k]() : k()));

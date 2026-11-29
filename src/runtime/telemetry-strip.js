@@ -745,6 +745,7 @@
           pillOrder: this.getPillOrder(),
         };
       },
+      isDestroyed: () => destroyed,
       destroy() {
         if (destroyed) return;
         destroyed = true;
@@ -760,6 +761,8 @@
         try { hostEl?.remove?.(); } catch {}
         try { portalEl?.remove?.(); } catch {}
         hostEl = portalEl = shadow = stripEl = cardSlot = null;
+        try { if (W?.__agPrismTelemetry?.isDestroyed?.()) delete W.__agPrismTelemetry; } catch {}
+        try { if (G?.__agPrismTelemetry?.isDestroyed?.()) delete G.__agPrismTelemetry; } catch {}
       },
     };
   }

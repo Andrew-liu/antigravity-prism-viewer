@@ -131,7 +131,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       }
       const effectiveCfg = liveCfg || bootCfg;
       const existing = window.__agPrismTelemetry || globalThis.__agPrismTelemetry;
-      if (existing && existing.__prismCodeHash === targetHash) {
+      if (existing && !existing.isDestroyed?.() && existing.__prismCodeHash === targetHash) {
         try { existing.sync?.(effectiveCfg); } catch {}
         return { ok: true, reused: true, codeHash: targetHash };
       }

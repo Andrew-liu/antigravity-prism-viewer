@@ -487,6 +487,7 @@
       },
       getDebugState() {
         return {
+          destroyed,
           surface: uiState.surface,
           tab: uiState.tab,
           sidebarView: uiState.sidebarView,
@@ -495,6 +496,7 @@
           navMounted: Boolean(navBtnEl && navBtnEl.isConnected),
         };
       },
+      isDestroyed: () => destroyed,
       destroy() {
         if (destroyed) return;
         destroyed = true;
@@ -504,6 +506,8 @@
         try { navBtnEl?.remove?.(); } catch {}
         try { hostEl?.remove?.(); } catch {}
         navBtnEl = hostEl = shadow = mountSlot = null;
+        try { if (W?.__agPrismDashboard?.isDestroyed?.()) delete W.__agPrismDashboard; } catch {}
+        try { if (G?.__agPrismDashboard?.isDestroyed?.()) delete G.__agPrismDashboard; } catch {}
       },
     };
   }
