@@ -44,27 +44,38 @@
       `${S} .shrink-0{max-width:100%;}`,
       `${S} [role="group"]:not([data-ui-kind="switch"]){position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;height:auto;min-height:31px;max-width:100%;}`,
       `${S} [role="group"]:not([data-ui-kind="switch"])>button{z-index:1;display:inline-flex;align-items:center;height:26px;min-height:26px;white-space:nowrap;border:0;background:transparent;font-size:12.5px;cursor:pointer;}`,
-      `${S} .ag-cs-settings-topdeck{display:flex;flex-direction:column;gap:10px;margin-bottom:2px;padding:4px 2px 6px;border:0;background:transparent;}`,
+      `${S} .ag-cs-settings-topdeck{display:flex;flex-direction:column;gap:9px;margin-bottom:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--_kb);background:var(--_k0);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}`,
       `${S} :is(.ag-cs-preset-row,.ag-cs-cfg-footer){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}`,
-      `${S} .ag-cs-preset-label{font-size:11px;font-weight:600;color:var(--muted-foreground);}`,
+      `${S} .ag-cs-preset-label{font-size:11.5px;font-weight:600;color:var(--muted-foreground);}`,
       `${S} :is(.ag-cs-preset-pills,.ag-cs-cfg-actions){display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}`,
       `${S} :is(.ag-cs-preset-btn,.ag-cs-cfg-btn){height:27px;padding:0 12px;border-radius:999px;border:1px solid var(--_kb);background:color-mix(in srgb,var(--foreground) 3.8%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:var(--secondary-foreground);font-size:11.5px;font-weight:500;cursor:pointer;transition:var(--_t3),box-shadow 140ms ease;}`,
       `${S} :is(.ag-cs-preset-btn,.ag-cs-cfg-btn):hover{background:color-mix(in srgb,var(--foreground) 7.5%,transparent);border-color:var(--ag-cs-border-2);color:var(--foreground);}`,
-      `${S} .ag-cs-cfg-btn{height:26px;padding:0 10px;border-radius:7px;}`,
+      `${S} .ag-cs-cfg-btn{height:27px;padding:0 11px;border-radius:7px;}`,
       `${S} .ag-cs-preset-btn[data-active="1"]{background:color-mix(in srgb,var(--primary) 18%,rgba(255,255,255,.05));border-color:color-mix(in srgb,var(--primary) 48%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.16);color:var(--foreground);font-weight:600;}`,
-      `${S} .ag-cs-subtabs{display:inline-flex;align-items:center;flex-wrap:wrap;width:fit-content;max-width:100%;padding:2.5px;gap:2px;border-radius:8px;border:1px solid var(--_kb);background:var(--_k1);box-shadow:var(--_kw);}`,
-      `${S} .ag-cs-subtab-btn{height:25px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:var(--muted-foreground);font-size:11.5px;font-weight:500;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,box-shadow 140ms ease;}`,
+      `${S} .ag-cs-subtabs{display:flex;align-items:center;flex-wrap:wrap;width:100%;padding:3px;gap:3px;border-radius:9px;border:1px solid var(--_kb);background:var(--_k1);box-shadow:var(--_kw);}`,
+      `${S} .ag-cs-subtab-btn{flex:1 1 auto;height:27px;padding:0 11px;border-radius:6.5px;border:0;background:transparent;color:var(--muted-foreground);font-size:12px;font-weight:500;cursor:pointer;text-align:center;white-space:nowrap;transition:background-color 140ms ease,color 140ms ease,box-shadow 140ms ease;}`,
       `${S} .ag-cs-subtab-btn:hover{color:var(--foreground);background:var(--ag-cs-hover-wash);}`,
       `${S} .ag-cs-subtab-btn[aria-selected="true"]{background:var(--_k2);box-shadow:var(--_ks2);color:var(--foreground);font-weight:600;}`,
-      `${S} .ag-cs-settings-groups{display:flex;flex-direction:column;gap:12px;}`,
-      `${S} .ag-cs-settings-group{display:flex;flex-direction:column;gap:6px;}`,
-      `${S} .ag-cs-cfg-footer{margin-top:2px;padding:11px 14px;border-radius:12px;border:1px solid var(--_kb);background:var(--_k0);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}`,
+      `${S} .ag-cs-settings-groups{display:flex;flex-direction:column;gap:14px;}`,
+      `${S} .ag-cs-settings-group{display:flex;flex-direction:column;gap:12px;}`,
+      `${S} .ag-cs-subsec{display:flex;flex-direction:column;gap:6px;}`,
+      `${S} .ag-cs-subsec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 3px 0;flex-wrap:wrap;}`,
+      `${S} .ag-cs-subsec-title{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--foreground);letter-spacing:.01em;}`,
+      `${S} .ag-cs-subsec-title::before{content:"";display:inline-block;width:3px;height:11px;border-radius:2px;background:var(--primary,#669DF6);opacity:.85;}`,
+      `${S} .ag-cs-subsec-desc{font-size:11px;color:var(--muted-foreground);}`,
+      `${S} .ag-cs-cfg-footer{padding:12px 15px;border-radius:12px;border:1px solid var(--_kb);background:var(--_k0);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}`,
       `${S} .ag-cs-cfg-meta{display:flex;flex-direction:column;gap:2px;min-width:180px;flex:1;}`,
-      `${S} .ag-cs-cfg-title{font-size:12px;font-weight:600;color:var(--foreground);}`,
-      `${S} .ag-cs-cfg-hint{font-size:11px;color:var(--muted-foreground);}`,
+      `${S} .ag-cs-cfg-title{font-size:12.5px;font-weight:600;color:var(--foreground);}`,
+      `${S} .ag-cs-cfg-hint{font-size:11.5px;color:var(--muted-foreground);}`,
       `${S} .ag-cs-cfg-hint[data-tone="ok"]{color:#10b981;}`,
       `${S} .ag-cs-cfg-hint[data-tone="err"]{color:#ef4444;}`,
-      `${S} .ag-cs-settings-subhead{font-size:12px;font-weight:600;color:var(--muted-foreground);letter-spacing:.02em;padding:0 2px;}`,
+      `${S} .ag-cs-settings-subhead{font-size:12px;font-weight:600;color:var(--muted-foreground);letter-spacing:.02em;padding:0 2px;display:none;}`,
+      `${S} .ag-cs-about-box{display:flex;flex-direction:column;gap:12px;padding:0 !important;border:0 !important;background:transparent !important;box-shadow:none !important;}`,
+      `${S} .ag-cs-about-card{display:flex;flex-direction:column;gap:10px;padding:12px 15px;border-radius:12px;border:1px solid var(--_kb);background:var(--_k0);box-shadow:inset 0 1px 0 rgba(255,255,255,.045);}`,
+      `${S} .ag-cs-danger-card{display:flex;flex-direction:column;gap:10px;padding:12px 15px;border-radius:12px;border:1px solid color-mix(in srgb,var(--error,#E5534B) 34%,var(--_kb));background:color-mix(in srgb,var(--error,#E5534B) 5%,var(--_k0));}`,
+      `${S} .ag-cs-danger-title::before{background:var(--error,#E5534B) !important;}`,
+      `${S} .ag-cs-dash-launch-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 15px;flex-wrap:wrap;}`,
+      `${S} .ag-cs-dash-launch-hint{font-size:11.5px;color:var(--muted-foreground);}`,
       `${S} .ag-cs-beta-notice{font-size:12px;line-height:1.45;padding:7px 10px;border-radius:8px;color:color-mix(in srgb,#F59E0B 72%,var(--foreground));background:color-mix(in srgb,#F59E0B 10%,transparent);border:1px solid color-mix(in srgb,#F59E0B 26%,transparent);}`,
       `${S} .ag-cs-tone-dot{display:inline-block;width:7px;height:7px;border-radius:999px;margin-right:6px;vertical-align:middle;box-shadow:0 0 5px currentColor;flex-shrink:0;}`,
       `${S} .ag-cs-tone-dot[data-tone="follow"]{background:linear-gradient(135deg,#669DF6,#9B72CB);}`,
@@ -129,27 +140,6 @@
       `${S} .ag-prism-wp-slider-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted-foreground);}`,
       `${S} .ag-prism-wp-slider-val{font-family:var(--ag-cs-mono-stack,ui-monospace,monospace);font-size:11px;font-variant-numeric:tabular-nums;color:var(--foreground);font-weight:500;padding:1px 6px;border-radius:5px;background:var(--ag-cs-pill-bg,rgba(128,128,128,0.10));border:1px solid var(--ag-cs-border-1,rgba(128,128,128,0.18));}`,
       `${S} .ag-prism-wp-range{width:100%;margin:0;accent-color:var(--primary,#669DF6);cursor:pointer;height:18px;}`,
-      `${S} .ag-cs-bc-box{margin:2px 15px 12px;padding:11px 12px;border-radius:10px;border:1px solid var(--ag-cs-border-1);background:color-mix(in srgb,var(--background) 34%,var(--_tb));display:flex;flex-direction:column;gap:9px;}`,
-      `${S} .ag-cs-bc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}`,
-      `${S} .ag-cs-bc-title{font-size:12px;font-weight:600;color:var(--foreground);}`,
-      `${S} .ag-cs-bc-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}`,
-      `@media (max-width:560px){${S} .ag-cs-bc-compare{grid-template-columns:1fr;}}`,
-      `${S} .ag-cs-bc-prev{padding:8px 9px;border-radius:8px;border:1px solid var(--ag-cs-border-1);display:flex;flex-direction:column;gap:6px;}`,
-      `${S} .ag-cs-bc-prev[data-mode="light"]{background:#F8FAFC;color:#0F172A;border-color:rgba(15,23,42,.14);}`,
-      `${S} .ag-cs-bc-prev[data-mode="dark"]{background:#0F131D;color:#EEF1F7;border-color:rgba(148,163,184,.24);}`,
-      `${S} .ag-cs-bc-prev-lbl{font-size:10px;font-weight:700;opacity:.72;letter-spacing:.03em;text-transform:uppercase;}`,
-      `${S} .ag-cs-bc-prev-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}`,
-      `${S} .ag-cs-bc-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;}`,
-      `${S} .ag-cs-bc-prev[data-mode="light"] .ag-cs-bc-chip{background:rgba(15,23,42,.06);}`,
-      `${S} .ag-cs-bc-prev[data-mode="dark"] .ag-cs-bc-chip{background:rgba(255,255,255,.08);}`,
-      `${S} .ag-cs-bc-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;}`,
-      `${S} .ag-cs-bc-grid{display:grid;grid-template-columns:minmax(72px,1fr) auto auto;gap:6px 10px;align-items:center;}`,
-      `${S} .ag-cs-bc-th{font-size:10px;font-weight:700;color:var(--muted-foreground);text-transform:uppercase;}`,
-      `${S} .ag-cs-bc-item{font-size:12px;font-weight:500;color:var(--foreground);}`,
-      `${S} .ag-cs-bc-pick{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border-radius:6px;border:1px solid var(--ag-cs-border-1);background:var(--ag-cs-pill-bg);cursor:pointer;}`,
-      `${S} .ag-cs-bc-pick input[type="color"]{width:18px;height:18px;padding:0;border:0;background:transparent;cursor:pointer;}`,
-      `${S} .ag-cs-bc-hex{font-family:var(--ag-cs-mono-stack);font-size:10.5px;color:var(--muted-foreground);}`,
-      `${S} .ag-cs-bc-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}`,
     ].join('\n');
   })();
 
@@ -1788,20 +1778,6 @@
         const dasText = isLightTheme && u.darkAuraHintLight ? u.darkAuraHintLight : u.setDarkAuraStyleDesc || '';
         if (dasDescEl[K_TC] !== dasText) dasDescEl[K_TC] = dasText;
       }
-      const bcBoxEl = qs(rootEl, '[data-ag-cs-bar-colors="1"]');
-      if (bcBoxEl) {
-        qa(bcBoxEl, 'input[data-ag-bc-input]').forEach((inp) => {
-          const ck = ga(inp, 'data-ag-bc-input');
-          if (!ck) return;
-          const v = String(effVal(ck, l) || '').toUpperCase();
-          if (!HEX_COLOR_RE.test(v)) return;
-          if (inp.value?.toUpperCase() !== v) inp.value = v;
-          const hx = qs(bcBoxEl, `[data-ag-bc-hex="${ck}"]`);
-          if (hx && hx[K_TC] !== v) hx[K_TC] = v;
-          const pv = qs(bcBoxEl, `[data-ag-bc-preview="${ck}"]`);
-          if (pv?.style && pv.style.color !== v) pv.style.color = v;
-        });
-      }
       const mRosterEl = qs(rootEl, '[data-ag-mascot-roster="1"]');
       if (mRosterEl) {
         const mCur = effVal('mascot', l);
@@ -2185,10 +2161,101 @@
             ]),
           ]) rowDefs[r.key] = r;
 
+          const SUBSEC_COPY = {
+            'zh-CN': {
+              theme: ['主题与视觉材质', '配色、浅色质感、强调色与圆角'],
+              motion: ['光晕氛围与性能动效', '极光强度、性能档位、帧率与水波纹'],
+              locale: ['语言与宿主本地化', '插件界面语言与 Antigravity 宿主汉化'],
+              composer: ['输入框与阅读体验', '输入区精修、光标与对话滚动'],
+              typography: ['字体与代码排版', '对话正文字体、等宽代码字体与连字'],
+              sidebar: ['侧边栏布局', '侧栏质感、密度与导航折叠'],
+              mascot: ['像素宠物生态', '桌面陪伴宠物组合与 3D 选角舞台'],
+              telemetry: ['底部四图标遥测条', 'Token / 缓存 / 上下文 / 额度及浅深色配色'],
+              dashboard: ['光学用量统计大盘', '本地只读统计图表、模型诊断与缓存异常日志'],
+              addons: ['交互增强组件', '推理强度滑块、Omni 快捷菜单与外链行为'],
+              config: ['配置备份与重置', '导入/导出 JSON 配置或一键恢复默认'],
+              updates: ['版本同步与自动更新', '仓库状态检查、一键更新与自动检查开关'],
+              credits: ['开源致谢与许可协议', '上游开源项目致谢与 GPL-3.0 声明'],
+              danger: ['危险操作区', '卸载插件及可选清理本地缓存'],
+              openDashBtn: '打开统计大盘',
+              openDashHint: '查看全局用量趋势、模型速度诊断与缓存异常明细',
+            },
+            'zh-TW': {
+              theme: ['主題與視覺材質', '配色、淺色質感、強調色與圓角'],
+              motion: ['光暈氛圍與效能動效', '極光強度、效能檔位、影格率與水波紋'],
+              locale: ['語言與宿主在地化', '外掛介面語言與 Antigravity 宿主中文化'],
+              composer: ['輸入框與閱讀體驗', '輸入區精修、游標與對話捲動'],
+              typography: ['字體與程式碼排版', '對話正文字體、等寬程式碼字體與連字'],
+              sidebar: ['側邊欄版面', '側欄質感、密度與導覽折疊'],
+              mascot: ['像素寵物生態', '桌面陪伴寵物組合與 3D 選角舞台'],
+              telemetry: ['底部四圖示遙測條', 'Token / 快取 / 上下文 / 額度及淺深色配色'],
+              dashboard: ['光學用量統計大盤', '本機唯讀統計圖表、模型診斷與快取異常日誌'],
+              addons: ['互動增強元件', '推理強度滑桿、Omni 快捷選單與外鏈行為'],
+              config: ['設定備份與重設', '匯入/匯出 JSON 設定或一鍵恢復預設'],
+              updates: ['版本同步與自動更新', '倉庫狀態檢查、一鍵更新與自動檢查開關'],
+              credits: ['開源致謝與授權條款', '上游開源專案致謝與 GPL-3.0 聲明'],
+              danger: ['危險操作區', '解除安裝外掛及可選清理本機快取'],
+              openDashBtn: '開啟統計大盤',
+              openDashHint: '檢視全局用量趨勢、模型速度診斷與快取異常明細',
+            },
+            en: {
+              theme: ['Theme & Surface', 'Palette, light preset, accent tone & corners'],
+              motion: ['Aura, Motion & Performance', 'Ambient glow, performance mode, FPS & ripples'],
+              locale: ['Language & Localization', 'Plugin UI language & Antigravity host translation'],
+              composer: ['Composer & Reading', 'Input styling, smooth caret & auto-scroll'],
+              typography: ['Fonts & Code Typography', 'Chat body font, monospace code font & ligatures'],
+              sidebar: ['Sidebar Layout', 'Sidebar surface, compact density & nav folding'],
+              mascot: ['Pixel Mascots', 'Desktop companion roster & 3D casting stage'],
+              telemetry: ['Bottom 4-Icon Telemetry Bar', 'Token / Cache / Context / Quota & Light/Dark colors'],
+              dashboard: ['Optical Usage Dashboard', 'Read-only local analytics, model diagnostics & anomaly log'],
+              addons: ['Productivity Add-ons', 'Effort slider, effort memory, Omni menu & link behavior'],
+              config: ['Config Backup & Reset', 'Export or import JSON settings, or restore defaults'],
+              updates: ['Updates & Repository Sync', 'Version status, Git sync & automatic update checks'],
+              credits: ['Open-Source Credits & License', 'Upstream project acknowledgements & GPL-3.0 notice'],
+              danger: ['Danger Zone', 'Uninstall plugin and optionally clear local cache'],
+              openDashBtn: 'Open Dashboard',
+              openDashHint: 'Inspect global trends, model speed diagnostics, and cache anomalies',
+            },
+          };
+          const secL = SUBSEC_COPY[lang] || (String(lang || '').startsWith('zh-TW') ? SUBSEC_COPY['zh-TW'] : String(lang || '').startsWith('zh') ? SUBSEC_COPY['zh-CN'] : SUBSEC_COPY.en);
+          const mkSubSec = (sid, cardEl, isDanger = false) => {
+            const [stitle, sdesc] = secL[sid] || [sid, ''];
+            const wrap = mkEl('div', 'ag-cs-subsec');
+            sa(wrap, 'data-ag-cs-subsec', sid);
+            const tEl = mkEl('span', isDanger ? 'ag-cs-subsec-title ag-cs-danger-title' : 'ag-cs-subsec-title', stitle);
+            const hd = ap(mkEl('div', 'ag-cs-subsec-hd'), tEl, sdesc ? mkEl('span', 'ag-cs-subsec-desc', sdesc) : null);
+            return ap(wrap, hd, cardEl);
+          };
+
           const groups = [
-            { id: 'appearance', title: U('grpAppearance'), keys: ['palette', 'lightPreset', 'darkAuraStyle', 'accentTone', 'cornerStyle', 'ambientIntensity', 'darkAura', 'motionLevel', 'targetFps', 'homeRipple', 'convRipple', 'logoInk', 'language', 'hostLocalization'] },
-            { id: 'interaction', title: U('grpInteraction'), keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion', 'codeFont', 'codeLigatures', 'mascot', 'sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
-            { id: 'modules', title: U('groupModules'), keys: ['telemetryModule', 'telemetryDensity', 'dashboardModule', 'effortSliderModule', 'effortMemory', 'omniModule', 'linkTarget'] },
+            {
+              id: 'appearance',
+              title: U('grpAppearance'),
+              sections: [
+                { id: 'theme', keys: ['palette', 'lightPreset', 'accentTone', 'cornerStyle', 'logoInk'] },
+                { id: 'motion', keys: ['ambientIntensity', 'darkAuraStyle', 'darkAura', 'motionLevel', 'targetFps', 'homeRipple', 'convRipple'] },
+                { id: 'locale', keys: ['language', 'hostLocalization'] },
+              ],
+            },
+            {
+              id: 'interaction',
+              title: U('grpInteraction'),
+              sections: [
+                { id: 'composer', keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
+                { id: 'typography', keys: ['codeFont', 'codeLigatures'] },
+                { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
+                { id: 'mascot', keys: ['mascot'] },
+              ],
+            },
+            {
+              id: 'modules',
+              title: U('groupModules'),
+              sections: [
+                { id: 'telemetry', keys: ['telemetryModule', 'telemetryDensity'] },
+                { id: 'dashboard', keys: ['dashboardModule'] },
+                { id: 'addons', keys: ['effortSliderModule', 'effortMemory', 'omniModule', 'linkTarget'] },
+              ],
+            },
           ];
 
           const buildRow = (r) => {
@@ -2237,7 +2304,7 @@
                 if (ev && typeof ev === 'object' && handledGroupClicks) handledGroupClicks.add(ev);
                 const prevBtn = Array.from(group.children).find((s) => s.tagName === 'BUTTON' && (ga(s, 'aria-pressed') === 'true' || s.hasAttribute('data-pressed')));
                 if (prevBtn === b && matchBtn(r.key, valJson, effVal(r.key, getLang()))) return;
-                // Read-then-Write: 在任何 DOM 写入与 saveSetting 之前仅读取当前行的 prevBtn 与 b，其余 29 行 0 次回流！
+                // Read-then-Write: 在任何 DOM 写入与 saveSetting 之前仅读取当前行的 prevBtn 与 b，其余行 0 次回流！
                 const needGlide = !isSwitch && !!(prevBtn && prevBtn !== b && typeof runSettingsGroupGlide === 'function');
                 const prevRect = needGlide ? rc(prevBtn) : null;
                 const nextRect = needGlide ? rc(b) : null;
@@ -2274,7 +2341,7 @@
               sa(rosterBox, 'data-ag-mascot-roster', '1');
               if (rosterBox.style) {
                 O.assign(rosterBox.style, {
-                  margin: '2px 0 10px',
+                  margin: '2px 15px 12px',
                   padding: '8px 10px',
                   borderRadius: '10px',
                   border: '1px solid var(--ag-cs-border, rgba(148,163,184,0.22))',
@@ -2311,95 +2378,15 @@
               ap(rosterBox, leftMeta, openStageBtn);
               ap(row, rosterBox);
             }
-            if (r.key === 'telemetryDensity') {
-              const BC_UI = {
-                'zh-CN': { title: '底部四项图标配色（浅 / 深色对照）', light: '浅色模式', dark: '深色模式', item: '图标项', reset: '恢复默认配色', token: 'Token', cache: '缓存', context: '上下文', quota: '5h 额度' },
-                'zh-TW': { title: '底部四項圖示配色（淺 / 深色對照）', light: '淺色模式', dark: '深色模式', item: '圖示項', reset: '恢復預設配色', token: 'Token', cache: '快取', context: '上下文', quota: '5h 額度' },
-                en: { title: '4-Icon Bar Colors (Light / Dark)', light: 'Light Mode', dark: 'Dark Mode', item: 'Metric', reset: 'Reset Defaults', token: 'Token', cache: 'Cache', context: 'Context', quota: '5h Quota' },
-              };
-              const bcL = BC_UI[lang] || (String(lang || '').startsWith('zh-TW') ? BC_UI['zh-TW'] : String(lang || '').startsWith('zh') ? BC_UI['zh-CN'] : BC_UI.en);
-              const BC_ITEMS = [
-                ['token', bcL.token, 'barColorLightToken', 'barColorDarkToken', '#2563EB', '#60A5FA'],
-                ['cache', bcL.cache, 'barColorLightCache', 'barColorDarkCache', '#059669', '#34D399'],
-                ['context', bcL.context, 'barColorLightContext', 'barColorDarkContext', '#7C3AED', '#A78BFA'],
-                ['quota', bcL.quota, 'barColorLightQuota', 'barColorDarkQuota', '#D97706', '#FBBF24'],
-              ];
-              const BC_PRESETS = [
-                ['Prism', { barColorLightToken: '#2563EB', barColorLightCache: '#059669', barColorLightContext: '#7C3AED', barColorLightQuota: '#D97706', barColorDarkToken: '#60A5FA', barColorDarkCache: '#34D399', barColorDarkContext: '#A78BFA', barColorDarkQuota: '#FBBF24' }],
-                ['Ocean', { barColorLightToken: '#0284C7', barColorLightCache: '#059669', barColorLightContext: '#4F46E5', barColorLightQuota: '#0891B2', barColorDarkToken: '#38BDF8', barColorDarkCache: '#34D399', barColorDarkContext: '#818CF8', barColorDarkQuota: '#22D3EE' }],
-                ['Amber', { barColorLightToken: '#B45309', barColorLightCache: '#0F766E', barColorLightContext: '#9333EA', barColorLightQuota: '#C2410C', barColorDarkToken: '#F59E0B', barColorDarkCache: '#2DD4BF', barColorDarkContext: '#D8B4FE', barColorDarkQuota: '#FB923C' }],
-                ['Mono', { barColorLightToken: '#334155', barColorLightCache: '#475569', barColorLightContext: '#1E293B', barColorLightQuota: '#64748B', barColorDarkToken: '#E2E8F0', barColorDarkCache: '#CBD5E1', barColorDarkContext: '#94A3B8', barColorDarkQuota: '#F8FAFC' }],
-              ];
-              const bcBox = mkEl('div', 'ag-cs-bc-box');
-              sa(bcBox, 'data-ag-cs-bar-colors', '1');
-              const resetBcBtn = mkB('ag-cs-thought-btn', bcL.reset, 'data-ag-cs-bc-reset', '1');
-              ap(bcBox, ap(mkEl('div', 'ag-cs-bc-head'), mkEl('span', 'ag-cs-bc-title', bcL.title), resetBcBtn));
-
-              const cmp = mkEl('div', 'ag-cs-bc-compare');
-              for (const mode of ['light', 'dark']) {
-                const pv = mkEl('div', 'ag-cs-bc-prev');
-                sa(pv, 'data-mode', mode);
-                ap(pv, mkEl('span', 'ag-cs-bc-prev-lbl', mode === 'light' ? bcL.light : bcL.dark));
-                const pvRow = mkEl('div', 'ag-cs-bc-prev-row');
-                for (const [id, lbl, lk, dk, ld, dd] of BC_ITEMS) {
-                  const cfgKey = mode === 'light' ? lk : dk;
-                  const hex = String(effVal(cfgKey, lang) || (mode === 'light' ? ld : dd)).toUpperCase();
-                  const chip = mkEl('span', 'ag-cs-bc-chip');
-                  sa(chip, 'data-ag-bc-preview', cfgKey);
-                  if (chip.style) chip.style.color = hex;
-                  ap(chip, mkEl('span', 'ag-cs-bc-dot'), mkEl('span', '', lbl));
-                  ap(pvRow, chip);
-                }
-                ap(pv, pvRow);
-                ap(cmp, pv);
-              }
-              ap(bcBox, cmp);
-
-              const grid = mkEl('div', 'ag-cs-bc-grid');
-              ap(grid, mkEl('span', 'ag-cs-bc-th', bcL.item), mkEl('span', 'ag-cs-bc-th', bcL.light), mkEl('span', 'ag-cs-bc-th', bcL.dark));
-              for (const [, lbl, lk, dk, ld, dd] of BC_ITEMS) {
-                ap(grid, mkEl('span', 'ag-cs-bc-item', lbl));
-                for (const [cfgKey, defHex] of [[lk, ld], [dk, dd]]) {
-                  const curHex = String(effVal(cfgKey, lang) || defHex).toUpperCase();
-                  const pickLbl = mkEl('label', 'ag-cs-bc-pick');
-                  const inp = mkEl('input');
-                  inp.type = 'color';
-                  inp.value = curHex;
-                  sa(inp, 'data-ag-bc-input', cfgKey);
-                  const hexTxt = mkEl('span', 'ag-cs-bc-hex', curHex);
-                  sa(hexTxt, 'data-ag-bc-hex', cfgKey);
-                  on(inp, 'input', (ev) => {
-                    if (ev && typeof ev === 'object' && handledGroupClicks) handledGroupClicks.add(ev);
-                    const nextHex = String(inp.value || defHex).toUpperCase();
-                    if (!HEX_COLOR_RE.test(nextHex)) return;
-                    hexTxt[K_TC] = nextHex;
-                    const pvChip = qs(bcBox, `[data-ag-bc-preview="${cfgKey}"]`);
-                    if (pvChip?.style) pvChip.style.color = nextHex;
-                    saveSetting(cfgKey, nextHex);
-                  });
-                  ap(pickLbl, inp, hexTxt);
-                  ap(grid, pickLbl);
-                }
-              }
-              ap(bcBox, grid);
-
-              const pRow = mkEl('div', 'ag-cs-bc-presets');
-              for (const [pname, pPatch] of BC_PRESETS) {
-                const pb = mkB('ag-cs-thought-prof-chip', pname, 'data-ag-bc-preset', pname.toLowerCase());
-                onClk(pb, () => {
-                  applyBatch({ ...pPatch });
-                  const lNow = getLang();
-                  runGuardedMut(() => syncRootState(sec, lNow, uiText(lNow)));
-                });
-                ap(pRow, pb);
-              }
-              onClk(resetBcBtn, () => {
-                applyBatch({ ...BC_PRESETS[0][1] });
-                const lNow = getLang();
-                runGuardedMut(() => syncRootState(sec, lNow, uiText(lNow)));
+            if (r.key === 'dashboardModule') {
+              const launchBar = mkEl('div', 'ag-cs-dash-launch-bar');
+              const launchBtn = mkB('ag-cs-thought-btn', secL.openDashBtn, 'data-ag-cs-open-dashboard', '1');
+              sa(launchBtn, 'data-primary', '1');
+              onClk(launchBtn, () => {
+                try { (getWin()?.__agPrismDashboard || G.__agPrismDashboard)?.openFullscreen?.('overview'); } catch {}
               });
-              ap(bcBox, pRow);
-              ap(row, bcBox);
+              ap(launchBar, mkEl('span', 'ag-cs-dash-launch-hint', secL.openDashHint), launchBtn);
+              ap(row, launchBar);
             }
             return row;
           };
@@ -2454,9 +2441,12 @@
             const grpEl = mkEl('div', 'ag-cs-settings-group');
             sa(grpEl, 'data-ag-cs-group', grp.id);
             groupElsById.set(grp.id, grpEl);
-            const list = mkEl('div', CARD_CLS);
-            for (const k of grp.keys) if (rowDefs[k]) ap(list, buildRow(rowDefs[k]));
-            ap(grpEl, mkEl('div', 'ag-cs-settings-subhead', grp.title), list);
+            ap(grpEl, mkEl('div', 'ag-cs-settings-subhead', grp.title));
+            for (const sub of grp.sections) {
+              const list = mkEl('div', CARD_CLS);
+              for (const k of sub.keys) if (rowDefs[k]) ap(list, buildRow(rowDefs[k]));
+              ap(grpEl, mkSubSec(sub.id, list));
+            }
             ap(groupsWrap, grpEl);
           }
 
@@ -2527,7 +2517,8 @@
                 runGuardedMut(() => { if (syncBtn[K_IC]) syncBtn.disabled = false; });
               });
           });
-          ap(aboutBox, ap(mkEl('div', 'ag-cs-about-repo-row'), repoInfo, syncBtn));
+          const updatesCard = mkEl('div', 'ag-cs-about-card');
+          ap(updatesCard, ap(mkEl('div', 'ag-cs-about-repo-row'), repoInfo, syncBtn));
 
           const updRow = mkEl('div', 'ag-cs-about-repo-row');
           sa(updRow, 'data-ag-cs-update-row', '1');
@@ -2536,11 +2527,12 @@
           const checkUpdBtn = mkB('ag-cs-repo-sync-btn', U('updCheckBtn', 'Check Update'), 'data-ag-cs-update-check');
           const applyUpdBtn = mkB('ag-cs-repo-sync-btn', U('updApplyBtn', 'Update Now'), 'data-ag-cs-update-apply');
           setVis(applyUpdBtn, false);
-          ap(aboutBox, ap(updRow, ap(mkEl('div', 'ag-cs-about-repo-info'), updChip, updLinkSlot), ap(mkEl('div', 'ag-cs-thought-btn-group'), checkUpdBtn, applyUpdBtn)));
+          ap(updatesCard, ap(updRow, ap(mkEl('div', 'ag-cs-about-repo-info'), updChip, updLinkSlot), ap(mkEl('div', 'ag-cs-thought-btn-group'), checkUpdBtn, applyUpdBtn)));
 
           const updNote = mkEl('p', 'ag-cs-thought-hint ag-cs-update-note', U('updHotNote'));
           sa(updNote, 'data-ag-cs-update-note', '1');
-          ap(aboutBox, updNote, ap(mkEl('div', CARD_CLS), buildRow(rowDefs.autoUpdate)));
+          ap(updatesCard, updNote, ap(mkEl('div', CARD_CLS), buildRow(rowDefs.autoUpdate)));
+          ap(aboutBox, mkSubSec('updates', updatesCard));
 
           let updBusy = false;
           const isSafeGhUrl = (u) => typeof u === 'string' && /^https:\/\/github\.com\/(?:Andrew-liu\/antigravity-prism-viewer|RMvdesi\/obsidian-prism)(?:\/|$)/i.test(u.trim());
@@ -2637,12 +2629,15 @@
               )
             );
           }
+          const creditsCard = mkEl('div', 'ag-cs-about-card');
           ap(
-            aboutBox,
+            creditsCard,
             mkEl('div', 'ag-cs-about-credits-title', U('aboutCreditsTitle', 'Credits')),
             creditsGrid,
-            ap(mkEl('details', 'ag-cs-about-license'), mkEl('summary', '', U('aboutLicenseTitle', 'GPL-3.0')), mkEl('pre', 'ag-cs-license-pre', LICENSE_SUMMARY_TEXT))
+            ap(mkEl('details', 'ag-cs-about-license'), mkEl('summary', '', U('aboutLicenseTitle', 'GPL-3.0')), mkEl('pre', 'ag-cs-license-pre', LICENSE_SUMMARY_TEXT)),
+            mkEl('p', 'ag-cs-about-disclaimer', U('aboutDisclaimer', 'Antigravity Prism Viewer is an independent open-source project and is not affiliated with or endorsed by Google LLC.'))
           );
+          ap(aboutBox, mkSubSec('credits', creditsCard));
 
           const mkTB = (txt, attr, danger) => {
             const b = mkB('ag-cs-thought-btn', txt, attr);
@@ -2653,7 +2648,6 @@
           setVis(uChip, false);
           sa(uChip, 'data-ag-cs-uninstall-status');
           const uBtn = mkTB(U('uninstallBtn', 'Uninstall'), 'data-ag-cs-uninstall', 1);
-          ap(aboutBox, ap(mkEl('div', 'ag-cs-about-repo-row'), ap(mkEl('div', 'ag-cs-about-repo-info'), uChip), uBtn));
 
           const uBox = mkEl('div', 'ag-cs-thought-cfg-box');
           setVis(uBox, false);
@@ -2664,17 +2658,18 @@
           sa(uCb, 'data-ag-cs-uninstall-purge', '1');
           const uCancel = mkTB(U('uninstallCancelBtn', 'Cancel'), 'data-ag-cs-uninstall-cancel');
           const uConfirm = mkTB(U('uninstallConfirmBtn', 'Confirm'), 'data-ag-cs-uninstall-confirm', 1);
+          const dangerCard = mkEl('div', 'ag-cs-danger-card');
           ap(
-            aboutBox,
+            dangerCard,
+            ap(mkEl('div', 'ag-cs-about-repo-row'), ap(mkEl('div', 'ag-cs-about-repo-info'), uChip), uBtn),
             ap(
               uBox,
               ap(mkEl('label', 'ag-cs-about-repo-info'), uCb, mkEl('span', '', U('uninstallPurge', 'Purge'))),
               mkEl('p', 'ag-cs-thought-hint', U('uninstallKeepNote')),
               ap(mkEl('div', 'ag-cs-thought-actions'), ap(mkEl('div', 'ag-cs-thought-btn-group'), uCancel, uConfirm))
-            ),
-            mkEl('p', 'ag-cs-about-disclaimer', U('aboutDisclaimer', 'Antigravity Prism Viewer is an independent open-source project and is not affiliated with or endorsed by Google LLC.'))
+            )
           );
-          ap(groupsWrap, ap(aboutGrp, mkEl('div', 'ag-cs-settings-subhead', U('aboutGroupTitle', 'About')), aboutBox));
+          ap(aboutBox, mkSubSec('danger', dangerCard, true));
           ap(foldBody, groupsWrap);
 
           let uBusy = false;
@@ -2810,13 +2805,14 @@
             }
           });
 
-          ap(foldBody, ap(cfgFooter, ap(mkEl('div', 'ag-cs-cfg-meta'), mkEl('span', 'ag-cs-cfg-title', U('cfgToolbarTitle', 'Config')), cfgHint), ap(mkEl('div', 'ag-cs-cfg-actions'), exportBtn, importBtn, resetBtn)));
+          ap(cfgFooter, ap(mkEl('div', 'ag-cs-cfg-meta'), mkEl('span', 'ag-cs-cfg-title', U('cfgToolbarTitle', 'Config')), cfgHint), ap(mkEl('div', 'ag-cs-cfg-actions'), exportBtn, importBtn, resetBtn));
+          ap(groupsWrap, ap(aboutGrp, mkEl('div', 'ag-cs-settings-subhead', U('aboutGroupTitle', 'About')), mkSubSec('config', cfgFooter), aboutBox));
 
           createMascotCastingStage({
             doc,
             sec,
             foldBody,
-            getMainBlocks: () => [topDeck, groupsWrap, cfgFooter],
+            getMainBlocks: () => [topDeck, groupsWrap],
             getLang,
             uiText,
             getCurMascot: () => effVal('mascot', getLang()),

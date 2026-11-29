@@ -248,7 +248,6 @@
 
       const foot = el(doc, 'div', 'ag-card-actions');
       foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('overview'), true));
-      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('session')));
       card.appendChild(foot);
       return card;
     }
@@ -300,7 +299,6 @@
 
       const foot = el(doc, 'div', 'ag-card-actions');
       foot.appendChild(mkActionBtn(doc, L.openAnom, () => actions.openDashboard('requests'), true));
-      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('insights')));
       card.appendChild(foot);
       return card;
     }
@@ -363,10 +361,10 @@
       const foot = el(doc, 'div', 'ag-card-actions');
       if (pct >= 80 && typeof actions.insertCompact === 'function') {
         foot.appendChild(mkActionBtn(doc, L.compactBtn, () => actions.insertCompact(), true));
+        foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('session')));
       } else {
         foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('session'), true));
       }
-      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('session')));
       card.appendChild(foot);
       return card;
     }
@@ -424,7 +422,6 @@
 
       const foot = el(doc, 'div', 'ag-card-actions');
       foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('overview'), true));
-      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('models')));
       card.appendChild(foot);
       return card;
     }

@@ -105,7 +105,7 @@
     '.ag-q-row{display:flex;flex-direction:column;gap:3px;padding:7px 9px;margin-bottom:7px;border-radius:8px;background:var(--ag-pill-bg);border:1px solid var(--ag-bd)}',
     '.ag-q-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px}',
     '.ag-card-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid var(--ag-bd);flex-wrap:wrap}',
-    '.ag-act-btn{height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--ag-bd);background:var(--ag-pill-bg);color:var(--ag-fg);font:inherit;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px}',
+    '.ag-act-btn{flex:1 1 auto;height:26px;padding:0 10px;border-radius:7px;border:1px solid var(--ag-bd);background:var(--ag-pill-bg);color:var(--ag-fg);font:inherit;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}',
     '.ag-act-btn:hover{background:var(--ag-pill-hv)}',
     '.ag-act-btn[data-primary="1"]{border-color:color-mix(in srgb,var(--ag-card-c) 52%,var(--ag-bd));background:color-mix(in srgb,var(--ag-card-c) 17%,transparent)}',
     // Side-by-side Light / Dark 4-icon color customizer

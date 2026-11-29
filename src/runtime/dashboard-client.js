@@ -30,15 +30,17 @@
     let hostEl = null;
     let shadow = null;
     let mountSlot = null;
+    let fsShell = null;
+    let lastRenderedTab = '';
+    let lastBodySig = '';
     let navBtnEl = null;
     let navObserver = null;
     let reqSeq = 1;
     let cfg = opts.initialConfig && typeof opts.initialConfig === 'object' ? { ...opts.initialConfig } : {};
 
     const uiState = {
-      surface: 'closed', // 'closed' | 'fullscreen' | 'sidebar'
+      surface: 'closed', // 'closed' | 'fullscreen'
       tab: 'overview', // 'overview' | 'session' | 'activity' | 'models' | 'requests'
-      sidebarView: 'session', // 'session' | 'insights' | 'activity' | 'models'
       preset: '7d',
       source: 'all',
       trendMetric: 'tokens',
@@ -48,6 +50,8 @@
       overview: null,
       requestsData: null,
       loading: false,
+      overviewSeq: 0,
+      requestsSeq: 0,
     };
 
     const detectTheme = () => {
@@ -136,6 +140,20 @@
       hostEl.setAttribute('data-motion', D?.documentElement?.getAttribute?.('data-ag-cs-motion') || 'ultra');
     };
 
+    const overviewFingerprint = (ov) => {
+      if (!ov) return 'null';
+      const k = ov.kpi || {};
+      const cs = ov.currentSession || {};
+      return `${k.totalTokens || 0}|${k.totalRequests || 0}|${k.anomalyCounts?.total || 0}|${k.errorCount || 0}|${ov.models?.length || 0}|${ov.trend?.length || 0}|${cs.requestCount || 0}|${cs.totalTokens || 0}`;
+    };
+
+    const requestsFingerprint = (rd) => {
+      if (!rd) return 'null';
+      const items = Array.isArray(rd.items) ? rd.items : [];
+      const firstId = items[0]?.id || items[0]?.timestampMs || '';
+      return `${rd.total || 0}|${items.length}|${firstId}|${rd.anomalyCounts?.total || 0}`;
+    };
+
     const loadOverview = async (force = false) => {
       uiState.loading = true;
       const res = await callDaemon(force ? 'refresh' : 'overview', {
@@ -145,6 +163,7 @@
       });
       uiState.loading = false;
       if (res && res.ok) {
+        const changed = force || overviewFingerprint(res) !== overviewFingerprint(uiState.overview);
         uiState.overview = res;
         if (!uiState.requestsData || force) {
           uiState.requestsData = {
@@ -152,7 +171,9 @@
             anomalyCounts: res.kpi?.anomalyCounts || {},
             items: res.recentRequests || [],
           };
+          uiState.requestsSeq++;
         }
+        if (changed) uiState.overviewSeq++;
       }
       render();
     };
@@ -166,11 +187,20 @@
         limit: 100,
         offset: 0,
       });
-      if (res && res.ok) uiState.requestsData = res;
+      if (res && res.ok) {
+        const changed = requestsFingerprint(res) !== requestsFingerprint(uiState.requestsData);
+        uiState.requestsData = res;
+        if (changed) uiState.requestsSeq++;
+      }
       render();
     };
 
-    const renderFullscreen = (L) => {
+    const ensureFullscreenShell = (L, langKey) => {
+      if (fsShell && fsShell.backdrop?.isConnected && fsShell.langKey === langKey) {
+        return fsShell;
+      }
+      if (mountSlot) while (mountSlot.firstChild) mountSlot.removeChild(mountSlot.firstChild);
+
       const backdrop = D.createElement('div');
       backdrop.className = 'd-backdrop';
       backdrop.addEventListener('click', (ev) => {
@@ -183,7 +213,7 @@
       shell.setAttribute('aria-modal', 'true');
       shell.setAttribute('aria-label', L.title);
 
-      // Header
+      // Header (persistent across tab switches -> 0 flicker)
       const hd = D.createElement('div');
       hd.className = 'd-header';
       const brand = D.createElement('div');
@@ -200,7 +230,7 @@
       const ctrls = D.createElement('div');
       ctrls.className = 'd-controls';
 
-      // Source segmented filter
+      const srcBtns = new Map();
       const srcSeg = D.createElement('div');
       srcSeg.className = 'd-seg';
       for (const [id, lbl] of [['all', L.sourceAll], ['desktop', L.sourceDesktop], ['cli', L.sourceCli]]) {
@@ -208,16 +238,18 @@
         b.type = 'button';
         b.className = 'd-seg-btn';
         b.textContent = lbl;
-        b.setAttribute('aria-pressed', String(uiState.source === id));
         b.addEventListener('click', () => {
+          if (uiState.source === id) return;
           uiState.source = id;
+          syncShellControls();
           void loadOverview(false);
           if (uiState.tab === 'requests') void loadRequests();
         });
+        srcBtns.set(id, b);
         srcSeg.appendChild(b);
       }
 
-      // Date range selector
+      const rangeBtns = new Map();
       const rangeSeg = D.createElement('div');
       rangeSeg.className = 'd-seg';
       for (const [id, lbl] of [
@@ -231,12 +263,14 @@
         b.type = 'button';
         b.className = 'd-seg-btn';
         b.textContent = lbl;
-        b.setAttribute('aria-pressed', String(uiState.preset === id));
         b.addEventListener('click', () => {
+          if (uiState.preset === id) return;
           uiState.preset = id;
+          syncShellControls();
           void loadOverview(false);
           if (uiState.tab === 'requests') void loadRequests();
         });
+        rangeBtns.set(id, b);
         rangeSeg.appendChild(b);
       }
 
@@ -263,11 +297,12 @@
       hd.appendChild(ctrls);
       shell.appendChild(hd);
 
-      // Tabs
+      // Persistent Tab Bar
       const tabs = D.createElement('div');
       tabs.className = 'd-tabs';
       tabs.setAttribute('role', 'tablist');
-      const anomCnt = uiState.overview?.kpi?.anomalyCounts?.total || 0;
+      const tabBtns = new Map();
+      let anomBadge = null;
       for (const [id, lbl] of [
         ['overview', L.tabOverview],
         ['session', L.tabSession],
@@ -280,56 +315,95 @@
         tb.className = 'd-tab';
         tb.setAttribute('role', 'tab');
         tb.setAttribute('data-tab', id);
-        tb.setAttribute('aria-selected', String(uiState.tab === id));
-        tb.textContent = lbl;
-        if (id === 'requests' && anomCnt > 0) {
-          const bdg = D.createElement('span');
-          bdg.className = 'd-tab-badge';
-          bdg.textContent = String(anomCnt);
-          tb.appendChild(bdg);
+        tb.appendChild(D.createTextNode ? D.createTextNode(lbl) : (() => { const s = D.createElement('span'); s.textContent = lbl; return s; })());
+        if (id === 'requests') {
+          anomBadge = D.createElement('span');
+          anomBadge.className = 'd-tab-badge';
+          anomBadge.hidden = true;
+          anomBadge.setAttribute('hidden', '');
+          tb.appendChild(anomBadge);
         }
         tb.addEventListener('click', () => {
+          if (uiState.tab === id) return;
           uiState.tab = id;
+          render();
           if (id === 'requests') void loadRequests();
-          else render();
         });
+        tabBtns.set(id, tb);
         tabs.appendChild(tb);
       }
       shell.appendChild(tabs);
 
-      // Body
-      const body = D.createElement('div');
-      body.className = 'd-body';
+      const bodyEl = D.createElement('div');
+      bodyEl.className = 'd-body';
+      shell.appendChild(bodyEl);
+      backdrop.appendChild(shell);
+      mountSlot.appendChild(backdrop);
+
+      fsShell = { backdrop, shell, srcBtns, rangeBtns, tabBtns, anomBadge, bodyEl, langKey };
+      lastBodySig = '';
+      lastRenderedTab = '';
+      return fsShell;
+    };
+
+    const syncShellControls = () => {
+      if (!fsShell) return;
+      for (const [id, b] of fsShell.srcBtns.entries()) {
+        b.setAttribute('aria-pressed', String(uiState.source === id));
+      }
+      for (const [id, b] of fsShell.rangeBtns.entries()) {
+        b.setAttribute('aria-pressed', String(uiState.preset === id));
+      }
+      for (const [id, tb] of fsShell.tabBtns.entries()) {
+        tb.setAttribute('aria-selected', String(uiState.tab === id));
+      }
+      if (fsShell.anomBadge) {
+        const anomCnt = uiState.overview?.kpi?.anomalyCounts?.total || 0;
+        if (anomCnt > 0) {
+          fsShell.anomBadge.textContent = String(anomCnt);
+          fsShell.anomBadge.hidden = false;
+          fsShell.anomBadge.removeAttribute?.('hidden');
+        } else {
+          fsShell.anomBadge.hidden = true;
+          fsShell.anomBadge.setAttribute('hidden', '');
+        }
+      }
+    };
+
+    const renderBodyContent = (body, L) => {
       const ov = uiState.overview;
+      const frag = typeof D.createDocumentFragment === 'function' ? D.createDocumentFragment() : null;
+      const target = frag || body;
+      while (body.firstChild) body.removeChild(body.firstChild);
 
       if (uiState.tab === 'overview') {
         const qCard = chartsMod.renderQuotaPools(D, ov?.liveQuota, L);
-        if (qCard) body.appendChild(qCard);
-        body.appendChild(chartsMod.renderKpiStrip(D, ov?.kpi, ov?.sources, L));
-        body.appendChild(
+        if (qCard) target.appendChild(qCard);
+        target.appendChild(chartsMod.renderKpiStrip(D, ov?.kpi, ov?.sources, L));
+        target.appendChild(
           chartsMod.renderTrendChart(
             D,
             ov?.trend || [],
             {
               metric: uiState.trendMetric,
               mode: uiState.trendMode,
-              onChangeMetric: (m) => { uiState.trendMetric = m; render(); },
-              onChangeMode: (m) => { uiState.trendMode = m; render(); },
+              onChangeMetric: (m) => { if (uiState.trendMetric !== m) { uiState.trendMetric = m; render(); } },
+              onChangeMode: (m) => { if (uiState.trendMode !== m) { uiState.trendMode = m; render(); } },
             },
             L
           )
         );
-        body.appendChild(chartsMod.renderModelTable(D, ov?.models || [], L));
-        body.appendChild(chartsMod.renderHeatmap53w(D, ov?.heatmap53w, L));
+        target.appendChild(chartsMod.renderModelTable(D, ov?.models || [], L));
+        target.appendChild(chartsMod.renderHeatmap53w(D, ov?.heatmap53w, L));
       } else if (uiState.tab === 'session') {
-        body.appendChild(sideMod.renderCurrentSessionSection(D, ov?.currentSession, chartsMod, L));
+        target.appendChild(sideMod.renderCurrentSessionSection(D, ov?.currentSession, chartsMod, L));
       } else if (uiState.tab === 'activity') {
-        body.appendChild(chartsMod.renderActivityGrids(D, ov?.dailyActivity || [], ov?.weeklyActivity || [], L));
-        body.appendChild(chartsMod.renderHeatmap53w(D, ov?.heatmap53w, L));
+        target.appendChild(chartsMod.renderActivityGrids(D, ov?.dailyActivity || [], ov?.weeklyActivity || [], L));
+        target.appendChild(chartsMod.renderHeatmap53w(D, ov?.heatmap53w, L));
       } else if (uiState.tab === 'models') {
-        body.appendChild(chartsMod.renderModelTable(D, ov?.models || [], L));
+        target.appendChild(chartsMod.renderModelTable(D, ov?.models || [], L));
       } else if (uiState.tab === 'requests') {
-        body.appendChild(
+        target.appendChild(
           reqsMod.renderRequestsView(
             D,
             uiState.requestsData,
@@ -343,40 +417,50 @@
           )
         );
       }
-
-      shell.appendChild(body);
-      backdrop.appendChild(shell);
-      return backdrop;
+      if (frag) body.appendChild(frag);
     };
 
     const render = () => {
       if (destroyed || !D) return;
       if (uiState.surface === 'closed') {
         if (mountSlot) while (mountSlot.firstChild) mountSlot.removeChild(mountSlot.firstChild);
+        fsShell = null;
+        lastBodySig = '';
+        lastRenderedTab = '';
         return;
       }
       if (!ensureHost() || !mountSlot || !cssMod || !chartsMod || !reqsMod || !sideMod) return;
       syncHostAttrs();
-      const L = cssMod.resolveLabels(detectLang());
-      while (mountSlot.firstChild) mountSlot.removeChild(mountSlot.firstChild);
+      const langKey = detectLang();
+      const L = cssMod.resolveLabels(langKey);
+      const shell = ensureFullscreenShell(L, langKey);
+      syncShellControls();
 
-      if (uiState.surface === 'fullscreen') {
-        mountSlot.appendChild(renderFullscreen(L));
-      } else if (uiState.surface === 'sidebar') {
-        mountSlot.appendChild(
-          sideMod.renderSidebarDrawer(
-            D,
-            uiState.overview,
-            uiState.sidebarView,
-            {
-              onSelectView: (v) => { uiState.sidebarView = v; render(); },
-              onOpenFullscreen: () => openFullscreen(uiState.sidebarView === 'insights' ? 'overview' : uiState.sidebarView),
-              onClose: () => close(),
-            },
-            chartsMod,
-            L
-          )
-        );
+      const nextBodySig = `${langKey}|${uiState.tab}|${uiState.preset}|${uiState.source}|${uiState.trendMetric}|${uiState.trendMode}|${uiState.reqFilter}|${uiState.reqSearch}|${uiState.overviewSeq}|${uiState.requestsSeq}`;
+      if (nextBodySig === lastBodySig) return;
+      const tabChanged = lastRenderedTab !== uiState.tab;
+      const prevScroll = shell.bodyEl.scrollTop || 0;
+      const activeSearch = uiState.tab === 'requests' && shadow?.activeElement?.className === 'd-search';
+      const selStart = activeSearch ? shadow.activeElement.selectionStart : null;
+      const selEnd = activeSearch ? shadow.activeElement.selectionEnd : null;
+
+      renderBodyContent(shell.bodyEl, L);
+      lastBodySig = nextBodySig;
+      lastRenderedTab = uiState.tab;
+
+      if (tabChanged) shell.bodyEl.scrollTop = 0;
+      else if (prevScroll > 0) shell.bodyEl.scrollTop = prevScroll;
+
+      if (activeSearch) {
+        const nextInput = shell.bodyEl.querySelector?.('.d-search');
+        if (nextInput) {
+          try {
+            nextInput.focus?.();
+            if (selStart != null && typeof nextInput.setSelectionRange === 'function') {
+              nextInput.setSelectionRange(selStart, selEnd ?? selStart);
+            }
+          } catch {}
+        }
       }
     };
 
@@ -442,10 +526,8 @@
 
     const openSidebar = (view = 'session') => {
       if (destroyed) return;
-      uiState.surface = 'sidebar';
-      uiState.sidebarView = ['session', 'insights', 'activity', 'models'].includes(view) ? view : 'session';
-      render();
-      void loadOverview(false);
+      const tab = view === 'insights' ? 'overview' : ['session', 'activity', 'models', 'requests'].includes(view) ? view : 'overview';
+      openFullscreen(tab);
     };
 
     const close = () => {
@@ -490,7 +572,6 @@
           destroyed,
           surface: uiState.surface,
           tab: uiState.tab,
-          sidebarView: uiState.sidebarView,
           preset: uiState.preset,
           source: uiState.source,
           navMounted: Boolean(navBtnEl && navBtnEl.isConnected),
@@ -505,7 +586,8 @@
         if (D?.removeEventListener) D.removeEventListener('keydown', onKeyDown, true);
         try { navBtnEl?.remove?.(); } catch {}
         try { hostEl?.remove?.(); } catch {}
-        navBtnEl = hostEl = shadow = mountSlot = null;
+        navBtnEl = hostEl = shadow = mountSlot = fsShell = null;
+        lastBodySig = lastRenderedTab = '';
         try { if (W?.__agPrismDashboard?.isDestroyed?.()) delete W.__agPrismDashboard; } catch {}
         try { if (G?.__agPrismDashboard?.isDestroyed?.()) delete G.__agPrismDashboard; } catch {}
       },

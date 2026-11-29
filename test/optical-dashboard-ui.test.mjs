@@ -80,9 +80,11 @@ function makeMiniEl(tag) {
   return el;
 }
 
-test('Ch17 optical dashboard mounts sidebar nav entry, renders fullscreen 5 tabs and right-sidebar 4 views cleanly', async () => {
+test('Ch17 optical dashboard mounts nav entry, aligns numeric table headers, switches all 5 fullscreen tabs with zero backdrop recreation, and redirects legacy openSidebar to fullscreen', async () => {
   assert.equal(/:has\s*\(/.test(cssMod.DASHBOARD_CSS), false, 'dashboard CSS must contain 0 :has()');
   assert.equal(/[^\x00-\x7F]/.test(cssMod.DASHBOARD_CSS), false, 'dashboard CSS must be 100% ASCII');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('.d-table th.d-num'), 'numeric table headers must match td right alignment');
+  assert.equal(cssMod.DASHBOARD_CSS.includes('.d-drawer'), false, 'redundant sidebar drawer CSS must be removed');
 
   const doc = {};
   const html = makeMiniEl('html');
@@ -176,18 +178,31 @@ test('Ch17 optical dashboard mounts sidebar nav entry, renders fullscreen 5 tabs
 
   assert.equal(dash.getDebugState().navMounted, true, 'Sidebar nav entry must mount');
 
+  let initialBackdrop = null;
+  let initialShell = null;
   for (const tab of ['overview', 'session', 'activity', 'models', 'requests']) {
     dash.openFullscreen(tab);
     await new Promise((r) => setTimeout(r, 15));
     assert.equal(dash.getDebugState().surface, 'fullscreen');
     assert.equal(dash.getDebugState().tab, tab);
+    const host = body.children.find((c) => c.id === clientMod.OVERLAY_HOST_ID);
+    const bd = host?.shadowRoot?.querySelector('.d-backdrop');
+    const sh = host?.shadowRoot?.querySelector('.d-shell');
+    assert.ok(bd && sh, 'fullscreen backdrop and shell must stay mounted');
+    if (!initialBackdrop) {
+      initialBackdrop = bd;
+      initialShell = sh;
+    } else {
+      assert.equal(bd, initialBackdrop, 'tab switch must NOT recreate .d-backdrop (prevents flicker)');
+      assert.equal(sh, initialShell, 'tab switch must NOT recreate .d-shell (prevents flicker)');
+    }
   }
 
-  for (const view of ['session', 'insights', 'activity', 'models']) {
+  for (const [view, expectedTab] of [['session', 'session'], ['insights', 'overview'], ['activity', 'activity'], ['models', 'models']]) {
     dash.openSidebar(view);
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(dash.getDebugState().surface, 'sidebar');
-    assert.equal(dash.getDebugState().sidebarView, view);
+    assert.equal(dash.getDebugState().surface, 'fullscreen', 'legacy openSidebar must redirect cleanly to fullscreen dashboard');
+    assert.equal(dash.getDebugState().tab, expectedTab);
   }
 
   dash.close();
