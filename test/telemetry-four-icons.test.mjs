@@ -148,9 +148,17 @@ test('4-icon bottom telemetry bar mounts in fixed order Token -> Cache -> Contex
   doc.removeEventListener = () => {};
 
   const savedPatches = [];
+  const moCbs = [];
+  class MockMutationObserver {
+    constructor(cb) { this._cb = cb; this._target = null; }
+    observe(target) { this._target = target; moCbs.push(this); }
+    disconnect() { const i = moCbs.indexOf(this); if (i >= 0) moCbs.splice(i, 1); }
+  }
+  const fireHtmlAttrMut = () => { for (const o of [...moCbs]) if (o._target === html) o._cb([]); };
   const win = {
     document: doc,
     navigator: { language: 'zh-CN' },
+    MutationObserver: MockMutationObserver,
     __agPrismSetting: (raw) => savedPatches.push(JSON.parse(raw)),
   };
 
@@ -174,11 +182,20 @@ test('4-icon bottom telemetry bar mounts in fixed order Token -> Cache -> Contex
   assert.equal(dbg.colors.light.token, '#112233');
   assert.equal(dbg.colors.dark.token, '#445566');
 
-  // Theme switch dynamically switches CSS variables between Dark and Light
+  // Theme switch dynamically switches CSS variables & data-theme automatically via MutationObserver (no manual sync needed)
   const host = footer.children.find((c) => c.id === 'ag-prism-pulse-bar');
+  assert.equal(host.getAttribute('data-theme'), 'dark');
   assert.equal(host.style.getPropertyValue('--ag-c-token'), '#445566');
   html.setAttribute('data-ag-cs-theme', 'light');
-  inst.sync();
+  fireHtmlAttrMut();
+  assert.equal(host.getAttribute('data-theme'), 'light');
+  assert.equal(host.style.getPropertyValue('--ag-c-token'), '#112233');
+  html.setAttribute('data-ag-cs-theme', 'dark');
+  fireHtmlAttrMut();
+  assert.equal(host.getAttribute('data-theme'), 'dark');
+  assert.equal(host.style.getPropertyValue('--ag-c-token'), '#445566');
+  html.setAttribute('data-ag-cs-theme', 'light');
+  fireHtmlAttrMut();
   assert.equal(host.style.getPropertyValue('--ag-c-token'), '#112233');
 
   // Ingest live metrics & open hover cards + color popover

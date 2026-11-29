@@ -822,7 +822,7 @@ if (prevMotion) { dirtyFlags.c = true; syncHostAnimatedIcons(null); streamChoreo
 }
 if (lang !== lastAppliedLang) { const prevLang = lastAppliedLang; lastAppliedLang = lang; if (prevLang) refreshOpenUiForLanguage(); }
 const themeKey = `${palette}|${lightPreset}|${dark ? 'd' : 'l'}|${getAccentTone()}|${getAmbientIntensitySetting()}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}`;
-if (themeKey !== lastThemeKey) { lastThemeKey = themeKey; refreshOptics(); safe(() => hostEnhancerCtl.onThemeChange?.()); syncNativeTitleBarOverlay(dark, palette, lightPreset); }
+if (themeKey !== lastThemeKey) { lastThemeKey = themeKey; refreshOptics(); safe(() => hostEnhancerCtl.onThemeChange?.()); safe(() => W.__agPrismTelemetry?.sync?.(cfg)); syncNativeTitleBarOverlay(dark, palette, lightPreset); }
 const metricsKey = `${lang}|${cfg.chatFont}|${cfg.chatFontCustom}|${getCodeFont()}|${cfg.codeFontCustom}|${isCodeLigaturesEnabled() ? 1 : 0}|${getCornerStyle()}|${isCompOn() ? 1 : 0}|${perfMode}`;
 if (metricsKey !== lastMetricsKey) { const hadPrev = lastMetricsKey !== ''; lastMetricsKey = metricsKey; if (hadPrev) { invRim(); smoothCaretCtl.bumpMetricsEpoch(); smoothCaretCtl.queue(false, true, true); } }
 });

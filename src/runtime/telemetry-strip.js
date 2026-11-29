@@ -87,6 +87,7 @@
     let lastCardClosedAt = 0;
     let pollTimer = null;
     let mountObserver = null;
+    let themeObserver = null;
     let footerRo = null;
     let footerWidth = 640;
     let reqSeq = 1;
@@ -133,9 +134,8 @@
     const detectTheme = () => {
       const de = D?.documentElement;
       const attr = de?.getAttribute?.('data-ag-cs-theme');
-      if (attr === 'light') return 'light';
-      if (attr === 'dark') return 'dark';
-      const cls = `${de?.className || ''} ${D?.body?.className || ''}`;
+      if (attr === 'light' || attr === 'dark') return attr;
+      const cls = `${de?.className || ''} ${D?.body?.className || ''} ${D?.body?.getAttribute?.('data-agy-theme') || ''}`;
       return /\b(?:light|theme-light|light-theme)\b/.test(cls) ? 'light' : 'dark';
     };
 
@@ -608,7 +608,10 @@
       }
       if (!hostEl) buildDom();
       if (!hostEl) return false;
-      if (hostEl.isConnected) return true;
+      if (hostEl.isConnected) {
+        if (detectTheme() !== state.theme) applyThemeAndColors();
+        return true;
+      }
 
       const footer = D.querySelector?.('.agy-composer-footer') || null;
       const modelBtn = D.querySelector?.('[data-testid="model-selector-trigger"]') || null;
@@ -696,6 +699,18 @@
         mountObserver.observe(D.body, { childList: true, subtree: true });
       } catch {}
     }
+    if (typeof W?.MutationObserver === 'function' && D?.documentElement) {
+      try {
+        themeObserver = new W.MutationObserver(() => {
+          if (destroyed || !hostEl) return;
+          applyThemeAndColors();
+        });
+        themeObserver.observe(D.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-ag-cs-theme', 'class', 'data-ag-cs-perf-mode', 'data-ag-cs-motion', 'data-ag-cs-lang'],
+        });
+      } catch {}
+    }
 
     ensureMounted();
     if (opts.autoPoll !== false) {
@@ -753,6 +768,7 @@
         if (mountMutTimer !== null) { clearTimeout(mountMutTimer); mountMutTimer = null; }
         if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; }
         try { mountObserver?.disconnect?.(); } catch {}
+        try { themeObserver?.disconnect?.(); } catch {}
         try { footerRo?.disconnect?.(); } catch {}
         if (D?.removeEventListener) {
           D.removeEventListener('click', onDocClick, true);
