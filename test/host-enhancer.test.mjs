@@ -2406,14 +2406,24 @@ test('侧栏出现时 .agy-scroll-bottom 层级/过渡/分屏宽度防裁切与 
     assert.equal(sqVp.scrollTop, 1000, 'side-question-tab-conversation 按钮应只滚自己视口到底部');
     assert.equal(mainVp.scrollTop, 100, '右侧栏滚到底部不得影响主对话视口');
 
-    // 点主对话按钮：只滚主对话视口，右侧栏不动
+    // 点主对话按钮：只滚主对话视口，右侧栏不动，且滑行完成后回调宿主 React onClick 恢复 isFollowing
+    let mainOnClickCalls = 0;
+    mainBtn.__reactProps$test = { onClick: () => { mainOnClickCalls++; } };
     sqVp.scrollTop = 60;
     nowMs = 900;
     assert.equal(ctl.runFastScrollToBottom(mainBtn), true);
+    assert.equal(mainOnClickCalls, 0, '滑行过程中不应提前触发宿主 instant jump');
     nowMs = 1600;
     while (rafQueue.length) rafQueue.shift()();
     assert.equal(mainVp.scrollTop, 1500, '主对话按钮应只滚主对话视口到底部');
     assert.equal(sqVp.scrollTop, 60, '主对话滚到底部不得影响右侧栏视口');
+    assert.equal(mainOnClickCalls, 1, '滑行结束后必须回调宿主 onClick 恢复 isFollowing 与清除 scrollFloor');
+
+    // 脱离队尾切片（存在 detached-window-spacer）时直接放行原生点击触发 reattach()
+    const detachedSpacer = env.createElement('div', { 'data-testid': 'detached-window-spacer', style: 'height: calc(100cqh - 100px)' });
+    mainVp.appendChild(detachedSpacer);
+    mainVp.scrollTop = 200;
+    assert.equal(ctl.runFastScrollToBottom(mainBtn), false, '存在 detached-window-spacer 时不得拦截原生点击，应直接放行触发 reattach()');
   } finally {
     ctl.destroy();
   }

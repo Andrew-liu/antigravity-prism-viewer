@@ -849,6 +849,7 @@
     } else if (POSE_DSL[poseKey]) {
       applyDslPose(s, POSE_DSL[poseKey], ctx);
     }
+    if (opts.noShadow) s.shadow = null;
 
     if (isFelineRig && s.body === 'squash' && s.ears === 'stand') s.ears = 'nod';
     if (isDragon && (poseKey === 'happy' || poseKey === 'pet')) s.paws = frameMod ? 'up' : 'cheer';
@@ -1767,7 +1768,19 @@
     const getEnt = (id) => (hasOwn(actors, id) ? actors[id] : miniById.get(id) || null);
     const isMiniEnt = (ent) => Boolean(ent?.kind === 'mini');
     const entHalfW = (ent) => (isMiniEnt(ent) ? 13 : 22);
-    const mountStepH = (holderId) => (hasOwn(actors, holderId) ? 26 : 16);
+    const entFootY = (e) => (isMiniEnt(e) ? 11 : 3);
+    const entCrownY = (e) => {
+      if (!e) return 30;
+      if (isMiniEnt(e)) return e.id === 'wizard' ? 28 : e.id === 'cowboy' ? 27 : 23;
+      const pk = e.lastRender?.poseKey, sq = e.lastSq?.h < 0 ? 3 : 0;
+      if (pk === 'loaf' || pk === 'sleep') return (e.kind === 'cat' || e.kind === 'whale' ? 21 : 27) - sq;
+      if (pk === 'squash') return (e.kind === 'whale' ? 24 : 27) - sq;
+      return (e.kind === 'clawd' ? 33 : 30) - sq;
+    };
+    const mountStepH = (hId, rId) => {
+      const h = getEnt(hId);
+      return h ? max(8, entCrownY(h) - entFootY(rId ? getEnt(rId) : null) - 1) : 26;
+    };
     const allActiveEnts = () => (miniPileEnabled ? [...activeMainActors(), ...miniCrabs] : activeMainActors());
     const maxTowerDepthAllowed = () => activeMainActors().length + (miniPileEnabled ? miniCrabs.length : 0);
 
@@ -1810,37 +1823,23 @@
     };
     const applyMiniTransform = (mc, tx, ty, tz, rot = 0) => {
       const dom = mc.canvas || mc.el;
-      if (!dom || !dom.style) return;
+      if (!dom?.style) return;
       const nextRot = snapRot(rot);
       if (mc.lastDomX !== tx || mc.lastDomY !== ty || mc.lastDomRot !== nextRot) {
-        mc.lastDomX = tx;
-        mc.lastDomY = ty;
-        mc.lastDomRot = nextRot;
-        dom.style.transform = nextRot
-          ? `translate3d(${tx}px, ${ty}px, 0) rotate(${nextRot}deg)`
-          : `translate3d(${tx}px, ${ty}px, 0)`;
+        mc.lastDomX = tx; mc.lastDomY = ty; mc.lastDomRot = nextRot;
+        dom.style.transform = nextRot ? `translate3d(${tx}px, ${ty}px, 0) rotate(${nextRot}deg)` : `translate3d(${tx}px, ${ty}px, 0)`;
         perfStats.domTransformWrites += 1;
-      } else {
-        perfStats.domTransformSkips += 1;
-      }
-      if (tz != null && mc.lastDomZ !== tz) {
-        mc.lastDomZ = tz;
-        dom.style.zIndex = tz;
-      }
+      } else perfStats.domTransformSkips += 1;
+      if (tz != null && mc.lastDomZ !== tz) { mc.lastDomZ = tz; dom.style.zIndex = tz; }
     };
     if (win && isFn(win.addEventListener)) {
       const onPd = () => { pdOn = true; }, onPu = () => { pdOn = false; }, pOpt = { capture: true, passive: true };
-      win.addEventListener('pointerdown', onPd, pOpt);
-      win.addEventListener('pointerup', onPu, pOpt);
-      win.addEventListener('pointercancel', onPu, pOpt);
-      win.addEventListener('blur', onPu);
+      const pEvs = [['pointerdown', onPd, pOpt], ['pointerup', onPu, pOpt], ['pointercancel', onPu, pOpt], ['blur', onPu]];
+      for (const a of pEvs) win.addEventListener(...a);
       cleanups.push(() => {
         if (reboundTm) { clearTimeout(reboundTm); pendingTimers.delete(reboundTm); reboundTm = null; }
         if (resizeRaf) { try { win.cancelAnimationFrame?.(resizeRaf); } catch {} resizeRaf = 0; }
-        win.removeEventListener('pointerdown', onPd, pOpt);
-        win.removeEventListener('pointerup', onPu, pOpt);
-        win.removeEventListener('pointercancel', onPu, pOpt);
-        win.removeEventListener('blur', onPu);
+        for (const a of pEvs) win.removeEventListener(...a);
       });
     }
     const maxXFor = (w) => max(8, max(96, w - 14 - (popoverRightWidth > 0 ? min(w - 150, popoverRightWidth + 16) : 0)) - 80);
@@ -2108,83 +2107,51 @@
       return null;
     };
 
-    const getStackDepth = (id) => {
-      let d = 0;
-      let cur = getEnt(id);
+    const walkStackBase = (cur, onStep) => {
       const seen = new Set();
       while (cur?.stackedOn && !seen.has(cur.id)) {
         seen.add(cur.id);
         const base = getEnt(cur.stackedOn);
-        if (!base) break;
-        d += 1;
-        cur = base;
-      }
-      return d;
-    };
-
-    const getTowerRoot = (id) => {
-      let cur = getEnt(id);
-      const seen = new Set();
-      while (cur?.stackedOn && !seen.has(cur.id)) {
-        seen.add(cur.id);
-        const base = getEnt(cur.stackedOn);
-        if (!base) break;
+        if (!base || seen.has(base.id)) break;
+        if (onStep) onStep(base, cur);
         cur = base;
       }
       return cur;
     };
-
+    const getStackDepth = (id) => { let d = 0; walkStackBase(getEnt(id), () => { d += 1; }); return d; };
+    const getTowerRoot = (id) => walkStackBase(getEnt(id));
     const getTowerMembers = (anyId) => {
       const root = getTowerRoot(anyId);
       if (!root) return [];
-      const chain = [root.id];
-      const seen = new Set(chain);
-      let curId = root.id;
-      while (true) {
+      const chain = [root.id], seen = new Set(chain);
+      for (let curId = root.id; ;) {
         const next = findDirectRider(curId);
         if (!next || seen.has(next.id)) break;
-        seen.add(next.id);
-        chain.push(next.id);
-        curId = next.id;
+        seen.add(next.id); chain.push(next.id); curId = next.id;
       }
       return chain;
     };
-
     const getStackTop = (anyId) => {
-      const chain = getTowerMembers(anyId);
-      return chain.length ? getEnt(chain[chain.length - 1]) : getEnt(anyId);
+      const c = getTowerMembers(anyId);
+      return c.length ? getEnt(c[c.length - 1]) : getEnt(anyId);
     };
-
     const listAllTowers = () => {
-      const out = [];
-      const visited = new Set();
+      const out = [], visited = new Set();
       for (const e of allActiveEnts()) {
         if (visited.has(e.id)) continue;
-        const chain = getTowerMembers(e.id);
-        chain.forEach((cid) => visited.add(cid));
-        if (chain.length >= 2) out.push(chain);
+        const c = getTowerMembers(e.id);
+        c.forEach((cid) => visited.add(cid));
+        if (c.length >= 2) out.push(c);
       }
       return out;
     };
-
     const computeWorldFootY = (ent) => {
       if (!ent) return 0;
-      if (ent.stackedOn) {
-        const seen = new Set([ent.id]);
-        let cur = ent;
-        let yAcc = 0;
-        while (cur?.stackedOn && !seen.has(cur.stackedOn)) {
-          seen.add(cur.stackedOn);
-          const base = getEnt(cur.stackedOn);
-          if (!base) break;
-          yAcc -= mountStepH(base.id);
-          cur = base;
-        }
-        return (cur ? cur.y || 0 : 0) + yAcc;
-      }
-      return ent.y || 0;
+      if (!ent.stackedOn) return ent.y || 0;
+      let yAcc = 0;
+      const root = walkStackBase(ent, (base, cur) => { yAcc -= mountStepH(base.id, cur.id); });
+      return (root ? root.y || 0 : 0) + yAcc;
     };
-
     const syncAllStackedFollowers = () => {
       for (const root of allActiveEnts()) {
         if (root.stackedOn) continue;
@@ -2193,10 +2160,9 @@
         const rootCx = getEntWorldCx(root);
         let yCursor = root.y || 0;
         for (let i = 1; i < chain.length; i++) {
-          const prev = getEnt(chain[i - 1]);
-          const rider = getEnt(chain[i]);
+          const prev = getEnt(chain[i - 1]), rider = getEnt(chain[i]);
           if (!rider || rider.dragging) break;
-          yCursor -= mountStepH(prev.id);
+          yCursor -= mountStepH(prev.id, rider.id);
           setEntWorldCx(rider, rootCx);
           rider.y = yCursor;
         }
@@ -3387,7 +3353,7 @@
         if (baseChain.length + moverChain.length > maxDepth) continue;
         const top = getEnt(baseChain[baseChain.length - 1]);
         if (!top || top.dragging || top.ballisticActive || top.leap || ((top.y || 0) < -2 && !top.stackedOn)) continue;
-        const perchY = computeWorldFootY(top) - mountStepH(top.id);
+        const perchY = computeWorldFootY(top) - mountStepH(top.id, mover.id);
         if (abs(moverCx - getEntWorldCx(top)) <= 28 && moverFootY >= perchY - 24 && moverFootY <= perchY + 20) {
           resetActorTransient(mover, { keepFly: true });
           mover.stackedOn = top.id; mover.y = mover.perchUntil = 0;
@@ -3427,7 +3393,7 @@
         const k = max(0.5, min(2.5, (now - prev) / 16.6667)); prev = now;
         let holder = targetHolderId ? getEnt(targetHolderId) : null;
         if (holder && (holder.dragging || getTowerMembers(holder.id).includes(subRoot.id) || getTowerMembers(holder.id).length + subLen > maxTowerDepthAllowed())) holder = null;
-        const goalY = holder ? computeWorldFootY(holder) - mountStepH(holder.id) : 0;
+        const goalY = holder ? computeWorldFootY(holder) - mountStepH(holder.id, subRoot.id) : 0;
         if (isDocHidden() || isHostSleeping() || parked) { landSettle(holder, false); syncTower(subRoot, now); reclaimStageVram(); return; }
         if (holder) { const curCx = getEntWorldCx(subRoot); setEntWorldCx(subRoot, curCx + (getEntWorldCx(holder) - curCx) * min(1, 0.35 * k)); }
         vy = min(14, vy + 0.54 * k); subRoot.y += vy * k; subRoot.vy = vy;
@@ -3487,7 +3453,7 @@
         resetActorTransient(mover, { keepFly: true });
         if (reducedMotion) { mover.stackedOn = top.id; mover.y = 0; mover.perchUntil = now + 7200; syncAllStackedFollowers(); }
         else {
-          mover.leap = { cx0: moverCx, cx1: getEntWorldCx(top), peak: max(26, abs(computeWorldFootY(top) - mountStepH(top.id)) + 10), startTick: tickIdx, ticks: 5, landOnto: top.id };
+          mover.leap = { cx0: moverCx, cx1: getEntWorldCx(top), peak: max(26, abs(computeWorldFootY(top) - mountStepH(top.id, mover.id)) + 10), startTick: tickIdx, ticks: 5, landOnto: top.id };
           if (!isMiniEnt(obsRoot) && !obsRoot.dragging && !obsRoot.stackedOn) startClip(obsRoot, 'walk', 2800, { patrolDir: dir });
         }
       } else {

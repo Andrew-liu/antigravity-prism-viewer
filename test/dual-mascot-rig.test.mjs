@@ -1914,6 +1914,29 @@ test('PR #45 Quad mascot mode: GPT White Dragon & DeepSeek Whale sprites, 4-camp
     assert.equal(stage.stackOnto('wizard', 'shades'), true);
     snap = stage.getLayoutSnapshot();
     assert.equal(snap.towers[0].length, 7, 'Quad + minis must support up to 7-tier totem tower');
+    // Verify exact pixel foot-to-crown snug alignment across mains, whale, and mini crabs (zero air gap / zero head crush)
+    const yOf = (id) => ([...snap.actors, ...snap.minis].find((e) => e.id === id) || {}).y;
+    const poseOf = (id) => (snap.actors.find((e) => e.id === id) || {}).pose;
+    const footBase = { clawd: 3, cat: 3, dragon: 3, whale: 3, cowboy: 11, shades: 11, wizard: 11 };
+    const crownOf = (id) => {
+      if (id === 'wizard') return 28;
+      if (id === 'cowboy') return 27;
+      if (id === 'shades') return 23;
+      const pk = poseOf(id);
+      if (pk === 'loaf' || pk === 'sleep') return id === 'cat' || id === 'whale' ? 21 : 27;
+      if (pk === 'squash') return id === 'whale' ? 24 : 27;
+      return id === 'clawd' ? 33 : 30;
+    };
+    const seq7 = ['clawd', 'cat', 'dragon', 'whale', 'cowboy', 'shades', 'wizard'];
+    for (let i = 1; i < seq7.length; i++) {
+      const h = seq7[i - 1], r = seq7[i];
+      const footAbove = footBase[r] - yOf(r);
+      const crownAbove = crownOf(h) - yOf(h);
+      assert.ok(footAbove >= crownAbove - 4 && footAbove <= crownAbove - 1, `${r} feet (${footAbove}px) must sit snug on ${h} crown (${crownAbove}px, pose=${poseOf(h)})`);
+    }
+    // Stacked loaf/sleep actors must suppress mid-air shadow bar when noShadow=true
+    const stackedWhaleLayers = rig.buildClipLayers('whale', 'loaf', 0, { noShadow: true });
+    assert.equal(stackedWhaleLayers.some((l) => l && l.grounded), false, 'Stacked whale loaf must not draw mid-air ground shadow');
 
     // Hot toggle quadEnabled -> false cleanly unmounts dragon & whale DOM
     stage.setState({ quadEnabled: false, camp: 'claude' });

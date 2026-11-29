@@ -627,8 +627,8 @@ test('Conversation viewport stability: bottom-16 content-visibility exemption & 
   // 2) Eliminate double-counted native 48px spacer and recalibrate native 75cqh turn min-height under 76px crab clearance
   const crabNonChat = 'html[data-ag-cs-style][data-ag-cs-has-crab="1"]:not([data-ag-prism-mode="chat"])';
   assert.ok(
-    flat.includes(`${crabNonChat} [data-testid="conversation-view"] [data-testid="autoscroll-viewport"] .relative.flex.flex-col+.h-px+div[style*="height"]{height:0 !important`),
-    'flattened CSS must zero out duplicate native 48px bottom spacer when crab clearance is active'
+    flat.includes(`${crabNonChat} [data-testid="conversation-view"] [data-testid="autoscroll-viewport"] .relative.flex.flex-col+.h-px+div[style*="height"]:not([data-testid="detached-window-spacer"]){height:0 !important`),
+    'flattened CSS must zero out duplicate native 48px bottom spacer while preserving detached-window-spacer for pagination reattach'
   );
   assert.ok(
     flat.includes(`${crabNonChat} [data-testid="conversation-view"] [data-testid="autoscroll-viewport"] .relative.flex.flex-col>div.flex.items-start[style*="75cqh"]{min-height:max(0px,calc(75cqh - 77px)) !important`),

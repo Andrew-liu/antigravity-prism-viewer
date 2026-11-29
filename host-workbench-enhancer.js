@@ -1576,14 +1576,23 @@ if (ha(cur, 'data-autoscroll-overlay-host') || isM(cur, S_PANE_SCOPE)) break;
 }
 return null;
 }
+function notifyHostScrollBottom(btnEl) {
+if (!btnEl) return;
+try {
+const pk = Object.keys(btnEl).find((k) => k.startsWith('__reactProps$'));
+const fn = pk ? btnEl[pk]?.onClick : null;
+if (typeof fn === 'function') fn();
+} catch {}
+}
 function runFastScrollToBottom(btnEl) {
 if (isDead() || !doc || !win) return false;
 const cfg = getConfig() || {};
 if (cfg.scrollBottomMotion === 'instant' || isReducedMotionNow()) return false;
 const vp = findLocalScrollViewport(btnEl);
 if (!vp) return false;
+if (qs(vp, '[data-testid="detached-window-spacer"]')) return false;
 const maxS = Math.max(0, (vp.scrollHeight || 0) - (vp.clientHeight || 0)), start = vp.scrollTop || 0, dist = maxS - start;
-if (dist <= 24 || !win.requestAnimationFrame) { vp.scrollTop = maxS; return true; }
+if (dist <= 24 || !win.requestAnimationFrame) { vp.scrollTop = maxS; notifyHostScrollBottom(btnEl); return true; }
 cancelScrollGlide();
 const dur = Math.max(340, Math.min(540, Math.round(250 + Math.sqrt(dist) * 6.5)));
 const nowFn = typeof win.performance?.now === 'function' ? () => win.performance.now() : () => Date.now();
@@ -1604,7 +1613,7 @@ const t = Math.min(1, (nowFn() - t0) / dur),
 tgt = Math.max(0, (vp.scrollHeight || 0) - (vp.clientHeight || 0));
 vp.scrollTop = t < 1 ? start + (tgt - start) * (1 - Math.pow(1 - t, 3.6)) : tgt;
 if (t < 1) scrollGlideRaf = win.requestAnimationFrame(step);
-else cancelScrollGlide();
+else { cancelScrollGlide(); notifyHostScrollBottom(btnEl); }
 };
 scrollGlideRaf = win.requestAnimationFrame(step);
 return true;
