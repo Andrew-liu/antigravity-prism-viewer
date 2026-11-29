@@ -23,9 +23,17 @@ function quoteCmdArg(p) {
   return /\s/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s;
 }
 
-function buildStatuslineCommand(pluginDir, nodePath = process.execPath) {
+function buildStatuslineCommand(pluginDir, nodePath = process.execPath, platform = process.platform) {
   const scriptPath = path.join(path.resolve(pluginDir), 'cli', 'statusline.mjs');
-  return `${quoteCmdArg(nodePath)} ${quoteCmdArg(scriptPath)}`;
+  const nodeStr = String(nodePath || 'node');
+  // On Windows, agy CLI runs statusLine.command via Go exec.Command("cmd", "/C", cmd),
+  // which escapes embedded quotes into \" and breaks "C:\Program Files\nodejs\node.exe".
+  // Use bare `node` whenever the Windows node.exe path contains whitespace.
+  const exeArg =
+    platform === 'win32' && /\s/.test(nodeStr) && /^node(?:\.exe)?$/i.test(path.win32.basename(nodeStr))
+      ? 'node'
+      : quoteCmdArg(nodeStr);
+  return `${exeArg} ${quoteCmdArg(scriptPath)}`;
 }
 
 function assertNotSymlink(filePath) {

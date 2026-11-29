@@ -26,6 +26,10 @@ test('cli-statusline-install updates ONLY statusLine, preserves user keys, and i
     assert.equal(afterInstall.statusLine?.type, 'command');
     assert.equal(afterInstall.statusLine?.managedBy, cliInstall.STATUSLINE_MARKER);
     assert.ok(afterInstall.statusLine?.command.includes('statusline.mjs'));
+    // Windows Go cmd /C EscapeArg regression: spaced Program Files node.exe must emit bare `node` without quotes
+    const winCmd = cliInstall.buildStatuslineCommand('C:\\Users\\win\\.gemini\\config\\plugins\\obsidian-prism', 'C:\\Program Files\\nodejs\\node.exe', 'win32');
+    assert.ok(winCmd.startsWith('node '), `Windows spaced node.exe must emit bare node, got: ${winCmd}`);
+    assert.equal(winCmd.includes('"'), false, `Windows command with spaceless scriptPath must not contain quotes: ${winCmd}`);
     assert.equal(afterInstall.hooks, undefined);
     assert.equal(afterInstall.mcpServers, undefined);
     assert.equal(afterInstall.rules, undefined);
