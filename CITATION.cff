@@ -1,20 +1,23 @@
 cff-version: 1.2.0
-message: "If you build upon, fork, or reference Obsidian Prism in derivative software or publications, please cite this repository and preserve attribution per GPL-3.0 and NOTICE."
+message: "If you build upon, fork, or reference Antigravity Prism Viewer or upstream Obsidian Prism in derivative software or publications, please cite this repository and preserve attribution per GPL-3.0 and NOTICE."
 type: software
-title: "Obsidian Prism"
-abstract: "Modular optical UI themes, split-rate WebGL2 rendering, host workbench enhancements, dual-window quota telemetry, reasoning effort slider, and dual-mode thought translator plugin for Antigravity."
+title: "Antigravity Prism Viewer"
+abstract: "Pure UI and usage analytics plugin for Antigravity Desktop and CLI: optical themes, 4-icon recolorable telemetry bar, fullscreen optical usage dashboard, read-only request & cache-anomaly diagnostics, and zero model/harness constraints."
 authors:
-  - name: "RMvdesi"
+  - name: "Andrew-liu"
+    website: "https://github.com/Andrew-liu"
+  - name: "RMvdesi (Upstream Obsidian Prism Author)"
     website: "https://github.com/RMvdesi"
-version: 1.0.8-beta.5
-date-released: "2026-11-25"
+version: 2.0.0
+date-released: "2026-11-29"
 license: GPL-3.0-only
-repository-code: "https://github.com/RMvdesi/obsidian-prism"
-url: "https://github.com/RMvdesi/obsidian-prism"
+repository-code: "https://github.com/Andrew-liu/antigravity-prism-viewer"
+url: "https://github.com/Andrew-liu/antigravity-prism-viewer"
 keywords:
   - antigravity
+  - antigravity-prism-viewer
   - optical-ui
-  - spring-animation
-  - webgl2
-  - developer-tools
-  - thought-translator
+  - usage-dashboard
+  - telemetry
+  - cache-anomaly
+  - agy-cli

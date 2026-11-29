@@ -33,6 +33,7 @@ import {
   fetchBackendTrajectorySummaries,
   fetchUsageRollupBatch,
 } from './telemetry-service.mjs';
+import { handleDashboardAction } from './dashboard-service.mjs';
 
 export class TelemetrySubsystem {
   constructor({
@@ -172,6 +173,10 @@ export class TelemetrySubsystem {
     return fetchBackendTrajectorySummaries(this, client, usageCore, force, ctx);
   }
   fetchUsageRollupBatch(rawItems, opts = {}) { return fetchUsageRollupBatch(this, rawItems, opts); }
+
+  handleDashboardAction(action, input, entry) {
+    return handleDashboardAction(this, action, input, entry);
+  }
 
   async disposeAll() {
     this.flushUsageDiskCache();

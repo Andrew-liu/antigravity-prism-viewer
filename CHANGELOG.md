@@ -1,9 +1,18 @@
 # Changelog / 更新日志
 
-All notable changes to **Obsidian Prism** are documented in this file.
+All notable changes to **Antigravity Prism Viewer** (forked from **Obsidian Prism**) are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
+
+## [2.0.0] - 2026-11-29
+
+> **Antigravity Prism Viewer `v2.0.0`（纯 UI 与用量统计大盘重构版）**：从 `RMvdesi/obsidian-prism` Fork 并执行大刀阔斧聚焦重构，**严格承诺零模型/Harness 干预**（0 `hooks.json`、0 MCP 工具注入、0 Prompt/规则注入、0 宿主 `app.asar`/`state.vscdb` 改动）。
+>
+> - **精简与减负**：全面移除思考翻译（Ch5）、全部 Beta 通道（Ch3 Chat Beta / Ch7 壁纸 / Ch11 建议器 / `updateChannel: beta`）、新建会话 Studio 首页覆盖面板（Ch12）、元素周期表（Ch8）、右键菜单（Ch16）与原生 C#/Swift 安装器；精简至 3 语种一等公民（`zh-CN` / `zh-TW` / `en`）。
+> - **底部四图标自由换色遥测条（Ch13 重建）**：移植 `wycocoyu/agy-context-dashboard` 固定顺序 **`Token → 缓存 → 上下文 → 五小时额度`** 四图标与 3 级自适应密度，新增**浅色 / 深色模式对照下四项独立自由换色**（底部快捷换色弹窗与 Prism 设置双向实时同步）。
+> - **全屏光学统计大盘 + 右侧栏四视图 + 请求记录与缓存异常（Ch17）**：融合 `superzzz123/agy-prism-suite` 视觉大盘（5h/7d 额度池、5 格 KPI、5 维堆叠柱/折线趋势图、模型速度诊断表、53 周无缝热力图）、`wycocoyu/agy-context-dashboard` 轻量四视图（当前会话 / 全局洞察 / 每日与每周活动 / 模型用量）与 `WhiteBr1ck/agy-powertools` 请求记录和缓存异常诊断（`cleared`/`dropped`/`missed`/`compaction`），由只读 `node:sqlite`（`readOnly: true` + `PRAGMA query_only=ON`，见 `ADR-007`）与官方 LS RPC 混合驱动。
+> - **`agy` CLI 状态栏与全平台一键安装**：新增 `cli/`（`statusline.mjs` / `metrics.mjs` / `render.mjs`）以及零依赖 `install.ps1` / `install.sh` / `docs/INSTALL_AGENT.md` 一键安装体系（见 `ADR-008`）。
 
 ## [1.0.8-beta.5] - 2026-11-27
 

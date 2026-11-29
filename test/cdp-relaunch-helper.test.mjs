@@ -324,7 +324,7 @@ test('静态红线门禁: cdp.js / src/platform/process-probe.cjs / tools/instal
   // Channel 1 auto 字节必须 < 390,000 B（Phase 3B 下沉 4 组大体积模块后的收紧红线）
   const ch1Bytes = Buffer.byteLength(cdp.buildInjectExpression(), 'utf8');
   assert.ok(ch1Bytes < 390000, `Channel 1 auto bytes must be < 390000, got ${ch1Bytes}`);
-  for (const offId of ['telemetry', 'effortSlider', 'workbenchEnhancer', 'contextMenu']) {
+  for (const offId of ['telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
     const ch = cdp.findChannel(offId);
     assert.ok(ch && Number.isInteger(ch.budgetBytes) && ch.budgetBytes > 0, `Missing declarative channel ${offId}`);
   }

@@ -106,7 +106,9 @@ test('Law 7a: CDP domain strict allowlist (only Page.* / Runtime.* / Target.* / 
   );
 });
 
-test('Law 7b: Host SQLite database physical isolation (never open state.vscdb or host conversations/*.db)', () => {
+test('Law 7b (ADR-007): Host SQLite isolation (never touch state.vscdb; conversations/*.db strictly read-only in trajectory-sqlite-reader.mjs)', () => {
+  const ALLOWED_READONLY_SQLITE_READER = 'src/daemon/trajectory-sqlite-reader.mjs';
+  const SQL_WRITE_RE = /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|DROP\s+TABLE|ALTER\s+TABLE|REPLACE\s+INTO)\b/i;
   const violations = [];
   for (const rel of ALL_FILES) {
     if (rel.startsWith('test/') || !/\.(?:mjs|cjs|js|cs|swift)$/.test(rel)) continue;
@@ -116,11 +118,26 @@ test('Law 7b: Host SQLite database physical isolation (never open state.vscdb or
       violations.push(`${rel}: references forbidden host database state.vscdb`);
     }
 
-    // Verify any DatabaseSync(...) call never targets host conversations/*.db or *.vscdb
     for (const m of clean.matchAll(/new\s+DatabaseSync\s*\(([^)]+)\)/g)) {
       const arg = m[1];
-      if (/vscdb|conversations/i.test(arg)) {
+      if (/vscdb/i.test(arg)) {
         violations.push(`${rel}: DatabaseSync targets forbidden host DB path (${arg.trim()})`);
+        continue;
+      }
+      if (/conversations/i.test(arg) || rel === ALLOWED_READONLY_SQLITE_READER) {
+        if (rel !== ALLOWED_READONLY_SQLITE_READER) {
+          violations.push(`${rel}: DatabaseSync on conversations/*.db is only allowed in ${ALLOWED_READONLY_SQLITE_READER} (ADR-007)`);
+        } else {
+          if (!/readOnly\s*:\s*true/.test(arg)) {
+            violations.push(`${rel}: DatabaseSync must pass { readOnly: true } (ADR-007)`);
+          }
+          if (!/PRAGMA\s+query_only\s*=\s*(?:ON|1)/i.test(clean)) {
+            violations.push(`${rel}: must enforce PRAGMA query_only=ON (ADR-007)`);
+          }
+          if (SQL_WRITE_RE.test(clean)) {
+            violations.push(`${rel}: must never execute SQL write/DDL statements (ADR-007)`);
+          }
+        }
       }
     }
   }
@@ -246,43 +263,20 @@ test('Law 7d: Every local http.createServer must explicitly bind to 127.0.0.1 / 
     }
   }
 
-  assert.ok(serverFilesFound >= 3, `Expected at least 3 local HTTP server modules checked, found ${serverFilesFound}`);
+  assert.ok(serverFilesFound >= 2, `Expected at least 2 local HTTP server modules checked, found ${serverFilesFound}`);
   assert.deepEqual(violations, [], `Local HTTP loopback binding violations:\n${violations.join('\n')}`);
 });
 
-test('Law 7e: Windows PE metadata, watcher app.manifest, SignPath two-step hooks, and trust/security docs exist', () => {
-  const buildInstallerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'build-installer.mjs'), 'utf8');
-  for (const requiredToken of [
-    'AssemblyTitle',
-    'AssemblyDescription',
-    'AssemblyCompany',
-    'AssemblyProduct',
-    'AssemblyCopyright',
-    'AssemblyVersion',
-    'AssemblyFileVersion',
-    'AssemblyInformationalVersion',
-    '--watcher-only',
-    '--prebuilt-watcher',
-  ]) {
-    assert.ok(
-      buildInstallerSrc.includes(requiredToken),
-      `scripts/build-installer.mjs must include PE metadata / SignPath token: ${requiredToken}`
-    );
-  }
-
-  const watcherManifestPath = path.join(ROOT, 'installer', 'watcher', 'app.manifest');
-  assert.equal(fs.existsSync(watcherManifestPath), true, 'installer/watcher/app.manifest must exist');
-  const watcherManifest = fs.readFileSync(watcherManifestPath, 'utf8');
-  assert.ok(watcherManifest.includes('level="asInvoker"'), 'watcher/app.manifest must declare asInvoker');
-  assert.ok(
-    watcherManifest.includes('{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}'),
-    'watcher/app.manifest must declare Win10/11 compatibility GUID'
-  );
+test('Law 7e (ADR-008): Zero-binary script install hygiene, trust/security docs, and GPL-3.0/ADR governance exist', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'installer')), false, 'Native C#/Swift installer/ must stay retired per ADR-008');
+  assert.equal(fs.existsSync(path.join(ROOT, 'install.ps1')), true, 'install.ps1 one-click Windows installer must exist per ADR-008');
+  assert.equal(fs.existsSync(path.join(ROOT, 'install.sh')), true, 'install.sh one-click macOS/Linux installer must exist per ADR-008');
+  assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'INSTALL_AGENT.md')), true, 'docs/INSTALL_AGENT.md must exist per ADR-008');
+  assert.equal(fs.existsSync(path.join(ROOT, 'cli', 'statusline.mjs')), true, 'cli/statusline.mjs must exist per ADR-008');
 
   const signingPolicyPath = path.join(ROOT, 'docs', 'CODE_SIGNING_POLICY.md');
   assert.equal(fs.existsSync(signingPolicyPath), true, 'docs/CODE_SIGNING_POLICY.md must exist');
   const signingPolicy = fs.readFileSync(signingPolicyPath, 'utf8');
-  assert.ok(signingPolicy.includes('SignPath'), 'docs/CODE_SIGNING_POLICY.md must document SignPath Foundation');
   assert.ok(signingPolicy.includes('GPL-3.0'), 'docs/CODE_SIGNING_POLICY.md must declare GPL-3.0 license');
   assert.ok(signingPolicy.includes('SHA256SUMS.txt'), 'docs/CODE_SIGNING_POLICY.md must document SHA256SUMS.txt verification');
 

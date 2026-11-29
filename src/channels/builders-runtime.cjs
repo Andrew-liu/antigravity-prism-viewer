@@ -34,7 +34,7 @@ function unwrapConfigAndOpts(config, opts, cfgKeys) {
 }
 
 function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
-  // ── Channel 13: Telemetry (vial-core + pulse-vial-bridge + inline-fallback) ──
+  // ── Channel 13: Telemetry (4-Icon Recolorable Bottom Bar) ──
   function shouldEnableTelemetry(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
     return cfg.telemetryModule !== 'off' && cfg.telemetryModule !== false;
@@ -42,9 +42,9 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
 
   function readCompiledTelemetryAssets(opts = null) {
     const rels = [
-      'vial-core.js',
-      'pulse-vial-bridge.js',
-      'vendor/pulse-dashboard/inline-fallback.js',
+      'src/runtime/telemetry-strip-css.js',
+      'src/runtime/telemetry-strip-cards.js',
+      'src/runtime/telemetry-strip.js',
     ];
     const absPaths = rels.map((rel) => path.join(rootDir, ...rel.split('/')));
     if (absPaths.some((p) => !fs.existsSync(p))) {
@@ -63,10 +63,10 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
       fileEntries,
       opts,
       compileFn: () => {
-        const vialMin = minifySingleSource(fs.readFileSync(absPaths[0], 'utf8'), { allowMemberProps: false });
-        const bridgeMin = minifySingleSource(minifyEmbeddedCssTemplate(fs.readFileSync(absPaths[1], 'utf8')), { allowMemberProps: false });
-        const fallbackMin = minifySingleSource(minifyEmbeddedCssTemplate(fs.readFileSync(absPaths[2], 'utf8')), { allowMemberProps: false });
-        const minRuntime = [vialMin, bridgeMin, fallbackMin].join(';\n');
+        const cssMin = minifySingleSource(fs.readFileSync(absPaths[0], 'utf8'), { allowMemberProps: false });
+        const cardsMin = minifySingleSource(fs.readFileSync(absPaths[1], 'utf8'), { allowMemberProps: false });
+        const stripMin = minifySingleSource(fs.readFileSync(absPaths[2], 'utf8'), { allowMemberProps: false });
+        const minRuntime = [cssMin, cardsMin, stripMin].join(';\n');
         const codeHash = computeHash(minRuntime);
         return { minRuntime, codeHash };
       },
@@ -85,7 +85,7 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
   }
 
   function buildTelemetryChannelExpression(config = null, opts = null) {
-    const { resolvedCfg, resolvedOpts } = unwrapConfigAndOpts(config, opts, ['telemetryModule', 'telemetryQuotaMode', 'language', 'lang']);
+    const { resolvedCfg, resolvedOpts } = unwrapConfigAndOpts(config, opts, ['telemetryModule', 'telemetryQuotaMode', 'telemetryDensity', 'language', 'lang']);
     const cfg = resolvedCfg && typeof resolvedCfg === 'object' ? reconcileConfigAliases(resolvedCfg) : readConfig();
     if (!shouldEnableTelemetry(cfg)) return '';
     const { minRuntime, codeHash } = readCompiledTelemetryAssets(resolvedOpts);
@@ -100,19 +100,9 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 
     const cleanupTelemetry = () => {
       try { (window.__agPrism || window.__agClaudeStyle)?.detachTelemetry?.(); } catch {}
-      try { (window.__agCsPulseBridgeInst || globalThis.__agCsPulseBridgeInst)?.destroy?.(); } catch {}
       try { (window.__agPrismTelemetry || globalThis.__agPrismTelemetry)?.destroy?.(); } catch {}
-      try { document.querySelectorAll?.('[data-ag-prism-fallback="1"]')?.forEach?.((n) => n.remove()); } catch {}
-      try {
-        document.querySelectorAll?.('[data-ag-prism-hidden="1"]')?.forEach?.((el) => {
-          el.removeAttribute('data-ag-prism-hidden');
-          const st = el.style;
-          if (st && typeof st.removeProperty === 'function') {
-            ['display','position','left','top','width','height','opacity','pointer-events','visibility','overflow'].forEach((p) => st.removeProperty(p));
-          }
-        });
-      } catch {}
-      for (const k of ['__agPrismTelemetry','__agVialCore','__agCsPulseVialBridge','__agCsPulseBridgeInst']) {
+      try { document.querySelectorAll?.('#ag-prism-pulse-bar,#ag-prism-pulse-card-portal,[data-ag-prism-pulse-bar="1"]')?.forEach?.((n) => n.remove()); } catch {}
+      for (const k of ['__agPrismTelemetry','__agPrismTelemetryStripCss','__agPrismTelemetryStripCards']) {
         try { delete window[k]; } catch {}
         try { delete globalThis[k]; } catch {}
       }
@@ -137,11 +127,8 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       }
       const effectiveCfg = liveCfg || bootCfg;
       const existing = window.__agPrismTelemetry || globalThis.__agPrismTelemetry;
-      const hasVial = Boolean(window.__agVialCore || globalThis.__agVialCore);
-      const hasBridge = Boolean(window.__agCsPulseVialBridge || globalThis.__agCsPulseVialBridge);
-      if (existing && existing.__prismCodeHash === targetHash && hasVial && hasBridge) {
+      if (existing && existing.__prismCodeHash === targetHash) {
         try { existing.sync?.(effectiveCfg); } catch {}
-        try { (window.__agPrism || window.__agClaudeStyle)?.syncTelemetry?.(); } catch {}
         return { ok: true, reused: true, codeHash: targetHash };
       }
 
@@ -154,10 +141,6 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
         try { window.__agPrismTelemetry = mounted; } catch {}
         try { globalThis.__agPrismTelemetry = mounted; } catch {}
       }
-      const vc = globalThis.__agVialCore || window.__agVialCore;
-      if (vc) { try { window.__agVialCore = vc; globalThis.__agVialCore = vc; } catch {} }
-      const pv = globalThis.__agCsPulseVialBridge || window.__agCsPulseVialBridge;
-      if (pv) { try { window.__agCsPulseVialBridge = pv; globalThis.__agCsPulseVialBridge = pv; } catch {} }
       try { mounted?.sync?.(effectiveCfg); } catch {}
       try { (window.__agPrism || window.__agClaudeStyle)?.syncTelemetry?.(); } catch {}
       try { (window.__agPrism || window.__agClaudeStyle)?.syncAbsorbed?.(); } catch {}
@@ -438,123 +421,6 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
   })()`;
   }
 
-  // ── Channel 16: Context Menu & /btw (context-menu-btw.js) ──────────────────
-  function shouldEnableContextMenu(config = null) {
-    const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    return cfg.contextMenu !== false && cfg.contextMenu !== 'off';
-  }
-
-  function readCompiledContextMenuAssets(opts = null) {
-    const filePath = path.join(rootDir, 'context-menu-btw.js');
-    if (!fs.existsSync(filePath)) {
-      return { sig: '', minRuntime: '', codeHash: '' };
-    }
-    const sig = getFileSig(filePath);
-    const cachePath = resolveBundleCachePathOption(opts);
-    const curMem = bundleCache.getChannelMemCache('contextMenu');
-    if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
-      return curMem;
-    }
-    return bundleCache.resolveChannelAssetsWithDiskCache({
-      channelName: 'contextMenu',
-      sig,
-      fileEntries: [{ rel: 'context-menu-btw.js', fullPath: filePath }],
-      opts,
-      compileFn: () => {
-        const minRuntime = minifySingleSource(fs.readFileSync(filePath, 'utf8'), { allowMemberProps: false });
-        const codeHash = computeHash(minRuntime);
-        return { minRuntime, codeHash };
-      },
-      toCacheEntry: (assets, sourceHash) => ({
-        sourceHash,
-        codeHash: assets.codeHash,
-        minRuntime: assets.minRuntime,
-        payloadSha256: sha256Text(`${assets.codeHash}\0${assets.minRuntime}`),
-        updatedAt: Date.now(),
-      }),
-      fromCacheEntry: (entry) => ({
-        minRuntime: entry.minRuntime,
-        codeHash: entry.codeHash,
-      }),
-    });
-  }
-
-  function buildContextMenuChannelExpression(config = null, opts = null) {
-    const { resolvedCfg, resolvedOpts } = unwrapConfigAndOpts(config, opts, ['contextMenu', 'language', 'lang', 'motionLevel']);
-    const cfg = resolvedCfg && typeof resolvedCfg === 'object' ? reconcileConfigAliases(resolvedCfg) : readConfig();
-    if (!shouldEnableContextMenu(cfg)) return '';
-    const { minRuntime, codeHash } = readCompiledContextMenuAssets(resolvedOpts);
-    if (!minRuntime || !codeHash) return '';
-
-    const bootCfgJson = serializeJsonForEval(cfg);
-    const hashJson = serializeJsonForEval(codeHash);
-
-    return `(() => {
-  try {
-${CHANNEL_MAIN_FRAME_HOST_GUARD}
-
-    const cleanupCtx = () => {
-      try { (window.__agPrismContextMenu || globalThis.__agPrismContextMenu)?.destroy?.(); } catch {}
-      try { document.querySelectorAll?.('.ag-cs-ctx-menu,.ag-cs-ctx-toast')?.forEach?.((n) => n.remove()); } catch {}
-      try { delete window.__agPrismContextMenu; } catch {}
-      try { delete globalThis.__agPrismContextMenu; } catch {}
-    };
-    const getLiveCfg = () => {
-      try {
-        const st = (window.__agPrism || window.__agClaudeStyle)?.getState?.();
-        return st && st.cfg && typeof st.cfg === 'object' ? st.cfg : null;
-      } catch { return null; }
-    };
-
-    const bootCfg = ${bootCfgJson};
-    const targetHash = ${hashJson};
-    const mountOrReuse = () => {
-      if (needDomMarkerOnReady && !hasDomMarker() && (isPlainHttpLocalhost || !/\\bantigravity\\b/i.test(String(document.title || '')))) {
-        return { ok: false, status: 'skipped-non-host' };
-      }
-      const liveCfg = getLiveCfg();
-      if (liveCfg && (liveCfg.contextMenu === false || liveCfg.contextMenu === 'off')) {
-        cleanupCtx();
-        return { ok: true, status: 'off', skippedByLiveCfg: true };
-      }
-      const effectiveCfg = liveCfg || bootCfg;
-      const syncOpts = {
-        enabled: effectiveCfg.contextMenu !== false && effectiveCfg.contextMenu !== 'off',
-        lang: effectiveCfg.language || effectiveCfg.lang || 'auto',
-        motionLevel: effectiveCfg.motionLevel || 'ultra',
-      };
-      const existing = window.__agPrismContextMenu || globalThis.__agPrismContextMenu;
-      if (existing && !existing.getState?.()?.destroyed && existing.__prismCodeHash === targetHash) {
-        try { existing.sync?.(syncOpts); } catch {}
-        try { (window.__agPrism || window.__agClaudeStyle)?.syncAbsorbed?.(); } catch {}
-        return { ok: true, reused: true, codeHash: targetHash };
-      }
-
-      cleanupCtx();
-      ;${minRuntime};
-
-      const mounted = window.__agPrismContextMenu || globalThis.__agPrismContextMenu;
-      if (mounted && typeof mounted === 'object') {
-        mounted.__prismCodeHash = targetHash;
-        try { window.__agPrismContextMenu = mounted; } catch {}
-        try { globalThis.__agPrismContextMenu = mounted; } catch {}
-      }
-      try { mounted?.sync?.(syncOpts); } catch {}
-      try { (window.__agPrism || window.__agClaudeStyle)?.syncAbsorbed?.(); } catch {}
-      return { ok: true, status: 'mounted', codeHash: targetHash };
-    };
-
-    if ((needDomMarkerOnReady || !document.documentElement) && typeof document.addEventListener === 'function') {
-      document.addEventListener('DOMContentLoaded', () => { try { mountOrReuse(); } catch {} }, { once: true });
-      return { ok: true, status: 'deferred', codeHash: targetHash };
-    }
-    return mountOrReuse();
-  } catch (err) {
-    return { ok: false, status: 'error', channel: 'contextMenu', error: String(err && err.message || err).slice(0, 300), stack: String(err && err.stack || '').slice(0, 600) };
-  }
-  })()`;
-  }
-
   return {
     shouldEnableTelemetry,
     buildTelemetryChannelExpression,
@@ -562,8 +428,6 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     buildEffortSliderChannelExpression,
     shouldEnableWorkbenchEnhancer,
     buildWorkbenchEnhancerChannelExpression,
-    shouldEnableContextMenu,
-    buildContextMenuChannelExpression,
   };
 }
 

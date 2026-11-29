@@ -173,7 +173,7 @@ test('SYNC_ROOT_FILES dynamically derives 100% of src/ runtime files with POSIX 
 
   // 2) SYNC_SUBDIRS single source of truth exported by both cdp.js and sync-manifest.cjs
   assert.deepEqual([...cdp.SYNC_SUBDIRS], [...DEFAULT_SYNC_SUBDIRS]);
-  assert.deepEqual([...cdp.SYNC_SUBDIRS], ['assets', 'src', 'vendor', 'sidecars']);
+  assert.deepEqual([...cdp.SYNC_SUBDIRS], ['assets', 'cli', 'src', 'vendor', 'sidecars']);
 
   // 3) Dynamic discovery picks up newly added src/ files automatically and rejects junk/hidden/test/non-runtime files
   const tmpRoot = mkTmp('prism-dynamic-src-');

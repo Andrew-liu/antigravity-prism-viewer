@@ -1,4 +1,4 @@
-// 核心独立通道构建器：通道 2（Omni Viewer）、通道 3（Sidebar Studio）、通道 6（Inline Diff）
+// 核心独立通道构建器：通道 2（Omni Viewer）、通道 6（Inline Diff）
 'use strict';
 
 const fs = require('fs');
@@ -11,7 +11,6 @@ const {
 } = require('../utils/fs-safe.cjs');
 const {
   OMNI_BINDING,
-  SIDEBAR_BINDING,
   reconcileConfigAliases,
 } = require('../config/schema.cjs');
 const { resolveBundleCachePathOption } = require('../compiler/cache-validate.cjs');
@@ -20,14 +19,6 @@ const {
   CHANNEL_OMNI_SIDEBAR_HOST_GUARD,
   CHANNEL_MAIN_FRAME_HOST_GUARD,
 } = require('./host-guard.cjs');
-
-function isSafeV2SidebarClientSource(src) {
-  if (typeof src !== 'string' || !src.trim()) return false;
-  if (!src.includes('SIDEBAR_STUDIO_CLIENT_V2')) return false;
-  // 任何出现 setPrefValue / setPrefValues 标识符或字符串字面量的客户端源码一律拒载（含括号属性访问）
-  if (/setPrefValues?/i.test(src)) return false;
-  return true;
-}
 
 function createCoreChannelBuilders({ rootDir, pluginVersion, readConfig, bundleCache }) {
   function readCompiledOmniClient(opts = null) {
@@ -65,7 +56,6 @@ function createCoreChannelBuilders({ rootDir, pluginVersion, readConfig, bundleC
     });
   }
 
-  // 第二通道独立注入：绝不挤占静态主包 680KiB 配额，支持服务端 serverMeta 热同步与 codeHash 快速跳过重挂载
   function buildOmniClientExpression(serverMeta = null, customClientSource = null, opts = null) {
     const resolvedOpts = opts || (customClientSource && typeof customClientSource === 'object' ? customClientSource : null);
     let minCode = '';
@@ -192,196 +182,6 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
   })()`;
   }
 
-  function readCompiledSidebarClient(opts = null) {
-    const sidebarPath = path.join(rootDir, 'vendor', 'sidebar-studio', 'sidebar-client.js');
-    if (!fs.existsSync(sidebarPath)) {
-      return { minCode: '', codeHash: '' };
-    }
-    const sig = getFileSig(sidebarPath);
-    const cachePath = resolveBundleCachePathOption(opts);
-    const curMem = bundleCache.getChannelMemCache('sidebar');
-    if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
-      return curMem;
-    }
-    return bundleCache.resolveChannelAssetsWithDiskCache({
-      channelName: 'sidebar',
-      sig,
-      fileEntries: [{ rel: 'vendor/sidebar-studio/sidebar-client.js', fullPath: sidebarPath }],
-      extraTag: 'v2safe',
-      opts,
-      compileFn: () => {
-        const rawText = fs.readFileSync(sidebarPath, 'utf8');
-        if (!isSafeV2SidebarClientSource(rawText)) {
-          return { minCode: '', codeHash: '' };
-        }
-        const minCode = minifySingleSource(rawText, { allowMemberProps: false });
-        const codeHash = computeHash(minCode);
-        return { minCode, codeHash };
-      },
-      toCacheEntry: (assets, sourceHash) => ({
-        sourceHash,
-        codeHash: assets.codeHash,
-        minCode: assets.minCode,
-        payloadSha256: sha256Text(`${assets.codeHash}\0${assets.minCode}`),
-        updatedAt: Date.now(),
-      }),
-      fromCacheEntry: (entry) => ({
-        minCode: entry.minCode,
-        codeHash: entry.codeHash,
-      }),
-    });
-  }
-
-  // 第三通道独立注入（Sidebar Studio）：绝不挤占静态主包 670KiB 配额，支持服务端 meta 热同步、codeHash 快速跳过与热启停卸载
-  function buildSidebarStudioExpression(serverMeta = null, customClientSource = null, opts = null) {
-    const resolvedOpts = opts || (customClientSource && typeof customClientSource === 'object' ? customClientSource : null);
-    let minCode = '';
-    let codeHash = '';
-    if (typeof customClientSource === 'string') {
-      minCode = customClientSource && isSafeV2SidebarClientSource(customClientSource)
-        ? minifySingleSource(customClientSource, { allowMemberProps: false })
-        : '';
-      codeHash = minCode ? computeHash(minCode) : '';
-    } else {
-      const compiled = readCompiledSidebarClient(resolvedOpts);
-      minCode = compiled.minCode;
-      codeHash = compiled.codeHash;
-    }
-
-    const metaJson = serializeJsonForEval(serverMeta && typeof serverMeta === 'object' ? serverMeta : null);
-    const hashJson = serializeJsonForEval(codeHash);
-    const verJson = serializeJsonForEval(pluginVersion);
-
-    return `(() => {
-  try {
-${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
-
-    const serverMeta = ${metaJson};
-    window.__agPrismSidebarMeta = serverMeta;
-
-    if (!window.__agPrismSidebarBridge || !window.__agPrismSidebarBridge.__prismBridgeReady) {
-      try { window.__agPrismSidebarBridge?.dispose?.(); } catch {}
-      const pending = new Map();
-      let seq = 0;
-      const sendSidebarRpc = (reqObj, timeoutMs = 15000) => {
-        const payload = reqObj && typeof reqObj === 'object' ? { ...reqObj } : { action: String(reqObj || 'get-state') };
-        const act = payload.action || 'get-state';
-        if (typeof window.${SIDEBAR_BINDING} !== 'function') {
-          return Promise.resolve({ ok: false, offline: true, action: act, error: { code: 'CAPABILITY_UNAVAILABLE', message: 'Sidebar Studio daemon offline', retryable: true } });
-        }
-        return new Promise((resolve) => {
-          if (pending.size >= 32) {
-            resolve({ ok: false, busy: true, action: act, error: { code: 'BUSY', message: 'Sidebar RPC queue full', retryable: true } });
-            return;
-          }
-          const id = ++seq;
-          const timer = setTimeout(() => {
-            pending.delete(id);
-            resolve({ ok: false, timeout: true, action: act, error: { code: 'CAPABILITY_UNAVAILABLE', message: 'Sidebar RPC timeout', retryable: true } });
-          }, timeoutMs);
-          pending.set(id, { resolve, timer });
-          try {
-            window.${SIDEBAR_BINDING}(JSON.stringify({ id, version: 2, ...payload, action: act }));
-          } catch (err) {
-            clearTimeout(timer);
-            pending.delete(id);
-            resolve({ ok: false, action: act, error: { code: 'INVALID_ARGUMENT', message: String(err && err.message ? err.message : err) } });
-          }
-        });
-      };
-      const bridge = {
-        __prismBridgeReady: true,
-        schemaVersion: 2,
-        isOnline: () => typeof window.${SIDEBAR_BINDING} === 'function',
-        getMeta: () => window.__agPrismSidebarMeta || null,
-        call: sendSidebarRpc,
-        rpc: sendSidebarRpc,
-        getState: () => sendSidebarRpc({ action: 'get-state' }, 8000),
-        syncCatalog: (payload) => sendSidebarRpc({ action: 'sync-catalog', payload: payload && typeof payload === 'object' ? payload : {} }, 8000),
-        createSparkBox: (opts) => sendSidebarRpc({ action: 'create-spark-box', payload: typeof opts === 'string' ? { name: opts } : (opts || {}) }, 15000),
-        pickFolder: (opts) => sendSidebarRpc({ action: 'pick-folder', payload: opts && typeof opts === 'object' ? opts : {} }, 120000),
-        revealFolder: (opts) => sendSidebarRpc({ action: 'reveal-folder', payload: typeof opts === 'string' ? { path: opts } : (opts || {}) }, 10000),
-        resolve: (id, res) => {
-          const item = pending.get(id);
-          if (!item) return;
-          clearTimeout(item.timer);
-          pending.delete(id);
-          item.resolve(res);
-        },
-        dispose: () => {
-          for (const item of pending.values()) {
-            clearTimeout(item.timer);
-            item.resolve({ ok: false, disposed: true });
-          }
-          pending.clear();
-        },
-      };
-      window.__agPrismSidebarBridge = bridge;
-      if (typeof window.__agPrismSidebarResolve !== 'function') {
-        window.__agPrismSidebarResolve = bridge.resolve;
-      }
-    }
-
-    const cleanupSidebarDom = (preserveRuntimeState = false) => {
-      try { window.__agPrismSidebar?.destroy?.({ preserveRuntimeState: Boolean(preserveRuntimeState) }); } catch {}
-      try { delete window.__agPrismSidebar; } catch {}
-      try {
-        document.getElementById('ag-prism-sidebar-studio-css')?.remove();
-        document.querySelectorAll('[data-ag-prism-sidebar-owned="1"], .ag-prism-sidebar-studio, .ag-prism-sidebar-rail, .ag-prism-sidebar-popover, .ag-prism-sidebar-modal').forEach((n) => n.remove());
-        if (!preserveRuntimeState && document.documentElement) {
-          ['data-ag-prism-mode', 'data-ag-prism-chat-kind', 'data-ag-prism-chat-telemetry', 'data-ag-cs-space', 'data-ag-cs-space-palette', 'data-ag-cs-space-accent'].forEach((a) => document.documentElement.removeAttribute(a));
-        }
-      } catch {}
-    };
-
-    const sidebarHash = ${hashJson};
-    if (!sidebarHash) {
-      const prismApi0 = window.__agPrism || window.__agClaudeStyle;
-      const cfg0 = prismApi0 && typeof prismApi0.getState === 'function' ? prismApi0.getState()?.cfg || {} : {};
-      if (cfg0.sidebarStudio !== 'on') {
-        cleanupSidebarDom(false);
-        return { ok: true, status: 'disabled', version: ${verJson} };
-      }
-      return { ok: true, status: 'bridge-only', version: ${verJson} };
-    }
-
-    let sidebarStatus = 'deferred';
-    const mountSidebar = () => {
-      const prismApi = window.__agPrism || window.__agClaudeStyle;
-      const st = prismApi && typeof prismApi.getState === 'function' ? prismApi.getState() : null;
-      const cfg = (st && st.cfg) || {};
-      if (document.documentElement) {
-        document.documentElement.setAttribute('data-ag-prism-sidebar-studio', cfg.sidebarStudio === 'on' ? 'on' : 'off');
-      }
-      if (cfg.sidebarStudio !== 'on') {
-        cleanupSidebarDom(false);
-        sidebarStatus = 'disabled';
-        return;
-      }
-      const existing = window.__agPrismSidebar;
-      const reused = Boolean(existing && !existing.destroyed && existing.codeHash === sidebarHash && typeof existing.sync === 'function');
-      if (!reused) {
-        cleanupSidebarDom(true);
-        ${minCode};
-        if (window.__agPrismSidebar && typeof window.__agPrismSidebar === 'object') {
-          window.__agPrismSidebar.codeHash = sidebarHash;
-        }
-      }
-      sidebarStatus = reused ? 'synced' : window.__agPrismSidebar ? 'mounted' : 'ready';
-      try { window.__agPrismSidebar?.sync?.(cfg, serverMeta); } catch {}
-    };
-    if (document.documentElement) {
-      mountSidebar();
-    } else {
-      document.addEventListener('DOMContentLoaded', mountSidebar, { once: true });
-    }
-    return { ok: true, status: sidebarStatus, version: ${verJson}, codeHash: sidebarHash };
-  } catch (err) {
-    return { ok: false, status: 'error', channel: 'sidebar', error: String(err && err.message || err).slice(0, 300), stack: String(err && err.stack || '').slice(0, 600) };
-  }
-  })()`;
-  }
-
   function readCompiledInlineDiffClient(opts = null) {
     const clientPath = path.join(rootDir, 'vendor', 'inline-diff', 'inline-diff-client.js');
     if (!fs.existsSync(clientPath)) {
@@ -417,7 +217,6 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
     });
   }
 
-  // 第六通道独立注入（Inline Diff 展开预览 + 样式与右键菜单）：与 Channel 1 解耦，缺文件时安全返回 ''，支持 codeHash 幂等跳过与热重载
   function buildInlineDiffInjectExpression(config = null, opts = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
     let minCode = '';
@@ -508,14 +307,11 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
   }
 
   return {
-    isSafeV2SidebarClientSource,
     buildOmniClientExpression,
-    buildSidebarStudioExpression,
     buildInlineDiffInjectExpression,
   };
 }
 
 module.exports = {
-  isSafeV2SidebarClientSource,
   createCoreChannelBuilders,
 };

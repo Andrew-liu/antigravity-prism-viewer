@@ -1,4 +1,4 @@
-// Obsidian Prism 守护进程基础常量、路径解析与端口/配置探测（Tier 0）
+// antigravity-prism-viewer 守护进程基础常量、路径解析与端口/配置探测（Tier 0）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,38 +18,14 @@ export const PKG_VERSION = (() => {
     const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim();
   } catch {}
-  return '1.0.8-beta.5';
+  return '2.0.0';
 })();
 
 export const METRICS_BINDING = '__agPrismMetricsCall';
 export const REPO_BINDING = '__agPrismRepoCall';
-export const THOUGHT_BINDING = '__agPrismThoughtCall';
 export const USAGE_BINDING = '__agPrismUsageCall';
 export const INLINE_DIFF_BINDING = '__agPrismInlineDiffCall';
-export const SIDEBAR_BINDING = '__agPrismSidebarCall';
-export const WALLPAPER_BINDING = '__agPrismWallpaperCall';
-export const SUGGESTER_BINDING = '__agPrismSuggestCall';
-
-export const WALLPAPER_MAX_PAYLOAD_BYTES = 131072;
-export const WALLPAPER_ALLOWED_ACTIONS = new Set([
-  'get-config',
-  'save-config',
-  'pick-media',
-  'clear-media',
-  'get-media-blob',
-  'status',
-]);
-
-export const SUGGESTER_MAX_PAYLOAD_BYTES = 131072;
-export const SUGGESTER_ALLOWED_ACTIONS = new Set([
-  'get-config',
-  'save-config',
-  'fetch-models',
-  'test-connection',
-  'suggest',
-  'cancel',
-  'clear-cache',
-]);
+export const DASHBOARD_BINDING = '__agPrismDashboardCall';
 
 export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const RPC_ROUTE_STORAGE = new AsyncLocalStorage();
@@ -189,8 +165,9 @@ export function isPluginEnabledInHostConfig(customConfigPath = null) {
     }
     const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
     let enabled = true;
-    if (raw?.plugins?.['obsidian-prism']?.enabled === false) enabled = false;
-    else if (raw?.plugins?.['antigravity-prism']?.enabled === false && !raw?.plugins?.['obsidian-prism']) enabled = false;
+    if (raw?.plugins?.['antigravity-prism-viewer']?.enabled === false) enabled = false;
+    else if (raw?.plugins?.['obsidian-prism']?.enabled === false) enabled = false;
+    else if (raw?.plugins?.['antigravity-prism']?.enabled === false && !raw?.plugins?.['obsidian-prism'] && !raw?.plugins?.['antigravity-prism-viewer']) enabled = false;
     _setBoundedFileCache(_hostCfgEnabledCache, key, { sig, enabled });
     return enabled;
   } catch {

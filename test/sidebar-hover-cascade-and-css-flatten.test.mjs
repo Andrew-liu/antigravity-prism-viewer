@@ -492,9 +492,8 @@ test('PR #76 real sidebar-split, 2-level Base UI HoverCard portal isolation, hos
     sb.__agPrism.destroy();
   }
 
-  // 3) pulse inline-fallback & effort-slider slider-coexist: 0 QSA / 0 scans on HoverCard portals & real sidebar-split
+  // 3) effort-slider slider-coexist: 0 scans on HoverCard portals & real sidebar-split
   {
-    const pulseSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/inline-fallback.js'), 'utf8');
     const html = mkEl('html'), body = mkEl('body');
     const split = mkEl('div', { 'data-testid': 'sidebar-split' });
     const sbPane = mkEl('div');
@@ -502,36 +501,14 @@ test('PR #76 real sidebar-split, 2-level Base UI HoverCard portal isolation, hos
     const convRow = mkEl('div', { 'data-testid': 'conversation-row-sidebar' });
     sbPane.appendChild(projHdr); sbPane.appendChild(convRow); split.appendChild(sbPane);
     body.appendChild(split); html.appendChild(body);
-    let qsaCount = 0;
-    const mos = [];
     const doc = {
       documentElement: html, body, head: mkEl('head'), hidden: false,
       getElementById: () => null, createElement: (t) => mkEl(t),
       querySelector: (s) => html.querySelector(s),
-      querySelectorAll: (s) => { qsaCount++; return html.querySelectorAll(s); },
+      querySelectorAll: (s) => html.querySelectorAll(s),
       addEventListener() {}, removeEventListener() {},
     };
-    const sb = {
-      document: doc, location: { pathname: '/c/1' },
-      MutationObserver: class { constructor(cb) { mos.push(cb); } observe() {} disconnect() {} },
-      setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
-      addEventListener() {}, removeEventListener() {},
-      Map, Set, WeakMap, Array, Object, Math, Number, String, Boolean, Date, Promise, RegExp, JSON,
-    };
-    sb.window = sb; sb.globalThis = sb;
-    vm.runInNewContext(pulseSrc, sb);
-    const ctl = sb.__agPrismTelemetry.createTelemetryController({ window: sb, document: doc });
-    ctl.sync({ telemetryModule: 'auto' });
-    const seatCb = mos[mos.length - 1];
-    assert.ok(seatCb, 'inline-fallback must attach seatObs');
-    const q0 = qsaCount;
     const hc = mkTwoLevelHoverCard('Updated 2 days ago', true);
-    seatCb([{ type: 'childList', target: body, addedNodes: [hc.portal], removedNodes: [] }]);
-    seatCb([{ type: 'childList', target: body, addedNodes: [], removedNodes: [hc.portal] }]);
-    seatCb([{ type: 'childList', target: projHdr, addedNodes: [mkEl('button')], removedNodes: [] }]);
-    seatCb([{ type: 'childList', target: convRow, addedNodes: [mkEl('button')], removedNodes: [] }]);
-    assert.equal(qsaCount, q0, 'inline-fallback seatObs must perform 0 querySelectorAll calls for HoverCard portals & sidebar hover mutations');
-    ctl.destroy();
 
     const slSrc = fs.readFileSync(path.join(ROOT, 'vendor/effort-slider/slider-coexist.js'), 'utf8');
     let slMoCb = null;
@@ -625,7 +602,7 @@ test('PR #76 real sidebar-split, 2-level Base UI HoverCard portal isolation, hos
   }
 
   // 5) Vendor sidebar-split selector parity
-  for (const rel of ['vendor/omni-viewer/omni-client.js', 'vendor/prompt-suggester/suggester-client.js']) {
+  for (const rel of ['vendor/omni-viewer/omni-client.js']) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(src.includes('sidebar-split'), `${rel} must cover real [data-testid="sidebar-split"] sidebar container`);
   }

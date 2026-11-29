@@ -112,17 +112,7 @@ test('Issue #15: style.css obeys zero :has(), zero non-ASCII, balanced braces, h
   );
 });
 
-test('Issue #15: home-studio-panel.js STUDIO_EXTRA_CSS includes fallback dark-contrast option rule and survives cdp minification & Channel 1 build', () => {
-  const studioSrc = fs.readFileSync(path.join(ROOT, 'home-studio-panel.js'), 'utf8');
-  assert.ok(
-    studioSrc.includes('.ag-cs-home-ws-select{') && studioSrc.includes('color-scheme:inherit'),
-    'home-studio-panel.js must set color-scheme:inherit on .ag-cs-home-ws-select'
-  );
-  assert.ok(
-    studioSrc.includes('.ag-cs-home-ws-select option{background:var(--card,#141418);color:var(--foreground,#F2F2F5);}'),
-    'home-studio-panel.js STUDIO_EXTRA_CSS must include fallback opaque option background and foreground color'
-  );
-
+test('Issue #15: host color-scheme & shared select/option contrast rules survive cdp minification & Channel 1 build', () => {
   // Verify cdp.minifyCss preserves both host color-scheme and shared select/option contrast rules
   const minCss = cdp.minifyCss(cdp.readCss());
   assert.ok(minCss.includes('&[data-ag-cs-palette="host"]{color-scheme:dark;'), 'Minified CSS must keep host dark color-scheme');
@@ -130,13 +120,6 @@ test('Issue #15: home-studio-panel.js STUDIO_EXTRA_CSS includes fallback dark-co
   assert.ok(
     minCss.includes(':is(.ag-cs-home-ws-select,.ag-cs-thought-select){color-scheme:inherit;& :is(option,optgroup){background-color:color-mix(in srgb,var(--background,#141418) 68%,var(--card,#141418));color:var(--foreground,#F2F2F5)}}'),
     'Minified CSS must keep shared select color-scheme:inherit and opaque option/optgroup colors'
-  );
-
-  // Verify minified home-studio-panel.js preserves fallback option rule before token packing
-  const minStudio = cdp.minifyJs(studioSrc);
-  assert.ok(
-    minStudio.includes('.ag-cs-home-ws-select option{background:var(--card,#141418);color:var(--foreground,#F2F2F5);}'),
-    'Minified home-studio-panel.js must retain fallback option rule'
   );
 
   // Verify full Channel 1 expression compiles cleanly within budget

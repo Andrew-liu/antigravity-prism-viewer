@@ -36,8 +36,8 @@
 
 ### ① 新增功能、按需通道与配置契约
 - **唯一通道注册**：仅在 [`src/channels/registry.cjs`](./src/channels/registry.cjs) 注册新通道（配齐 `configKeys`、`files`、`budgetBytes`、`shouldEnable()`、`build()` 及 [`src/channels/channel-teardowns.cjs`](./src/channels/channel-teardowns.cjs) 清理函数）；开关 `off` 时必须 **0 编译、0 注入、0 常驻内存**；严禁把非首屏重模块硬塞进 Channel 1（[`ui-runtime.js`](./ui-runtime.js)）。
-- **配置单源同步**：在 [`src/config/schema.cjs`](./src/config/schema.cjs) 声明键、默认值与校验器，同步更新 [`config.example.json`](./config.example.json)，并检查原生端 [`installer/common/CdpClient.cs`](./installer/common/CdpClient.cs) 与 [`installer/macos/Common/CdpClient.swift`](./installer/macos/Common/CdpClient.swift) 配置同步状态，防止漂移扩大。
-- **9 语种一等公民**：完整覆盖 `zh-CN` / `zh-TW` / `en` / `ja` / `ko` / `es` / `fr` / `de` / `tr`（非 CJK 语种 **0 汉字**，严禁新增 `yue` 独立词典或语言选项，严禁出现禁用项目外游戏术语）。
+- **配置单源同步**：在 [`src/config/schema.cjs`](./src/config/schema.cjs) 声明键、默认值与校验器，同步更新 [`config.example.json`](./config.example.json)（原生 C#/Swift 安装器已按 [`ADR-008`](./docs/adr/ADR-008-trilingual-and-script-installer.md) 退役，全面改为零依赖脚本安装）。
+- **3 语种一等公民（ADR-008）**：完整覆盖 `zh-CN` / `zh-TW` / `en`（`en` **0 汉字**，严禁新增 `yue` 独立词典或语言选项，严禁出现禁用项目外游戏术语）。
 
 ### ② 宿主兼容性修复
 - 改动前先跑 `node scripts/probe-host-compat.mjs --live`（或 `--snapshot`）定位真实 DOM 锚点，**禁止凭猜想写选择器**；

@@ -17,7 +17,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 
-export const GITHUB_REPO = 'RMvdesi/obsidian-prism';
+export const GITHUB_REPO = 'Andrew-liu/antigravity-prism-viewer';
 export const ADDONS_LAB_ENV_VAR = 'OBSIDIAN_PRISM_ADDONS_LAB';
 export const ADDONS_DIR_ENV_VAR = 'AG_PRISM_ADDONS_DIR';
 
@@ -60,15 +60,7 @@ const REDLINE_DIR_SET = new Set(REDLINE_DIR_SEGMENTS);
 
 const RESERVED_ADDON_FILE_NAMES = new Set(['manifest.json', '.addon-meta.json']);
 
-export const BUNDLED_ADDONS = Object.freeze([
-  Object.freeze({
-    id: 'periodic-picker',
-    kind: 'bundled',
-    name: 'Periodic Model Picker',
-    entry: 'vendor/periodic-picker/periodic-picker.js',
-    removable: false,
-  }),
-]);
+export const BUNDLED_ADDONS = Object.freeze([]);
 
 /**
  * 开发者实验室隐藏标志门禁：仅当环境变量 OBSIDIAN_PRISM_ADDONS_LAB 严格等于 '1' 时放行。

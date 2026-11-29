@@ -7,14 +7,20 @@ const LEGACY_STYLE_ID = 'ag-claude-style-css';
 const SETTING_BINDING = '__agPrismSetting';
 const LEGACY_SETTING_BINDING = '__agClaudeStyleSetting';
 const OMNI_BINDING = '__agPrismOmniCall';
-const SIDEBAR_BINDING = '__agPrismSidebarCall';
 const INLINE_DIFF_BINDING = '__agPrismInlineDiffCall';
-const WALLPAPER_BINDING = '__agPrismWallpaperCall';
-const SUGGESTER_BINDING = '__agPrismSuggestCall';
+const DASHBOARD_BINDING = '__agPrismDashboardCall';
 
-const CANONICAL_LANG_VALUES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr']);
+const CANONICAL_LANG_VALUES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en']);
 const ON_OFF_VALUES = Object.freeze(['on', 'off']);
 const AUTO_ON_OFF_VALUES = Object.freeze(['auto', 'on', 'off']);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function validateHexColor(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!HEX_COLOR_RE.test(trimmed)) return null;
+  return trimmed.toUpperCase();
+}
 
 function normalizeMascotConfigValue(raw) {
   if (typeof raw !== 'string') return null;
@@ -51,7 +57,7 @@ function normalizeMascotConfigValue(raw) {
   return 'r:' + parts.join(',') + (minis ? '+m' : '');
 }
 
-// 声明式配置 Schema：保持字段顺序与历史 DEFAULT_CONFIG / VALIDATORS / config.example.json 100% 对齐
+// 声明式配置 Schema：保持字段与 DEFAULT_CONFIG / VALIDATORS / config.example.json 100% 对齐
 const CONFIG_SCHEMA = Object.freeze({
   language: Object.freeze({ type: 'enum', values: CANONICAL_LANG_VALUES, default: 'auto', aliasPair: 'lang', aliasKind: 'string' }),
   lang: Object.freeze({ type: 'enum', values: CANONICAL_LANG_VALUES, default: 'auto', aliasOf: 'language' }),
@@ -64,13 +70,18 @@ const CONFIG_SCHEMA = Object.freeze({
   targetFps: Object.freeze({ type: 'enum', values: Object.freeze(['60', '120', '180', 'native']), default: '180' }),
   telemetryModule: Object.freeze({ type: 'enum', values: AUTO_ON_OFF_VALUES, default: 'auto', coerceBoolToOnOff: true }),
   telemetryQuotaMode: Object.freeze({ type: 'enum', values: Object.freeze(['compact', 'both']), default: 'compact' }),
+  telemetryDensity: Object.freeze({ type: 'enum', values: Object.freeze(['auto', 'full', 'compact', 'icons', 'minimal']), default: 'auto' }),
+  barColorLightToken: Object.freeze({ type: 'string', default: '#2563EB', maxLength: 7, customValidate: validateHexColor }),
+  barColorLightCache: Object.freeze({ type: 'string', default: '#059669', maxLength: 7, customValidate: validateHexColor }),
+  barColorLightContext: Object.freeze({ type: 'string', default: '#7C3AED', maxLength: 7, customValidate: validateHexColor }),
+  barColorLightQuota: Object.freeze({ type: 'string', default: '#D97706', maxLength: 7, customValidate: validateHexColor }),
+  barColorDarkToken: Object.freeze({ type: 'string', default: '#60A5FA', maxLength: 7, customValidate: validateHexColor }),
+  barColorDarkCache: Object.freeze({ type: 'string', default: '#34D399', maxLength: 7, customValidate: validateHexColor }),
+  barColorDarkContext: Object.freeze({ type: 'string', default: '#A78BFA', maxLength: 7, customValidate: validateHexColor }),
+  barColorDarkQuota: Object.freeze({ type: 'string', default: '#FBBF24', maxLength: 7, customValidate: validateHexColor }),
+  dashboardModule: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
   effortSliderModule: Object.freeze({ type: 'enum', values: AUTO_ON_OFF_VALUES, default: 'auto', coerceBoolToOnOff: true }),
   effortMemory: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
-  periodicModelPicker: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
-  thoughtTranslate: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'machine', 'ai']), default: 'off' }),
-  thoughtTrigger: Object.freeze({ type: 'enum', values: Object.freeze(['preload', 'expand']), default: 'preload' }),
-  homeLayout: Object.freeze({ type: 'enum', values: Object.freeze(['studio', 'classic', 'off']), default: 'studio', aliasPair: 'homeMode', aliasKind: 'string' }),
-  homeMode: Object.freeze({ type: 'enum', values: Object.freeze(['studio', 'classic', 'off']), default: 'studio', aliasOf: 'homeLayout' }),
   homeRipple: Object.freeze({ type: 'boolean', default: true, aliasPair: 'ripple', aliasKind: 'boolOnOff' }),
   convRipple: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'subtle', 'medium', 'full']), default: 'off' }),
   ripple: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', aliasOf: 'homeRipple' }),
@@ -86,7 +97,6 @@ const CONFIG_SCHEMA = Object.freeze({
   sidebarNavFold: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'on']), default: 'off', coerceBoolToOnOff: true }),
   smoothCaret: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   scrollBottomMotion: Object.freeze({ type: 'enum', values: Object.freeze(['smooth', 'instant']), default: 'smooth' }),
-  contextMenu: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   accentTone: Object.freeze({ type: 'enum', values: Object.freeze(['follow', 'cobalt', 'iris', 'amber', 'mono']), default: 'follow' }),
   cornerStyle: Object.freeze({ type: 'enum', values: Object.freeze(['sharp', 'balanced', 'soft']), default: 'balanced' }),
   chatFont: Object.freeze({ type: 'enum', values: Object.freeze(['default', 'system-sans', 'noto-sans', 'inter', 'harmony', 'custom']), default: 'default' }),
@@ -96,13 +106,10 @@ const CONFIG_SCHEMA = Object.freeze({
   codeLigatures: Object.freeze({ type: 'boolean', default: false, stringBoolMode: 'strictOn' }),
   ambientIntensity: Object.freeze({ type: 'enum', values: Object.freeze(['0', '35', '70', '100']), default: '100' }),
   darkAura: Object.freeze({ type: 'enum', values: Object.freeze(['subtle', 'balanced', 'vivid']), default: 'balanced' }),
-  thoughtView: Object.freeze({ type: 'enum', values: Object.freeze(['immersive', 'bilingual']), default: 'immersive' }),
   omniModule: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
   linkTarget: Object.freeze({ type: 'enum', values: Object.freeze(['builtin', 'external']), default: 'builtin' }),
-  sidebarStudio: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true }),
   hostLocalization: Object.freeze({ type: 'enum', values: AUTO_ON_OFF_VALUES, default: 'auto' }),
   autoUpdate: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true }),
-  updateChannel: Object.freeze({ type: 'enum', values: Object.freeze(['stable', 'beta']), default: 'stable' }),
   autoArchiveOnExit: Object.freeze({ type: 'boolean', default: false, stringBoolMode: 'strictOn' }),
   pollIntervalMs: Object.freeze({ type: 'integer', default: 2500, min: 500, max: 60000, inValidators: false }),
   autoPromptCdpRelaunch: Object.freeze({ type: 'boolean', optional: true, strictBoolean: true, inValidators: false }),
@@ -116,6 +123,16 @@ const BOOL_ON_OFF_ALIAS_PAIRS = [];
 const STRING_BOOL_COERCIONS = [];
 const BOOL_TO_ON_OFF_KEYS = [];
 const LEGACY_VALUE_MAPS = [];
+const HEX_COLOR_KEYS = Object.freeze([
+  'barColorLightToken',
+  'barColorLightCache',
+  'barColorLightContext',
+  'barColorLightQuota',
+  'barColorDarkToken',
+  'barColorDarkCache',
+  'barColorDarkContext',
+  'barColorDarkQuota',
+]);
 
 for (const [key, spec] of Object.entries(CONFIG_SCHEMA)) {
   if (!spec.optional) {
@@ -201,9 +218,15 @@ function reconcileConfigAliases(raw) {
 
   if (typeof out.language === 'string') {
     const lowLang = out.language.trim().toLowerCase().replace(/_/g, '-');
-    if (lowLang === 'yue' || lowLang.startsWith('yue-') || lowLang === 'zh-yue' || lowLang.includes('cantonese')) {
+    if (lowLang === 'yue' || lowLang.startsWith('yue-') || lowLang === 'zh-yue' || lowLang.includes('cantonese') || lowLang === 'zh' || /^zh-(?:cn|hans|sg)(?:-|$)/.test(lowLang)) {
       out.language = 'zh-CN';
       out.lang = 'zh-CN';
+    } else if (/^zh-(?:tw|hk|mo|hant)(?:-|$)/.test(lowLang)) {
+      out.language = 'zh-TW';
+      out.lang = 'zh-TW';
+    } else if (lowLang !== 'auto' && lowLang !== 'en') {
+      out.language = 'en';
+      out.lang = 'en';
     }
   }
 
@@ -250,15 +273,23 @@ function reconcileConfigAliases(raw) {
     }
   }
 
-  for (const [key, map] of LEGACY_VALUE_MAPS) {
-    if (has(key) && typeof out[key] === 'string' && Object.prototype.hasOwnProperty.call(map, out[key])) {
-      out[key] = map[out[key]];
+  for (const key of LEGACY_VALUE_MAPS) {
+    const [k, map] = key;
+    if (has(k) && typeof out[k] === 'string' && Object.prototype.hasOwnProperty.call(map, out[k])) {
+      out[k] = map[out[k]];
     }
   }
 
   if (has('mascot') && typeof out.mascot === 'string') {
     const normMascot = normalizeMascotConfigValue(out.mascot);
     if (normMascot !== null) out.mascot = normMascot;
+  }
+
+  for (const hexKey of HEX_COLOR_KEYS) {
+    if (has(hexKey)) {
+      const normHex = validateHexColor(out[hexKey]);
+      out[hexKey] = normHex || CONFIG_SCHEMA[hexKey].default;
+    }
   }
 
   for (const strKey of ['chatFontCustom', 'codeFontCustom']) {
@@ -278,13 +309,14 @@ module.exports = {
   SETTING_BINDING,
   LEGACY_SETTING_BINDING,
   OMNI_BINDING,
-  SIDEBAR_BINDING,
   INLINE_DIFF_BINDING,
-  WALLPAPER_BINDING,
-  SUGGESTER_BINDING,
+  DASHBOARD_BINDING,
+  CANONICAL_LANG_VALUES,
+  HEX_COLOR_KEYS,
   CONFIG_SCHEMA,
   DEFAULT_CONFIG,
   VALIDATORS,
+  validateHexColor,
   normalizeMascotConfigValue,
   validateConfigEntry,
   isPerformanceModeExplicit,

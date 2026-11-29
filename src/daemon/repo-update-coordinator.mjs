@@ -231,13 +231,8 @@ export async function executeGitPullHotReload(upd, gitState, actionName = 'pull'
   }
 }
 
-export function getUpdateChannelSetting(upd, cfgOverride = null) {
-  try {
-    const cfg = cfgOverride || upd.getCdp()?.readConfig?.();
-    return cfg?.updateChannel === 'beta' ? 'beta' : 'stable';
-  } catch {
-    return 'stable';
-  }
+export function getUpdateChannelSetting() {
+  return 'stable';
 }
 
 export function syncUpdateServiceChannel(upd, cfgOverride = null) {

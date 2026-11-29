@@ -758,51 +758,6 @@ test('SessionHistory and UsageLedger enforce LRU file cap on disk without deleti
   }
 });
 
-test('Windows Program.cs and macOS main.swift source contracts support --purge-data, config backup/restore, and redline protection', () => {
-  const cs = fs.readFileSync(path.join(ROOT, 'installer', 'setup', 'Program.cs'), 'utf8');
-  assert.equal(cs.includes('\r\n'), false, 'Program.cs must use pure LF line endings');
-  assert.ok(cs.includes('PurgeData'));
-  assert.ok(cs.includes('--purge-data'));
-  assert.ok(cs.includes('obsidian-prism-config.backup.json'));
-  assert.ok(cs.includes('BackupUserConfigBeforeUninstall'));
-  assert.ok(cs.includes('RestoreUserConfigBackupIfNeeded'));
-  assert.ok(cs.includes('PurgeUserPluginData'));
-  assert.ok(cs.includes('IsAllowedTelemetryOverrideDir'));
-  assert.ok(cs.includes('CleanInstallDirKeepingSelfExe'));
-  assert.ok(cs.includes('conversations_archive'));
-  assert.ok(cs.includes('obsidian-prism-thought.json'));
-  assert.ok(cs.includes('obsidian-prism-usage-rollup-cache.json'));
-  assert.ok(cs.includes('obsidian-prism-sidebar.json'));
-  assert.ok(cs.includes('telemetry'));
-  assert.ok(cs.includes('IsAllowedAddonsOverrideDir'));
-  assert.ok(cs.includes('AG_PRISM_ADDONS_DIR'));
-  assert.ok(cs.includes('"addons"'));
-  assert.ok(cs.includes('ScheduleSelfDeleteIfNeeded'));
-
-  const swift = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Setup', 'main.swift'), 'utf8');
-  assert.equal(swift.includes('\r\n'), false, 'main.swift must use pure LF line endings');
-  assert.ok(swift.includes('purgeData'));
-  assert.ok(swift.includes('--purge-data'));
-  assert.ok(swift.includes('obsidian-prism-config.backup.json'));
-  assert.ok(swift.includes('backupUserConfigBeforeUninstall'));
-  assert.ok(swift.includes('restoreUserConfigBackupIfNeeded'));
-  assert.ok(swift.includes('purgeUserPluginData'));
-  assert.ok(swift.includes('isAllowedTelemetryOverrideDir'));
-  assert.ok(swift.includes('isAllowedAddonsOverrideDir'));
-  assert.ok(swift.includes('AG_PRISM_ADDONS_DIR'));
-  assert.ok(swift.includes('sidecar_data/obsidian-prism/addons'));
-  assert.ok(swift.includes('obsidian-prism-thought.json'));
-  assert.ok(swift.includes('obsidian-prism-usage-rollup-cache.json'));
-  assert.ok(swift.includes('obsidian-prism-sidebar.json'));
-  assert.ok(swift.includes('telemetry'));
-  assert.ok(swift.includes('unloadLaunchAgent'));
-  assert.ok(swift.includes('normalizeSystemRootPrefix'));
-  assert.ok(swift.includes('isNoSuchFileError'));
-  assert.ok(swift.includes('NSFileReadNoSuchFileError'));
-  assert.ok(swift.includes('NSFileNoSuchFileError'));
-  assert.ok(swift.includes('isRegularFileNoSymlink'));
-});
-
 test('tools/install-plugin.cjs P1-5: waits for slow-exiting daemon to finish flushing before --purge-data deletes usage cache and escalates to SIGKILL on timeout', async () => {
   assert.ok(
     installTool.DAEMON_STOP_POLL_MS >= 25 && installTool.DAEMON_STOP_POLL_MS <= 40,

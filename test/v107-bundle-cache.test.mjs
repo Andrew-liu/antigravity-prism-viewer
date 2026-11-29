@@ -523,14 +523,13 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
   const origReadFileSync = fs.readFileSync;
   const origJsonParse = JSON.parse;
   try {
-    // 1) Enable all 8 precompiled sub-channels (Channels 2-8 + 10 mascot) and cold-compile into .bundle-cache.json via PrismDaemon.rebuildBundle()
+    // 1) Enable all 8 precompiled sub-channels (omni, hostI18n, inlineDiff, mascot, telemetry, effortSlider, workbenchEnhancer, dashboard)
     const cdpSeed = loadFreshCdp(snap.cdpPath);
     cdpSeed.writeConfig({
       ...cdpSeed.DEFAULT_CONFIG,
       omniModule: 'on',
-      sidebarStudio: 'on',
       hostLocalization: 'on',
-      thoughtTranslate: 'ai',
+      dashboardModule: 'on',
     });
 
     const dCold = new PrismDaemon({
@@ -542,20 +541,15 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
     const coldInjectExpr = dCold.rebuildBundle();
     assert.equal(fs.existsSync(cachePath), true);
     assert.ok(dCold.omniExpr.length > 0);
-    assert.ok(dCold.sidebarExpr.length > 0);
     assert.ok(dCold.hostI18nExpr.length > 0);
-    assert.ok(dCold.thoughtExpr.length > 0);
     assert.ok(dCold.inlineDiffExpr.length > 0);
-    assert.ok(dCold.wallpaperExpr.length > 0);
-    assert.ok(dCold.periodicPickerExpr.length > 0);
     assert.ok(dCold.mascotExpr.length > 0);
-    assert.ok(dCold.homeStudioExpr.length > 0);
     assert.ok(dCold.telemetryExpr.length > 0);
     assert.ok(dCold.effortSliderExpr.length > 0);
     assert.ok(dCold.workbenchEnhancerExpr.length > 0);
-    assert.ok(dCold.contextMenuExpr.length > 0);
+    assert.ok(dCold.dashboardExpr.length > 0);
 
-    // 2) Simulate cold daemon restart: all 9 channels hit disk cache with ONLY 1 readFileSync + 1 JSON.parse
+    // 2) Simulate cold daemon restart: all 8 precompiled channels + Ch1 hit disk cache with ONLY 1 readFileSync + 1 JSON.parse
     delete require.cache[require.resolve(snap.cdpPath)];
     const dHit = new PrismDaemon({
       rootDir: snap.pluginDir,
@@ -589,33 +583,27 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
 
     assert.equal(hitInjectExpr, coldInjectExpr);
     assert.equal(dHit.omniExpr, dCold.omniExpr);
-    assert.equal(dHit.sidebarExpr, dCold.sidebarExpr);
     assert.equal(dHit.hostI18nExpr, dCold.hostI18nExpr);
-    assert.equal(dHit.thoughtExpr, dCold.thoughtExpr);
     assert.equal(dHit.inlineDiffExpr, dCold.inlineDiffExpr);
-    assert.equal(dHit.wallpaperExpr, dCold.wallpaperExpr);
-    assert.equal(dHit.periodicPickerExpr, dCold.periodicPickerExpr);
     assert.equal(dHit.mascotExpr, dCold.mascotExpr);
-    assert.equal(dHit.homeStudioExpr, dCold.homeStudioExpr);
     assert.equal(dHit.telemetryExpr, dCold.telemetryExpr);
     assert.equal(dHit.effortSliderExpr, dCold.effortSliderExpr);
     assert.equal(dHit.workbenchEnhancerExpr, dCold.workbenchEnhancerExpr);
-    assert.equal(dHit.contextMenuExpr, dCold.contextMenuExpr);
-    assert.equal(cacheReads, 1, 'rebuildBundle() cold hit across 14 channels must read .bundle-cache.json only once');
-    assert.equal(cacheParses, 1, 'rebuildBundle() cold hit across 14 channels must JSON.parse .bundle-cache.json only once');
+    assert.equal(dHit.dashboardExpr, dCold.dashboardExpr);
+    assert.equal(cacheReads, 1, 'rebuildBundle() cold hit across active channels must read .bundle-cache.json only once');
+    assert.equal(cacheParses, 1, 'rebuildBundle() cold hit across active channels must JSON.parse .bundle-cache.json only once');
 
     const hitStats = dHit.cdp.getBundleCacheStats();
     assert.equal(hitStats.diskHits, 1);
-    assert.equal(hitStats.channelDiskHits, 14);
-    assert.equal(hitStats.channelHitsByName.wallpaper, 1);
-    assert.equal(hitStats.channelHitsByName.periodicPicker, 1);
+    assert.equal(hitStats.channelDiskHits, 8);
+    assert.equal(hitStats.channelHitsByName.omni, 1);
+    assert.equal(hitStats.channelHitsByName.hostI18n, 1);
+    assert.equal(hitStats.channelHitsByName.inlineDiff, 1);
     assert.equal(hitStats.channelHitsByName.mascot, 1);
-    assert.equal(hitStats.channelHitsByName.suggester, 1);
-    assert.equal(hitStats.channelHitsByName.homeStudio, 1);
     assert.equal(hitStats.channelHitsByName.telemetry, 1);
     assert.equal(hitStats.channelHitsByName.effortSlider, 1);
     assert.equal(hitStats.channelHitsByName.workbenchEnhancer, 1);
-    assert.equal(hitStats.channelHitsByName.contextMenu, 1);
+    assert.equal(hitStats.channelHitsByName.dashboard, 1);
     assert.equal(hitStats.compileUnifiedRuns, 0);
     assert.equal(hitStats.channelCompileRuns, 0);
 

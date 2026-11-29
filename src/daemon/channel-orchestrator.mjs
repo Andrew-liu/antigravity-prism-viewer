@@ -1,4 +1,4 @@
-// Obsidian Prism 通道编排子系统（ChannelOrchestrator：唯一消费 CHANNEL_REGISTRY，封装 16 通道编译态、盘缓存、配置广播、自愈与后端服务）
+// antigravity-prism-viewer 通道编排子系统（ChannelOrchestrator：唯一消费 CHANNEL_REGISTRY）
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -10,8 +10,6 @@ import {
   computeConfigFingerprint,
   resetAllChannelCircuits,
   recordChannelSuccess,
-  recordChannelSkipped,
-  recordChannelFailure,
 } from './session-fsm.mjs';
 import {
   CHANNEL_STATIC_SPECS,
@@ -22,7 +20,6 @@ import {
   computeChannelHash,
   isSpecEnabledForConfig,
   computeSpecCfgSig,
-  buildSidebarCleanupExpression,
 } from './channel-coordinator.mjs';
 import { ChannelServiceManager } from './channel-services.mjs';
 import { SwarmSessionManager } from './swarm-session-manager.mjs';
@@ -56,7 +53,6 @@ export class ChannelOrchestrator {
     }
     this._cdpFileSig = readCdpTreeSig(this._rootDir);
     this._bundleCacheFlushTimer = null;
-    this._safeSidebarFileCache = null;
     this._clientFileExistsCache = new Map();
 
     this._configFingerprintTracker = new ConfigFingerprintTracker();
@@ -74,12 +70,7 @@ export class ChannelOrchestrator {
       rootDir: this._rootDir,
       getCdp: () => this.getCdp(),
       log: (m) => this.log(m),
-      pickActiveSidebarHostEntry: () => this.sessionRegistry.pickActiveSidebarHostEntry(),
       omniExecHooks: deps.omniExecHooks || null,
-      sidebarService: deps.sidebarService || null,
-      thoughtService: deps.thoughtService || null,
-      wallpaperService: deps.wallpaperService || null,
-      suggesterService: deps.suggesterService || null,
       onOmniServerStarted: (srv) => {
         const cdp = this.getCdp();
         if (typeof cdp?.buildOmniClientExpression === 'function') {
@@ -89,12 +80,6 @@ export class ChannelOrchestrator {
             : cdp.buildOmniClientExpression(srv.getServerInfo());
           this.setChannelExpr('omni', expr);
           if (opts && this.isRunning()) this.scheduleBundleCacheFlush();
-        }
-      },
-      onSidebarServiceStarted: () => {
-        const cdp = this.getCdp();
-        if (typeof cdp?.buildSidebarStudioExpression === 'function') {
-          this.setChannelExpr('sidebar', this.buildSidebarExprForCurrentClient());
         }
       },
     });
@@ -127,7 +112,6 @@ export class ChannelOrchestrator {
   setRootDir(dir) {
     this._rootDir = dir;
     this.services.setRootDir(dir);
-    this._safeSidebarFileCache = null;
     this._clientFileExistsCache?.clear?.();
   }
 
@@ -204,14 +188,11 @@ export class ChannelOrchestrator {
     if (!spec) return '';
     const cdp = this.getCdp();
     const cfg = cfgOverride || (typeof cdp?.readConfig === 'function' ? cdp.readConfig() : {}) || {};
-    if (spec.id === 'thought' && !this.isChannelEnabled(spec, cfg)) return '';
     const hash = spec.hashMode !== 'none' ? this.getChannelExprHash(spec, exprOverride) : '';
     return computeSpecCfgSig(spec, cfg, hash);
   }
 
   getChannelCleanupExpression(specOrId) {
-    const id = typeof specOrId === 'string' ? specOrId : specOrId?.id || '';
-    if (id === 'sidebar') return buildSidebarCleanupExpression(true);
     return resolveChannelTeardown(this.getCdp(), specOrId);
   }
 
@@ -309,49 +290,14 @@ export class ChannelOrchestrator {
     return deferCacheWrite ? { cachePath, deferCacheWrite: true } : { cachePath };
   }
 
-  hasSafeV2SidebarClientFile() {
-    if (this._fileCheckOverrides.has('sidebar')) return Boolean(this._fileCheckOverrides.get('sidebar')());
-    try {
-      const p = path.join(this._rootDir, 'vendor', 'sidebar-studio', 'sidebar-client.js');
-      let st;
-      try {
-        st = fs.statSync(p);
-      } catch {
-        this._safeSidebarFileCache = { path: p, sig: '', ok: false };
-        return false;
-      }
-      if (!st.isFile()) {
-        this._safeSidebarFileCache = { path: p, sig: '', ok: false };
-        return false;
-      }
-      const sig = `${st.mtimeMs}:${st.size}:${st.ctimeMs}`;
-      if (this._safeSidebarFileCache && this._safeSidebarFileCache.path === p && this._safeSidebarFileCache.sig === sig) {
-        return this._safeSidebarFileCache.ok;
-      }
-      const src = fs.readFileSync(p, 'utf8');
-      const cdp = this.getCdp();
-      const ok =
-        typeof cdp?.isSafeV2SidebarClientSource === 'function'
-          ? Boolean(cdp.isSafeV2SidebarClientSource(src))
-          : src.includes('SIDEBAR_STUDIO_CLIENT_V2') && !/setPrefValues?/i.test(src);
-      this._safeSidebarFileCache = { path: p, sig, ok };
-      return ok;
-    } catch {
-      this._safeSidebarFileCache = null;
-      return false;
-    }
-  }
-
   hasChannelFile(specOrId, { bypassCache = false } = {}) {
     const id = typeof specOrId === 'string' ? specOrId : specOrId?.id || '';
     if (this._fileCheckOverrides.has(id)) return Boolean(this._fileCheckOverrides.get(id)());
     const cap = id ? id[0].toUpperCase() + id.slice(1) : '';
     const ov =
-      (id === 'sidebar' && this._deps.getMethodOverride?.('_hasSafeV2SidebarClientFile')) ||
       this._deps.getMethodOverride?.(`_has${cap}ClientFile`) ||
       this._deps.getMethodOverride?.(`_has${cap}File`);
     if (ov) return Boolean(ov());
-    if (id === 'sidebar') return this.hasSafeV2SidebarClientFile();
     if (!bypassCache && this._clientFileExistsCache instanceof Map && this._clientFileExistsCache.has(id)) {
       return this._clientFileExistsCache.get(id);
     }
@@ -367,29 +313,14 @@ export class ChannelOrchestrator {
     if (!spec) return false;
     if (this._enabledCheckOverrides.has(spec.id)) return Boolean(this._enabledCheckOverrides.get(spec.id)(cfgOverride));
     const cap = spec.id ? spec.id[0].toUpperCase() + spec.id.slice(1) : '';
-    const ov =
-      (spec.id === 'sidebar' && this._deps.getMethodOverride?.('_isSidebarStudioEnabled')) ||
-      this._deps.getMethodOverride?.(`_is${cap}Enabled`);
+    const ov = this._deps.getMethodOverride?.(`_is${cap}Enabled`);
     if (ov) return Boolean(ov(cfgOverride));
     const cdp = this.getCdp();
     const cfg = cfgOverride || (typeof cdp?.readConfig === 'function' ? cdp.readConfig() : null);
     return isSpecEnabledForConfig(cdp, spec, cfg);
   }
 
-  buildSidebarExprForCurrentClient(cacheOpts = undefined) {
-    const cdp = this.getCdp();
-    if (typeof cdp?.buildSidebarStudioExpression !== 'function') return '';
-    const meta = this.services.getSidebarServerMeta();
-    if (!this.hasSafeV2SidebarClientFile()) {
-      return cdp.buildSidebarStudioExpression(meta, '');
-    }
-    const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
-    const expr = opts ? cdp.buildSidebarStudioExpression(meta, null, opts) : cdp.buildSidebarStudioExpression(meta);
-    if (cacheOpts === undefined && opts && this.isRunning()) this.scheduleBundleCacheFlush();
-    return expr;
-  }
-
-  buildChannelExpr(specOrId, cfgOverride = null, cacheOpts = undefined, { allowSidebarWithoutReadConfig = false } = {}) {
+  buildChannelExpr(specOrId, cfgOverride = null, cacheOpts = undefined) {
     const spec = typeof specOrId === 'string' ? this.getRegisteredChannel(specOrId) : specOrId;
     if (!spec) return '';
     const id = spec.id;
@@ -412,13 +343,6 @@ export class ChannelOrchestrator {
       return this.setChannelExpr('omni', expr);
     }
 
-    if (id === 'sidebar') {
-      const shouldBuild =
-        typeof cdp?.buildSidebarStudioExpression === 'function' &&
-        ((allowSidebarWithoutReadConfig && !hasReadConfig) || this.isChannelEnabled(spec, cfg));
-      return this.setChannelExpr('sidebar', shouldBuild ? this.buildSidebarExprForCurrentClient(cacheOpts) : '');
-    }
-
     if (id === 'hostI18n') {
       if (typeof cdp?.buildHostI18nExpression !== 'function' || !this.isChannelEnabled(spec, cfg)) {
         return this.setChannelExpr('hostI18n', '');
@@ -432,16 +356,12 @@ export class ChannelOrchestrator {
     if (typeof cdpBuildFn !== 'function') {
       return this.setChannelExpr(id, '');
     }
-    const needFileGuard = !spec.tracksSkippedNonHost && id !== 'thought';
+    const needFileGuard = !spec.tracksSkippedNonHost;
     if ((!spec.tracksSkippedNonHost && !this.isChannelEnabled(spec, cfg)) || (needFileGuard && !this.hasChannelFile(spec))) {
       return this.setChannelExpr(id, '');
     }
 
-    let opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
-    if (id === 'wallpaper' && opts && typeof opts === 'object' && Object.prototype.hasOwnProperty.call(opts, 'initialWallpaperConfig')) {
-      const { initialWallpaperConfig: _stripped, ...rest } = opts;
-      opts = Object.keys(rest).length > 0 ? rest : undefined;
-    }
+    const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
     const expr = opts ? cdpBuildFn(cfg, opts) : cdpBuildFn(cfg);
     if (cacheOpts === undefined && opts && this.isRunning()) this.scheduleBundleCacheFlush();
     return this.setChannelExpr(id, expr);
@@ -500,14 +420,14 @@ export class ChannelOrchestrator {
     const m = typeof this.injectExpr === 'string' ? this.injectExpr.match(/"codeHash":"([^"]+)"/) : null;
     this.codeHash = m ? m[1] : '';
 
-    // 表驱动统一预编译全部 precompileOnBoot 通道（14 条），按需通道（swarmI18n / settings）清空延后编译
-    for (const spec of CHANNEL_STATIC_SPECS) {
+    const activeSpecs = Array.isArray(cdp?.CHANNEL_REGISTRY) && cdp.CHANNEL_REGISTRY.length > 0 ? cdp.CHANNEL_REGISTRY : CHANNEL_STATIC_SPECS;
+    for (const spec of activeSpecs) {
       if (!spec.precompileOnBoot) {
         if (spec.id === 'swarmI18n') this.swarmManager.resetCompiledCache();
         else this.setChannelExpr(spec.id, '');
         continue;
       }
-      this.buildChannelExpr(spec, cfg, cacheOpts, { allowSidebarWithoutReadConfig: true });
+      this.buildChannelExpr(spec, cfg, cacheOpts);
     }
 
     if (bundleCachePath) {
@@ -642,49 +562,6 @@ export class ChannelOrchestrator {
     }
   }
 
-  async deliverHomeStudioChannelToEntry(entry, executionContextId = null) {
-    if (!entry || entry.session.closed || entry._homeStudioChannelInFlight) return false;
-    const cdp = this.getCdp();
-    const cfgNow = typeof cdp?.readConfig === 'function' ? cdp.readConfig() : null;
-    const spec = this.getRegisteredChannel('homeStudio');
-    if (!this.hasChannelFile(spec) || !this.isChannelEnabled(spec, cfgNow)) return false;
-    const expr = this.ensureChannelExpr(spec, cfgNow);
-    if (!expr) return false;
-    const hsHash = this.getChannelExprHash(spec, expr);
-    const hsSig = this.getChannelCfgSig(spec, cfgNow, expr);
-    entry._homeStudioChannelInFlight = true;
-    try {
-      if (!entry.homeStudioScriptId || entry.lastHomeStudioScriptSig !== hsSig) {
-        const id = await replaceEntryNewDocScript(entry, 'homeStudioScriptId', expr);
-        if (id) entry.lastHomeStudioScriptSig = hsSig;
-      }
-      const evalParams = { expression: expr, returnByValue: true };
-      if (typeof executionContextId === 'number' && executionContextId > 0) evalParams.contextId = executionContextId;
-      let caughtErr = null;
-      const res = await entry.session.send('Runtime.evaluate', evalParams, 5000).catch((err) => {
-        caughtErr = err;
-        return null;
-      });
-      const val = res?.result?.value;
-      if (val?.ok) {
-        entry.homeStudioMounted = !val.skippedByLiveCfg;
-        entry.lastHomeStudioSig = hsSig;
-        if (val.skippedByLiveCfg) recordChannelSkipped(entry, 'homeStudio', { codeHash: hsHash });
-        else recordChannelSuccess(entry, 'homeStudio', { codeHash: hsHash, scriptId: entry.homeStudioScriptId });
-        return true;
-      }
-      const errObj = caughtErr
-        ? { ok: false, status: 'eval-error', error: String(caughtErr.message || caughtErr).slice(0, 300), stack: String(caughtErr.stack || '').slice(0, 600) }
-        : res?.exceptionDetails
-          ? { ok: false, status: 'eval-error', error: String(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'exception').slice(0, 300) }
-          : val;
-      recordChannelEvalFailure(this, entry, 'homeStudio', errObj, { stage: 'apply' });
-      return false;
-    } finally {
-      entry._homeStudioChannelInFlight = false;
-    }
-  }
-
   ensureBinding(entry, channelId, timeoutMs = 2600, force = false) { return ensureChannelBinding(this, entry, channelId, timeoutMs, force); }
   removeBinding(entry, channelId, timeoutMs = 2000) { return removeChannelBinding(this, entry, channelId, timeoutMs); }
   replaceEntryNewDocScript(entry, prop, source) { return replaceEntryNewDocScript(entry, prop, source); }
@@ -708,8 +585,4 @@ export class ChannelOrchestrator {
   verifyAndHealEntryUnlocked(entry, force = false) { return verifyAndHealEntryUnlocked(this, entry, force); }
 
   ensureOmniServer() { return typeof this._deps.ensureOmniServer === 'function' ? this._deps.ensureOmniServer() : this.services.ensureOmniServer(); }
-  ensureSidebarService() { return typeof this._deps.ensureSidebarService === 'function' ? this._deps.ensureSidebarService() : this.services.ensureSidebarService(); }
-  ensureThoughtService() { return this.services.ensureThoughtService(); }
-  ensureWallpaperService() { return this.services.ensureWallpaperService(); }
-  ensureSuggesterService() { return this.services.ensureSuggesterService(); }
 }

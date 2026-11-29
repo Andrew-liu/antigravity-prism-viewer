@@ -133,68 +133,22 @@ export class PrismDaemonCompatBase {
   set omniServer(v) { this._s().channelOrchestrator.services.omniServer = v; }
   get _omniServerPromise() { return this._s().channelOrchestrator.services._omniServerPromise; }
   set _omniServerPromise(v) { this._s().channelOrchestrator.services._omniServerPromise = v; }
-  get sidebarService() { return this._s().channelOrchestrator.services.sidebarService; }
-  set sidebarService(v) { this._s().channelOrchestrator.services.sidebarService = v; }
-  get _sidebarServicePromise() { return this._s().channelOrchestrator.services._sidebarServicePromise; }
-  set _sidebarServicePromise(v) { this._s().channelOrchestrator.services._sidebarServicePromise = v; }
-  get _sidebarStopped() { return this._s().channelOrchestrator.services._sidebarStopped; }
-  set _sidebarStopped(v) { this._s().channelOrchestrator.services._sidebarStopped = v; }
-  get _lazyThoughtService() { return this._s().channelOrchestrator.services._lazyThoughtService; }
-  set _lazyThoughtService(v) { this._s().channelOrchestrator.services._lazyThoughtService = v; }
-  get _lazyWallpaperService() { return this._s().channelOrchestrator.services._lazyWallpaperService; }
-  set _lazyWallpaperService(v) { this._s().channelOrchestrator.services._lazyWallpaperService = v; }
-  get _wallpaperServicePromise() { return this._s().channelOrchestrator.services._wallpaperServicePromise; }
-  set _wallpaperServicePromise(v) { this._s().channelOrchestrator.services._wallpaperServicePromise = v; }
-  get _wallpaperStopped() { return this._s().channelOrchestrator.services._wallpaperStopped; }
-  set _wallpaperStopped(v) { this._s().channelOrchestrator.services._wallpaperStopped = v; }
-  get _lazySuggesterService() { return this._s().channelOrchestrator.services._lazySuggesterService; }
-  set _lazySuggesterService(v) { this._s().channelOrchestrator.services._lazySuggesterService = v; }
-  get _suggesterServicePromise() { return this._s().channelOrchestrator.services._suggesterServicePromise; }
-  set _suggesterServicePromise(v) { this._s().channelOrchestrator.services._suggesterServicePromise = v; }
-  get _suggesterStopped() { return this._s().channelOrchestrator.services._suggesterStopped; }
-  set _suggesterStopped(v) { this._s().channelOrchestrator.services._suggesterStopped = v; }
 
-  // ---- 16 通道表达式与哈希槽位 ----
+  // ---- 精简通道表达式与哈希槽位 ----
   get omniExpr() { return this._s().channelOrchestrator.getChannelExpr('omni'); }
   set omniExpr(v) { this._s().channelOrchestrator.setChannelExpr('omni', v); }
-  get sidebarExpr() { return this._s().channelOrchestrator.getChannelExpr('sidebar'); }
-  set sidebarExpr(v) { this._s().channelOrchestrator.setChannelExpr('sidebar', v); }
   get hostI18nExpr() { return this._s().channelOrchestrator.getChannelExpr('hostI18n'); }
   set hostI18nExpr(v) { this._s().channelOrchestrator.setChannelExpr('hostI18n', v); }
   get swarmI18nExpr() { return this._s().channelOrchestrator.getChannelExpr('swarmI18n'); }
   set swarmI18nExpr(v) { this._s().channelOrchestrator.setChannelExpr('swarmI18n', v); }
   get swarmI18nCodeHash() { return this._s().channelOrchestrator.getChannelHash('swarmI18n'); }
   set swarmI18nCodeHash(v) { this._s().channelOrchestrator.setChannelHash('swarmI18n', v); }
-  get thoughtExpr() { return this._s().channelOrchestrator.getChannelExpr('thought'); }
-  set thoughtExpr(v) { this._s().channelOrchestrator.setChannelExpr('thought', v); }
-  get thoughtCodeHash() { return this._s().channelOrchestrator.getChannelHash('thought'); }
-  set thoughtCodeHash(v) { this._s().channelOrchestrator.setChannelHash('thought', v); }
-  get _thoughtHashSource() { return this._s().channelOrchestrator.getChannelHashSource('thought'); }
-  set _thoughtHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('thought', v); }
   get inlineDiffExpr() { return this._s().channelOrchestrator.getChannelExpr('inlineDiff'); }
   set inlineDiffExpr(v) { this._s().channelOrchestrator.setChannelExpr('inlineDiff', v); }
   get inlineDiffCodeHash() { return this._s().channelOrchestrator.getChannelHash('inlineDiff'); }
   set inlineDiffCodeHash(v) { this._s().channelOrchestrator.setChannelHash('inlineDiff', v); }
   get _inlineDiffHashSource() { return this._s().channelOrchestrator.getChannelHashSource('inlineDiff'); }
   set _inlineDiffHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('inlineDiff', v); }
-  get wallpaperExpr() { return this._s().channelOrchestrator.getChannelExpr('wallpaper'); }
-  set wallpaperExpr(v) { this._s().channelOrchestrator.setChannelExpr('wallpaper', v); }
-  get wallpaperCodeHash() { return this._s().channelOrchestrator.getChannelHash('wallpaper'); }
-  set wallpaperCodeHash(v) { this._s().channelOrchestrator.setChannelHash('wallpaper', v); }
-  get _wallpaperHashSource() { return this._s().channelOrchestrator.getChannelHashSource('wallpaper'); }
-  set _wallpaperHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('wallpaper', v); }
-  get suggesterExpr() { return this._s().channelOrchestrator.getChannelExpr('suggester'); }
-  set suggesterExpr(v) { this._s().channelOrchestrator.setChannelExpr('suggester', v); }
-  get suggesterCodeHash() { return this._s().channelOrchestrator.getChannelHash('suggester'); }
-  set suggesterCodeHash(v) { this._s().channelOrchestrator.setChannelHash('suggester', v); }
-  get _suggesterHashSource() { return this._s().channelOrchestrator.getChannelHashSource('suggester'); }
-  set _suggesterHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('suggester', v); }
-  get periodicPickerExpr() { return this._s().channelOrchestrator.getChannelExpr('periodicPicker'); }
-  set periodicPickerExpr(v) { this._s().channelOrchestrator.setChannelExpr('periodicPicker', v); }
-  get periodicPickerCodeHash() { return this._s().channelOrchestrator.getChannelHash('periodicPicker'); }
-  set periodicPickerCodeHash(v) { this._s().channelOrchestrator.setChannelHash('periodicPicker', v); }
-  get _periodicPickerHashSource() { return this._s().channelOrchestrator.getChannelHashSource('periodicPicker'); }
-  set _periodicPickerHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('periodicPicker', v); }
   get settingsExpr() { return this._s().channelOrchestrator.getChannelExpr('settings'); }
   set settingsExpr(v) { this._s().channelOrchestrator.setChannelExpr('settings', v); }
   get settingsCodeHash() { return this._s().channelOrchestrator.getChannelHash('settings'); }
@@ -207,12 +161,6 @@ export class PrismDaemonCompatBase {
   set mascotCodeHash(v) { this._s().channelOrchestrator.setChannelHash('mascot', v); }
   get _mascotHashSource() { return this._s().channelOrchestrator.getChannelHashSource('mascot'); }
   set _mascotHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('mascot', v); }
-  get homeStudioExpr() { return this._s().channelOrchestrator.getChannelExpr('homeStudio'); }
-  set homeStudioExpr(v) { this._s().channelOrchestrator.setChannelExpr('homeStudio', v); }
-  get homeStudioCodeHash() { return this._s().channelOrchestrator.getChannelHash('homeStudio'); }
-  set homeStudioCodeHash(v) { this._s().channelOrchestrator.setChannelHash('homeStudio', v); }
-  get _homeStudioHashSource() { return this._s().channelOrchestrator.getChannelHashSource('homeStudio'); }
-  set _homeStudioHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('homeStudio', v); }
   get telemetryExpr() { return this._s().channelOrchestrator.getChannelExpr('telemetry'); }
   set telemetryExpr(v) { this._s().channelOrchestrator.setChannelExpr('telemetry', v); }
   get telemetryCodeHash() { return this._s().channelOrchestrator.getChannelHash('telemetry'); }
@@ -231,12 +179,12 @@ export class PrismDaemonCompatBase {
   set workbenchEnhancerCodeHash(v) { this._s().channelOrchestrator.setChannelHash('workbenchEnhancer', v); }
   get _workbenchEnhancerHashSource() { return this._s().channelOrchestrator.getChannelHashSource('workbenchEnhancer'); }
   set _workbenchEnhancerHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('workbenchEnhancer', v); }
-  get contextMenuExpr() { return this._s().channelOrchestrator.getChannelExpr('contextMenu'); }
-  set contextMenuExpr(v) { this._s().channelOrchestrator.setChannelExpr('contextMenu', v); }
-  get contextMenuCodeHash() { return this._s().channelOrchestrator.getChannelHash('contextMenu'); }
-  set contextMenuCodeHash(v) { this._s().channelOrchestrator.setChannelHash('contextMenu', v); }
-  get _contextMenuHashSource() { return this._s().channelOrchestrator.getChannelHashSource('contextMenu'); }
-  set _contextMenuHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('contextMenu', v); }
+  get dashboardExpr() { return this._s().channelOrchestrator.getChannelExpr('dashboard'); }
+  set dashboardExpr(v) { this._s().channelOrchestrator.setChannelExpr('dashboard', v); }
+  get dashboardCodeHash() { return this._s().channelOrchestrator.getChannelHash('dashboard'); }
+  set dashboardCodeHash(v) { this._s().channelOrchestrator.setChannelHash('dashboard', v); }
+  get _dashboardHashSource() { return this._s().channelOrchestrator.getChannelHashSource('dashboard'); }
+  set _dashboardHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('dashboard', v); }
 
   // ---- TelemetrySubsystem ----
   get _lazyStore() { return this._s().telemetrySubsystem._lazyStore; }

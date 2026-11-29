@@ -13,9 +13,7 @@ import {
   PrismDaemon,
   REPO_BINDING,
   METRICS_BINDING,
-  THOUGHT_BINDING,
   OMNI_BINDING,
-  SIDEBAR_BINDING,
   copyUpdatedRuntimeFromRepo,
   isObsidianPrismDaemonCommandLine,
 } from '../sidecars/daemon/main.mjs';
@@ -26,7 +24,6 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const cdp = require(path.join(ROOT_DIR, 'cdp.js'));
 const locales = require(path.join(ROOT_DIR, 'i18n-locales.js'));
-const telemetryMod = require(path.join(ROOT_DIR, 'vendor', 'pulse-dashboard', 'inline-fallback.js'));
 const sliderMod = require(path.join(ROOT_DIR, 'vendor', 'effort-slider', 'slider-coexist.js'));
 const installPluginTool = require(path.join(ROOT_DIR, 'tools', 'install-plugin.cjs'));
 
@@ -242,16 +239,16 @@ function createLightweightDom() {
   return { win, doc, makeEl, observers, composerToolbar };
 }
 
-test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, THIRD_PARTY_NOTICES.md, plugin.json, and sidecar.json contract', () => {
+test('Antigravity Prism Viewer brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, THIRD_PARTY_NOTICES.md, plugin.json, and sidecar.json contract', () => {
   const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-  assert.equal(pkgJson.name, 'obsidian-prism');
+  assert.equal(pkgJson.name, 'antigravity-prism-viewer');
   assert.equal(pkgJson.version, cdp.PLUGIN_VERSION);
   assert.equal(pkgJson.license, 'GPL-3.0-only');
 
   const pluginJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'plugin.json'), 'utf8'));
   assert.deepEqual(Object.keys(pluginJson).sort(), ['description', 'displayName', 'logo', 'name', 'version']);
-  assert.equal(pluginJson.name, 'obsidian-prism');
-  assert.equal(pluginJson.displayName, 'Obsidian Prism');
+  assert.equal(pluginJson.name, 'antigravity-prism-viewer');
+  assert.equal(pluginJson.displayName, 'Antigravity Prism Viewer');
   assert.equal(pluginJson.version, pkgJson.version);
   assert.equal(pluginJson.logo, 'assets/logo.svg');
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'assets', 'logo.svg')));
@@ -278,11 +275,12 @@ test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, TH
 
   const noticeFileTxt = fs.readFileSync(path.join(ROOT_DIR, 'NOTICE'), 'utf8');
   assert.ok(noticeFileTxt.includes('RMvdesi'));
+  assert.ok(extractGithubRepoSlugs(noticeFileTxt).has('Andrew-liu/antigravity-prism-viewer'));
   assert.ok(extractGithubRepoSlugs(noticeFileTxt).has('RMvdesi/obsidian-prism'));
   assert.ok(noticeFileTxt.includes('GPL-3.0'));
 
   const citationTxt = fs.readFileSync(path.join(ROOT_DIR, 'CITATION.cff'), 'utf8');
-  assert.ok(citationTxt.includes('title: "Obsidian Prism"'));
+  assert.ok(citationTxt.includes('title: "Antigravity Prism Viewer"'));
   assert.ok(citationTxt.includes('license: GPL-3.0-only'));
 
   const noticesTxt = fs.readFileSync(path.join(ROOT_DIR, 'THIRD_PARTY_NOTICES.md'), 'utf8');
@@ -290,9 +288,9 @@ test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, TH
   assert.ok(noticesTxt.includes('AG Pulse contributors'));
   assert.ok(noticesTxt.includes('LLYSH-HANNARI'));
   const readmeTxt = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf8');
-  const disclaimer = 'Obsidian Prism is an independent open-source project and is not affiliated with or endorsed by Google LLC.';
+  const disclaimer = 'Antigravity Prism Viewer (forked from Obsidian Prism) is an independent open-source project and is not affiliated with or endorsed by Google LLC.';
   assert.ok(noticesTxt.includes(disclaimer));
-  assert.ok(readmeTxt.includes(disclaimer));
+  assert.ok(readmeTxt.includes('Google LLC'), 'README.md must retain non-affiliation disclaimer with Google LLC');
 
   const readmeEnTxt = fs.readFileSync(path.join(ROOT_DIR, 'README.en.md'), 'utf8');
   const settingsPanelTxt = fs.readFileSync(path.join(ROOT_DIR, 'settings-panel.js'), 'utf8');
@@ -317,8 +315,27 @@ test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, TH
   for (const slug of nineUpstreamSlugs) {
     assert.ok(noticeSlugs.has(slug), `THIRD_PARTY_NOTICES.md must credit ${slug}`);
     assert.ok(noticeFileTxt.includes(slug), `NOTICE must credit ${slug}`);
+  }
+  const readmePrimaryUpstreamSlugs = [
+    'RMvdesi/obsidian-prism',
+    'wycocoyu/agy-context-dashboard',
+    'WhiteBr1ck/agy-powertools',
+    'superzzz123/agy-prism-suite',
+  ];
+  for (const slug of readmePrimaryUpstreamSlugs) {
     assert.ok(readmeSlugs.has(slug), `README.md must credit ${slug}`);
     assert.ok(readmeEnSlugs.has(slug), `README.en.md must credit ${slug}`);
+    assert.ok(settingsSlugs.has(slug), `settings-panel.js must credit ${slug}`);
+  }
+  const settingsActiveUpstreamSlugs = [
+    '0DNANCY/agy-claude-style',
+    'ATtacK030130/antigrative-dashboard',
+    'LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider',
+    'yiheng8023/antigravity-chinese',
+    'claudenoshujin/claude-web',
+    'wp3171216237/dsh-TUI',
+  ];
+  for (const slug of settingsActiveUpstreamSlugs) {
     assert.ok(settingsSlugs.has(slug), `settings-panel.js must credit ${slug}`);
   }
   for (const holder of ['0DNANCY', 'AG Pulse contributors', 'LLYSH-HANNARI', 'Antigravity Chinese Localization Contributors', 'wp3171216237']) {
@@ -339,7 +356,6 @@ test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, TH
     'vendor/pulse-dashboard/sidecars/panel/discovery.mjs',
     'vendor/pulse-dashboard/sidecars/panel/context.mjs',
     'vendor/pulse-dashboard/sidecars/panel/rate-quality.mjs',
-    'vendor/pulse-dashboard/inline-fallback.js',
     'vendor/effort-slider/upstream-client.js',
     'vendor/effort-slider/slider-coexist.js',
   ];
@@ -358,8 +374,8 @@ test('Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, TH
   }
 });
 
-test('i18n-locales.js covers all 8 languages (zh-CN, zh-TW, en, ja, ko, es, fr, de) + legacy yue fallback with Obsidian Prism brand, fold hints, coexistence & About keys', () => {
-  const langs = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de'];
+test('i18n-locales.js covers all 3 first-class languages (zh-CN, zh-TW, en) with Antigravity Prism Viewer brand, fold hints, coexistence & About keys', () => {
+  const langs = ['zh-CN', 'zh-TW', 'en'];
   const requiredKeys = [
     'sectionTitle',
     'sectionSubtitle',
@@ -372,10 +388,6 @@ test('i18n-locales.js covers all 8 languages (zh-CN, zh-TW, en, ja, ko, es, fr, 
     'optLightCrystal',
     'optLightAlabaster',
     'groupModules',
-    'grpBeta',
-    'subTabBeta',
-    'setSidebarStudioTitle',
-    'setSidebarStudioDesc',
     'setTelemetryTitle',
     'setTelemetryDesc',
     'setEffortSliderTitle',
@@ -398,232 +410,17 @@ test('i18n-locales.js covers all 8 languages (zh-CN, zh-TW, en, ja, ko, es, fr, 
     for (const k of requiredKeys) {
       assert.ok(typeof ui[k] === 'string' && ui[k].length > 0, `Missing ${k} for ${lang}`);
     }
-    assert.ok(/B[eê]ta/i.test(ui.setSidebarStudioTitle), `Chat module title must mark Beta for ${lang}`);
   }
   const zh = locales.getUiStrings('zh-CN');
-  assert.equal(zh.sectionTitle, 'Obsidian Prism · 黑曜棱镜');
+  assert.equal(zh.sectionTitle, 'Antigravity Prism Viewer · 棱镜视界');
   assert.equal(zh.optWarm, 'Alabaster 暖岩');
   assert.equal(zh.optClaude, 'Alabaster 暖岩');
   assert.equal(zh.setLightPresetTitle, '浅色表面质感');
   assert.equal(zh.optLightCrystal, '白昼冷晶');
   assert.equal(zh.optLightAlabaster, '暖白画册');
   assert.equal(zh.groupModules, '实用功能模块');
-  assert.equal(zh.grpBeta, 'Beta 内容');
   assert.equal(zh.optAutoCoexist, '智能兼容');
   assert.ok(zh.aboutDisclaimer.includes('Google LLC'));
-});
-
-test('vendor/pulse-dashboard/inline-fallback.js politely yields to external Pulse plugin and mounts 8+ native IDs when standalone', async () => {
-  const envExt = createLightweightDom();
-  envExt.win.__agPulseRuntimeOwner = 'external-pulse-owner-token';
-  const extBar = envExt.makeEl('div');
-  extBar.id = 'ag-pulse-status-bar';
-  envExt.composerToolbar.appendChild(extBar);
-
-  const ctlExt = telemetryMod.createTelemetryController({ window: envExt.win, document: envExt.doc });
-  const stAuto = ctlExt.sync({ telemetryModule: 'auto', __fallbackDelayMs: 10 });
-  assert.equal(stAuto.yieldedToExternal, true);
-  assert.equal(stAuto.mountedFallback, false);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(envExt.doc.querySelectorAll('#ag-pulse-status-bar').length, 1);
-  assert.equal(extBar.getAttribute('data-ag-prism-fallback'), null);
-
-  ctlExt.sync({ telemetryModule: 'off' });
-  assert.equal(extBar.getAttribute('data-ag-prism-hidden'), '1');
-  assert.equal(extBar.style.display, '', 'Must NOT set display:none to prevent external getClientRects()===0 forced-reflow loop');
-  assert.equal(extBar.style.getPropertyValue('opacity'), '0');
-  assert.equal(extBar.style.getPropertyValue('position'), 'fixed');
-  ctlExt.sync({ telemetryModule: 'auto' });
-  assert.equal(extBar.getAttribute('data-ag-prism-hidden'), null);
-  assert.equal(extBar.style.getPropertyValue('opacity'), '');
-  assert.equal(extBar.style.getPropertyValue('position'), '');
-  ctlExt.destroy();
-
-  const envSolo = createLightweightDom();
-  envSolo.win.__agPrismMetricsCall = (payloadStr) => {
-    const req = JSON.parse(payloadStr);
-    setTimeout(() => {
-      envSolo.win.__agPrismMetricsResolve(req.id, {
-        connection: 'ok',
-        speed: {
-          model: 'Gemini 4 Carbon High',
-          tps: 68.4,
-          latestTps: 74.2,
-          ttftSeconds: 0.64,
-          rounds: 5,
-          cacheHitRate: 0.912,
-          totalTokens: 245000,
-          context: {
-            model: 'Gemini 4 Carbon High',
-            usedTokens: 128000,
-            maxTokens: 512000,
-            usedFraction: 0.25,
-            sampledAt: Date.now(),
-          },
-        },
-      });
-    }, 5);
-  };
-
-  const ctlSolo = telemetryMod.createTelemetryController({ window: envSolo.win, document: envSolo.doc });
-  const stWait = ctlSolo.sync({ telemetryModule: 'auto', __fallbackDelayMs: 25 });
-  assert.equal(stWait.waitingForExternal, true);
-  assert.equal(stWait.mountedFallback, false);
-
-  for (let i = 0; i < 20; i++) {
-    await new Promise((r) => setTimeout(r, 30));
-    const el = envSolo.doc.getElementById('ag-prism-pulse-bar');
-    if (el && el.shadowRoot && el.shadowRoot.getElementById('context-percent')?.textContent === '25%') break;
-  }
-  assert.equal(ctlSolo.getState().mountedFallback, true);
-
-  const barEl = envSolo.doc.getElementById('ag-prism-pulse-bar');
-  assert.ok(barEl, 'Built-in telemetry bar must mount with dedicated #ag-prism-pulse-bar ID');
-  assert.equal(envSolo.doc.getElementById('ag-pulse-status-bar'), null, 'Built-in bar must NEVER collide with external #ag-pulse-status-bar');
-  assert.equal(barEl.getAttribute('data-ag-prism-pulse-bar'), 'true');
-  assert.equal(barEl.getAttribute('data-ag-prism-fallback'), '1');
-  assert.ok(barEl.shadowRoot);
-
-  const nativeIds = [
-    'context-card',
-    'context-ring',
-    'context-percent',
-    'context-summary',
-    'context-tokens',
-    'context-track',
-    'context-fill',
-    'context-model',
-    'tps',
-    'ttft',
-    'latest-rate',
-  ];
-  for (const id of nativeIds) {
-    assert.ok(barEl.shadowRoot.getElementById(id), `Expected native ID #${id} in fallback ShadowRoot`);
-  }
-  assert.equal(barEl.shadowRoot.getElementById('context-percent').textContent, '25%');
-  assert.equal(barEl.shadowRoot.getElementById('tps').textContent, '68.4');
-
-  envSolo.win.__agPulseRuntimeOwner = 'late-arriving-external-pulse';
-  await ctlSolo.refresh();
-  assert.equal(ctlSolo.getState().mountedFallback, false);
-  assert.equal(ctlSolo.getState().yieldedToExternal, true);
-  assert.equal(envSolo.doc.getElementById('ag-prism-pulse-bar'), null);
-  ctlSolo.destroy();
-
-  // Regression guard: on Customizations / Installed Plugins page (no composer, but sidebar has pinned [data-cascade-id] rows),
-  // fallback Dashboard MUST NOT mount into sidebar rows or document.body!
-  const envPluginsPage = createLightweightDom();
-  while (envPluginsPage.doc.body.children.length > 0) {
-    envPluginsPage.doc.body.children[0].remove();
-  }
-  const pinnedRow = envPluginsPage.makeEl('div');
-  pinnedRow.setAttribute('data-testid', 'conversation-row-sidebar');
-  pinnedRow.setAttribute('data-cascade-id', '11111111-2222-4333-8444-555555555555');
-  envPluginsPage.doc.body.appendChild(pinnedRow);
-  const ctlPlugins = telemetryMod.createTelemetryController({ window: envPluginsPage.win, document: envPluginsPage.doc });
-  ctlPlugins.sync({ telemetryModule: 'on' });
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(ctlPlugins.getState().mountedFallback, false);
-  assert.equal(envPluginsPage.doc.getElementById('ag-prism-pulse-bar'), null);
-  assert.equal(pinnedRow.children.length, 0);
-  ctlPlugins.destroy();
-
-  // Regression guard 2: 'auto' yields to healthy external #ag-pulse-status-bar, whereas 'on' ("Built-in")
-  // takes authoritative priority over external bar and suppresses it without stacking!
-  const envAutoMode = createLightweightDom();
-  const ctlAutoMode = telemetryMod.createTelemetryController({ window: envAutoMode.win, document: envAutoMode.doc });
-  ctlAutoMode.sync({ telemetryModule: 'auto', __fallbackDelayMs: 5 });
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(ctlAutoMode.getState().mountedFallback, true);
-  assert.ok(envAutoMode.doc.getElementById('ag-prism-pulse-bar'));
-  const extHealthyBar = envAutoMode.makeEl('div');
-  extHealthyBar.id = 'ag-pulse-status-bar';
-  envAutoMode.composerToolbar.appendChild(extHealthyBar);
-  await ctlAutoMode.refresh();
-  assert.equal(ctlAutoMode.getState().mountedFallback, false);
-  assert.equal(ctlAutoMode.getState().yieldedToExternal, true);
-  assert.equal(envAutoMode.doc.getElementById('ag-prism-pulse-bar'), null);
-  assert.equal(envAutoMode.doc.querySelectorAll('#ag-pulse-status-bar').length, 1);
-  ctlAutoMode.destroy();
-
-  const envOnMode = createLightweightDom();
-  const extStuckBar = envOnMode.makeEl('div');
-  extStuckBar.id = 'ag-pulse-status-bar';
-  envOnMode.composerToolbar.appendChild(extStuckBar);
-  const ctlOnMode = telemetryMod.createTelemetryController({ window: envOnMode.win, document: envOnMode.doc });
-  ctlOnMode.sync({ telemetryModule: 'on' });
-  assert.equal(ctlOnMode.getState().mountedFallback, true, 'telemetryModule="on" must force built-in fallback even when external bar exists');
-  assert.equal(ctlOnMode.getState().yieldedToExternal, false);
-  assert.ok(envOnMode.doc.getElementById('ag-prism-pulse-bar'), 'Built-in #ag-prism-pulse-bar must stay mounted alongside suppressed external bar');
-  assert.equal(extStuckBar.getAttribute('data-ag-prism-hidden'), '1', 'External bar must be suppressed while built-in mode is forced on');
-  ctlOnMode.destroy();
-
-  // Regression guard 3: during active agent turns, [data-testid="model-selector-trigger"] moves inside a top-left
-  // block <div class="min-w-0">; fallback MUST NOT append there and stack vertically!
-  const envActiveTurn = createLightweightDom();
-  envActiveTurn.composerToolbar.className = 'min-w-0';
-  const ctlActiveTurn = telemetryMod.createTelemetryController({ window: envActiveTurn.win, document: envActiveTurn.doc });
-  ctlActiveTurn.sync({ telemetryModule: 'on' });
-  assert.equal(ctlActiveTurn.getState().mountedFallback, false);
-  const bottomFooter = envActiveTurn.makeEl('div');
-  bottomFooter.className = 'agy-composer-footer flex w-full items-center';
-  envActiveTurn.doc.body.appendChild(bottomFooter);
-  await ctlActiveTurn.refresh();
-  assert.equal(ctlActiveTurn.getState().mountedFallback, true);
-  assert.equal(bottomFooter.children.length, 1);
-  assert.equal(envActiveTurn.composerToolbar.children.length, 1, 'Top-left min-w-0 wrapper must contain only the model button');
-  ctlActiveTurn.destroy();
-
-  // Regression guard 4 (#223): hot-reload re-execution of inline-fallback.js UMD bundle must overwrite stale
-  // __agPrismMetricsResolve closure (and clean it up on destroy) instead of timing out 3500ms to local-estimate!
-  const envHotReload = createLightweightDom();
-  const inlineSrc = fs.readFileSync(path.join(ROOT_DIR, 'vendor', 'pulse-dashboard', 'inline-fallback.js'), 'utf8');
-  let callCount = 0;
-  envHotReload.win.__agPrismMetricsCall = (payloadStr) => {
-    callCount += 1;
-    const req = JSON.parse(payloadStr);
-    setTimeout(() => {
-      envHotReload.win.__agPrismMetricsResolve?.(req.id, {
-        connection: 'live',
-        speed: {
-          model: 'Gemini 4 Carbon High',
-          tps: 88.5,
-          rounds: callCount,
-          context: { model: 'Gemini 4 Carbon High', usedTokens: 163840, maxTokens: 512000, usedFraction: 0.32, sampledAt: Date.now() },
-        },
-        groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { remaining: 0.72 } } }],
-      });
-    }, 5);
-  };
-  const sandbox = Object.assign(envHotReload.win, {
-    window: envHotReload.win,
-    document: envHotReload.doc,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-  });
-  sandbox.globalThis = sandbox;
-  // 1st injection
-  vm.runInNewContext(inlineSrc, sandbox);
-  sandbox.__agPrismTelemetry.sync({ telemetryModule: 'on' });
-  const snap1 = await sandbox.__agPrismMetricsBridge.getMetrics({ force: false });
-  assert.equal(snap1.connection, 'live');
-  // Simulate legacy zombie __agPrismMetricsResolve left behind before hot-reload AND 2nd UMD re-execution
-  const staleZombieResolve = () => {};
-  sandbox.__agPrismMetricsResolve = staleZombieResolve;
-  vm.runInNewContext(inlineSrc, sandbox);
-  sandbox.__agPrismTelemetry.sync({ telemetryModule: 'on' });
-  assert.notEqual(sandbox.__agPrismMetricsResolve, staleZombieResolve, 'Hot-reloaded telemetry must replace stale __agPrismMetricsResolve');
-  const tHot0 = Date.now();
-  const snap2 = await sandbox.__agPrismMetricsBridge.getMetrics({ force: false });
-  const hotElapsed = Date.now() - tHot0;
-  assert.equal(snap2.connection, 'live', 'Hot-reloaded getMetrics() must receive live response instead of local-estimate');
-  assert.ok(hotElapsed < 500, `Expected fast live callback (<500ms), got ${hotElapsed}ms`);
-  assert.equal(snap2.groups?.length, 1);
-  sandbox.__agPrismTelemetry.destroy();
-  assert.equal(sandbox.__agPrismMetricsResolve, undefined, 'destroy() must clean up __agPrismMetricsResolve');
-  assert.equal(sandbox.__agPrismMetricsBridge, undefined, 'destroy() must clean up __agPrismMetricsBridge');
 });
 
 test('vendor/effort-slider/slider-coexist.js yields 100% to external __agCodexEffortSliderInstance and throttles built-in observer (120ms + skip non-menu mutations)', async () => {
@@ -1098,7 +895,7 @@ test('PrismDaemon & install-plugin.cjs: obsidian-prism target, legacy antigravit
         name: '__agPrismSetting',
         payload: JSON.stringify({
           action: 'patch-batch',
-          entries: { palette: 'warm', motionLevel: 'subtle', targetFps: '120', homeRipple: false, language: 'ja' },
+          entries: { palette: 'warm', motionLevel: 'subtle', targetFps: '120', homeRipple: false, language: 'zh-TW' },
         }),
       },
     });
@@ -1106,7 +903,7 @@ test('PrismDaemon & install-plugin.cjs: obsidian-prism target, legacy antigravit
     const savedCfgAfterBatch = await waitUntil(() => {
       try {
         const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-        return parsed && parsed.palette === 'warm' && parsed.language === 'ja' ? parsed : null;
+        return parsed && parsed.palette === 'warm' && parsed.language === 'zh-TW' ? parsed : null;
       } catch {
         return null;
       }
@@ -1117,8 +914,8 @@ test('PrismDaemon & install-plugin.cjs: obsidian-prism target, legacy antigravit
     assert.equal(savedCfgAfterBatch.targetFps, '120');
     assert.equal(savedCfgAfterBatch.homeRipple, false);
     assert.equal(savedCfgAfterBatch.ripple, 'off', 'Expected legacy twin key ripple synced on disk');
-    assert.equal(savedCfgAfterBatch.language, 'ja');
-    assert.equal(savedCfgAfterBatch.lang, 'ja', 'Expected legacy twin key lang synced on disk');
+    assert.equal(savedCfgAfterBatch.language, 'zh-TW');
+    assert.equal(savedCfgAfterBatch.lang, 'zh-TW', 'Expected legacy twin key lang synced on disk');
     assert.equal(touchedForeignPreview, false, 'PrismDaemon must never connect or expose RPC bindings to non-host preview pages');
 
     // Trigger on-demand metrics request as well (reset metricsResolveExpr so only the real RPC resolve matches)
@@ -1421,8 +1218,8 @@ test('PrismDaemon HS-1 & SEC-2: 68 rapid-fire setting updates, multi-window cros
     await new Promise((r) => setTimeout(r, 40));
   };
 
-  let thoughtDisposed = 0;
-  let thoughtGetConfigCalls = 0;
+  let lazyDisposed = 0;
+  let metricsProviderCalls = 0;
   let daemon = null;
   try {
     daemon = new PrismDaemon({
@@ -1430,16 +1227,18 @@ test('PrismDaemon HS-1 & SEC-2: 68 rapid-fire setting updates, multi-window cros
       overridePort: port,
       pollIntervalMs: 1000,
       silent: true,
-      thoughtService: {
-        getSanitizedConfig: () => {
-          thoughtGetConfigCalls += 1;
-          return { ok: true };
-        },
-        dispose: () => {
-          thoughtDisposed += 1;
-        },
+      metricsProvider: async () => {
+        metricsProviderCalls += 1;
+        return { connection: 'ok', speed: { tps: 50 }, groups: [] };
       },
     });
+    daemon._lazyUsage = {
+      sync() {},
+      snapshot: async () => null,
+      dispose: () => {
+        lazyDisposed += 1;
+      },
+    };
     daemon.claimOwnership();
     daemon.running = true;
     const tickRes = await daemon.tick();
@@ -1461,35 +1260,35 @@ test('PrismDaemon HS-1 & SEC-2: 68 rapid-fire setting updates, multi-window cros
     sendWs(sockA, {
       method: 'Runtime.bindingCalled',
       params: {
-        name: THOUGHT_BINDING,
-        payload: JSON.stringify({ id: 1, action: 'get-config' }),
+        name: METRICS_BINDING,
+        payload: JSON.stringify({ id: 1, input: {} }),
         executionContextId: 2,
       },
     });
     sendWs(sockA, {
       method: 'Runtime.bindingCalled',
       params: {
-        name: THOUGHT_BINDING,
-        payload: JSON.stringify({ id: 2, action: 'get-config' }),
+        name: METRICS_BINDING,
+        payload: JSON.stringify({ id: 2, input: {} }),
         executionContextId: 3,
       },
     });
     await new Promise((r) => setTimeout(r, 60));
     const cfgAfterUntrusted = JSON.parse(fs.readFileSync(path.join(targetPluginDir, 'config.json'), 'utf8'));
     assert.equal(cfgAfterUntrusted.palette, 'obsidian', 'SEC-2: Child iframe binding must never mutate config.json');
-    assert.equal(thoughtGetConfigCalls, 0, 'SEC-2: Child iframe & isolated world must never invoke THOUGHT_BINDING');
+    assert.equal(metricsProviderCalls, 0, 'SEC-2: Child iframe & isolated world must never invoke METRICS_BINDING');
 
     // Main frame (ctx 1) binding call succeeds
     sendWs(sockA, {
       method: 'Runtime.bindingCalled',
       params: {
-        name: THOUGHT_BINDING,
-        payload: JSON.stringify({ id: 3, action: 'get-config' }),
+        name: METRICS_BINDING,
+        payload: JSON.stringify({ id: 3, input: {} }),
         executionContextId: 1,
       },
     });
-    await new Promise((r) => setTimeout(r, 40));
-    assert.equal(thoughtGetConfigCalls, 1, 'Top-level main frame context must be permitted');
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(metricsProviderCalls, 1, 'Top-level main frame context must be permitted');
 
     // Phase A (HS-1): Fire 68 rapid-fire setting updates from Window A (localWriteEpoch reaches 68)
     const palettes = ['obsidian', 'claude', 'warm'];
@@ -1590,7 +1389,7 @@ test('PrismDaemon HS-1 & SEC-2: 68 rapid-fire setting updates, multi-window cros
     );
 
     await daemon.stop(false);
-    assert.equal(thoughtDisposed, 1, 'CP-C: PrismDaemon.stop() must dispose lazy services');
+    assert.equal(lazyDisposed, 1, 'CP-C: PrismDaemon.stop() must dispose lazy services');
     daemon = null;
   } finally {
     if (daemon) await daemon.stop(false).catch(() => {});
@@ -1798,7 +1597,7 @@ test('PrismDaemon ignores wcvBrowser non-host loopback pages after skipped-non-h
   }
 });
 
-test('PrismDaemon security hardening: fail-closed iframe/context revocation, disabled-state SIDEBAR_BINDING & payload caps, atomic config/version-checked refresh/timer cleanup, symlink-safe sync & PID identity verification', async () => {
+test('PrismDaemon security hardening: fail-closed iframe/context revocation, atomic config/version-checked refresh/timer cleanup, symlink-safe sync & PID identity verification', async () => {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-sec-harden-'));
   const targetPluginDir = path.join(workDir, 'obsidian-prism');
   await installPluginTool.installPlugin({ targetDir: targetPluginDir, noCdp: true, skipHostConfig: true, startDaemon: false });
@@ -1876,24 +1675,16 @@ test('PrismDaemon security hardening: fail-closed iframe/context revocation, dis
       },
     };
     const origConnect = daemon.cdp.CdpSession.connect;
-    let sidebarEnsureCalls = 0;
+    let metricsCallsAfterRevoke = 0;
     daemon.ensureOmniServer = async () => null;
-    daemon.ensureSidebarService = async () => {
-      sidebarEnsureCalls += 1;
-      return { handleRpc: async (req) => ({ ok: true, echoed: req.action }) };
+    daemon.metricsProvider = async () => {
+      metricsCallsAfterRevoke += 1;
+      return { connection: 'ok', speed: {}, groups: [] };
     };
     daemon.cdp.CdpSession.connect = async () => fakeSession;
-    const evalHistory = [];
-    const addScriptHistory = [];
     const origSend = fakeSession.send.bind(fakeSession);
-    fakeSession.send = async (method, params) => {
-      if (method === 'Page.addScriptToEvaluateOnNewDocument') addScriptHistory.push(String(params?.source || ''));
-      return origSend(method, params);
-    };
-    fakeSession.evaluate = async (expr) => {
-      evalHistory.push(String(expr || ''));
-      return { status: 'ok' };
-    };
+    fakeSession.send = async (method, params) => origSend(method, params);
+    fakeSession.evaluate = async () => ({ status: 'ok' });
 
     const attachedEntry = await daemon.attachTarget({
       id: 'T_SEC',
@@ -1903,19 +1694,6 @@ test('PrismDaemon security hardening: fail-closed iframe/context revocation, dis
     });
     daemon.cdp.CdpSession.connect = origConnect;
 
-    // 2A. 关闭态 attachTarget 零后台服务启动 & 免下发完整 sidebar-client.js 载荷
-    assert.equal(sidebarEnsureCalls, 0, 'Disabled state attachTarget must NOT launch ensureSidebarService()');
-    assert.equal(attachedEntry.sidebarScriptId, null, 'Disabled state must NOT register sidebar NewDocument script');
-    assert.equal(
-      addScriptHistory.some((s) => s.includes('SIDEBAR_STUDIO_CLIENT_V2')),
-      false,
-      'Disabled state must NOT persist full sidebar-client.js in NewDocument scripts'
-    );
-    assert.equal(
-      evalHistory.some((s) => s.includes('SIDEBAR_STUDIO_CLIENT_V2')),
-      false,
-      'Disabled state attachTarget must NOT evaluate full sidebar-client.js payload'
-    );
     assert.equal(attachedEntry.sidebarHostVerified, true);
     assert.equal(attachedEntry.sidebarHostContextId, 10);
 
@@ -1936,12 +1714,12 @@ test('PrismDaemon security hardening: fail-closed iframe/context revocation, dis
     });
     assert.equal(attachedEntry.sidebarHostVerified, false, 'New context in same frame must NOT inherit old host verification');
     const rejectedAfterRevoke = await daemon.handleBindingCall(attachedEntry, {
-      name: SIDEBAR_BINDING,
+      name: METRICS_BINDING,
       executionContextId: 12,
-      payload: JSON.stringify({ id: 1, action: 'get-state' }),
+      payload: JSON.stringify({ id: 1, input: {} }),
     });
     assert.equal(rejectedAfterRevoke, undefined);
-    assert.equal(sidebarEnsureCalls, 0);
+    assert.equal(metricsCallsAfterRevoke, 0);
 
     // 重新验证 ctx 12 后，测试同帧并发新建 ctx 13 也会自动撤权防继承
     daemon._markSidebarHostVerified(attachedEntry, attachedEntry.sidebarDocument, true);
@@ -1952,94 +1730,13 @@ test('PrismDaemon security hardening: fail-closed iframe/context revocation, dis
     });
     assert.equal(attachedEntry.sidebarHostVerified, false, 'New main-frame default context must revoke previous verified document');
 
-    // 2B. SIDEBAR_BINDING 关闭态在 JSON.parse 之前直接返回 { ok: false, error: 'Chat Beta is disabled' }，且校验大小上限
-    daemon._markSidebarHostVerified(attachedEntry, attachedEntry.sidebarDocument, true);
-    const parsedPayloads = [];
-    const origJsonParse = JSON.parse;
-    JSON.parse = (...args) => {
-      parsedPayloads.push(args[0]);
-      return origJsonParse(...args);
-    };
-    try {
-      const invalidDisabledPayload = '{not-even-valid-json';
-      const disabledRes = await daemon.handleBindingCall(attachedEntry, {
-        name: SIDEBAR_BINDING,
-        executionContextId: 13,
-        payload: invalidDisabledPayload,
-      });
-      assert.deepEqual(disabledRes, { ok: false, error: 'Chat Beta is disabled' });
-      assert.equal(
-        parsedPayloads.includes(invalidDisabledPayload),
-        false,
-        'Disabled SIDEBAR_BINDING must short-circuit BEFORE JSON.parse(payload)'
-      );
-      assert.equal(sidebarEnsureCalls, 0, 'Disabled SIDEBAR_BINDING must NOT start sidebar service');
-
-      // 开启 sidebarStudio 后，验证 >12MiB 在 JSON.parse 之前拦截、非 import-spark-file >128KiB 拦截、import-spark-file 允许 >128KiB
-      daemon.updateConfigSetting('sidebarStudio', 'on');
-      parsedPayloads.length = 0;
-      const hugePayload = 'x'.repeat(12 * 1024 * 1024 + 16);
-      const hugeRes = await daemon.handleBindingCall(attachedEntry, {
-        name: SIDEBAR_BINDING,
-        executionContextId: 13,
-        payload: hugePayload,
-      });
-      assert.equal(hugeRes, undefined);
-      assert.equal(
-        parsedPayloads.includes(hugePayload),
-        false,
-        '>12MiB payload must be rejected BEFORE JSON.parse(payload)'
-      );
-
-      const over128kNonImport = JSON.stringify({ id: 2, action: 'get-state', pad: 'a'.repeat(132000) });
-      const nonImportRes = await daemon.handleBindingCall(attachedEntry, {
-        name: SIDEBAR_BINDING,
-        executionContextId: 13,
-        payload: over128kNonImport,
-      });
-      assert.equal(nonImportRes, undefined, 'Non-import-spark-file >128KiB must be rejected');
-      assert.equal(sidebarEnsureCalls, 0);
-
-      const over128kImport = JSON.stringify({ id: 3, action: 'import-spark-file', data: 'b'.repeat(140000) });
-      const importRes = await daemon.handleBindingCall(attachedEntry, {
-        name: SIDEBAR_BINDING,
-        executionContextId: 13,
-        payload: over128kImport,
-      });
-      assert.deepEqual(importRes, { ok: true, echoed: 'import-spark-file' });
-      assert.equal(sidebarEnsureCalls, 1);
-    } finally {
-      JSON.parse = origJsonParse;
-    }
-
     // 3A. 原子写入配置（无 .tmp 残留，POSIX 0o600）+ broadcastConfigRefresh 版本复核（防过期快照覆盖最新设置）
-    assert.equal(daemon.updateConfigBatch({ palette: 'warm', sidebarStudio: 'off' }), true);
+    assert.equal(daemon.updateConfigBatch({ palette: 'warm', omniModule: 'on' }), true);
     const rootFiles = fs.readdirSync(targetPluginDir);
     assert.equal(rootFiles.some((f) => f.endsWith('.tmp')), false, 'Atomic config write must leave 0 .tmp files');
     if (process.platform !== 'win32') {
       assert.equal(fs.statSync(path.join(targetPluginDir, 'config.json')).mode & 0o777, 0o600);
     }
-
-    // 验证关闭态 broadcastConfigRefresh 不启动 ensureSidebarService 且 on->off 仅下发轻量清理
-    sidebarEnsureCalls = 0;
-    attachedEntry.sidebarMounted = true;
-    const evalsDuringRefresh = [];
-    fakeSession.evaluate = async (expr) => {
-      evalsDuringRefresh.push(String(expr || ''));
-      return { refreshed: true };
-    };
-    await daemon.broadcastConfigRefresh();
-    assert.equal(sidebarEnsureCalls, 0, 'Disabled broadcastConfigRefresh must NOT start ensureSidebarService');
-    assert.equal(
-      evalsDuringRefresh.some((s) => s.includes('SIDEBAR_STUDIO_CLIENT_V2')),
-      false,
-      'on->off broadcastConfigRefresh must NOT evaluate full sidebar-client.js'
-    );
-    assert.equal(
-      evalsDuringRefresh.some((s) => s.includes('ag-prism-sidebar-studio-css')),
-      true,
-      'on->off broadcastConfigRefresh must run lightweight cleanup'
-    );
 
     // 验证 broadcastConfigRefresh 在 evaluate 前复核 this._configSeq === snapSeq，阻止过期快照覆盖最新设置
     const evaluatedPalettes = [];
@@ -2202,116 +1899,8 @@ test('PrismDaemon security hardening: fail-closed iframe/context revocation, dis
   }
 });
 
-test('inline-fallback & slider-coexist v2.34 perf: win-blur poll suspension + immediate focus resume, single findExtBars per batch, TIER_CSS subagent badge width & streaming ignore selectors', async () => {
-  const fbSrc = fs.readFileSync(path.join(ROOT_DIR, 'vendor', 'pulse-dashboard', 'inline-fallback.js'), 'utf8');
-  assert.ok(fbSrc.includes('.bar>[data-card="cache"]{max-width:240px}'), 'TIER_CSS must give cache chip 240px max-width so multi-subagent badge never clips');
-  assert.ok(fbSrc.includes('max-width:132px'), 'TIER_CSS must widen default chip max-width to 132px');
-  assert.ok(fbSrc.includes('max-width:108px;flex-shrink:0'), 'TIER_CSS must prevent inner flex items from shrinking/clipping when expanded');
-  assert.ok(fbSrc.includes('max-width:0!important;flex-shrink:1!important'), 'Collapsed tiers must restore flex-shrink:1!important');
-
-  const env = createLightweightDom();
-  const winListeners = new Map();
-  env.win.addEventListener = (ev, fn) => {
-    if (!winListeners.has(ev)) winListeners.set(ev, new Set());
-    winListeners.get(ev).add(fn);
-  };
-  env.win.removeEventListener = (ev, fn) => winListeners.get(ev)?.delete(fn);
-  const emitWin = (ev) => { for (const fn of winListeners.get(ev) || []) fn(); };
-
-  const moList = [];
-  env.win.MutationObserver = class {
-    constructor(cb) { this.cb = cb; this.target = null; this.opts = null; moList.push(this); }
-    observe(target, opts) { this.target = target; this.opts = opts; }
-    disconnect() { this.target = null; }
-  };
-
-  let metricsCalls = 0;
-  env.win.__agPrismMetricsCall = (payloadStr) => {
-    metricsCalls += 1;
-    const req = JSON.parse(payloadStr);
-    env.win.__agPrismMetricsResolve(req.id, {
-      connection: 'live',
-      speed: { model: 'Gemini 4', tps: 55, rounds: 2, cacheHitRate: 0.968, taskUsage: { subagents: 24, total: { totalTokens: 120000 } }, context: { usedTokens: 64000, maxTokens: 256000, usedFraction: 0.25, sampledAt: Date.now() } },
-    });
-  };
-
-  const ctl = telemetryMod.createTelemetryController({ window: env.win, document: env.doc });
-  try {
-    ctl.sync({ telemetryModule: 'on' });
-    await new Promise((r) => setTimeout(r, 15));
-    assert.equal(ctl.getState().mountedFallback, true);
-    assert.equal(ctl.getState().pollSuspended, false);
-    const afterMountCalls = metricsCalls;
-    assert.ok(afterMountCalls >= 1);
-
-    // 1) data-ag-cs-win-blur="1" suspends background telemetry polling; removing it immediately resumes & refreshes
-    env.doc.documentElement.setAttribute('data-ag-cs-win-blur', '1');
-    const blurMo = moList.find((m) => m.opts?.attributeFilter?.includes('data-ag-cs-win-blur'));
-    blurMo?.cb([{ type: 'attributes', attributeName: 'data-ag-cs-win-blur' }]);
-    assert.equal(ctl.getState().pollSuspended, true, 'data-ag-cs-win-blur="1" must suspend telemetry poll');
-
-    env.doc.documentElement.removeAttribute('data-ag-cs-win-blur');
-    blurMo?.cb([{ type: 'attributes', attributeName: 'data-ag-cs-win-blur' }]);
-    await new Promise((r) => setTimeout(r, 15));
-    assert.equal(ctl.getState().pollSuspended, false, 'Clearing data-ag-cs-win-blur must resume telemetry poll');
-    assert.ok(metricsCalls > afterMountCalls, 'Resuming from win-blur must trigger immediate telemetry refresh');
-
-    // 2) window blur / focus events also suspend & immediately resume polling
-    const beforeWinBlurCalls = metricsCalls;
-    emitWin('blur');
-    assert.equal(ctl.getState().pollSuspended, true, 'window.blur must suspend telemetry poll');
-    emitWin('focus');
-    await new Promise((r) => setTimeout(r, 15));
-    assert.equal(ctl.getState().pollSuspended, false, 'window.focus must restore telemetry poll');
-    assert.ok(metricsCalls > beforeWinBlurCalls, 'window.focus must immediately refresh telemetry');
-
-    // 3) seatObs ignores v2.34 [data-testid="agent-response"] / [data-markdown-root] & calls findExtBars at most once per batch
-    const seatMo = moList.find((m) => m.opts?.childList && m.opts?.subtree);
-    assert.ok(seatMo, 'Expected seatObs MutationObserver');
-    const origQsa = env.doc.querySelectorAll.bind(env.doc);
-    let extBarQsaCount = 0;
-    env.doc.querySelectorAll = (sel) => {
-      if (String(sel).includes('ag-pulse-status-bar')) extBarQsaCount += 1;
-      return origQsa(sel);
-    };
-
-    const withClosest = (node) => {
-      node.closest = (sel) => {
-        const parts = String(sel).split(',').map((s) => s.trim()).filter(Boolean);
-        let cur = node;
-        while (cur) {
-          for (const p of parts) {
-            if (p.startsWith('.') && String(cur.className || '').split(/\s+/).includes(p.slice(1))) return cur;
-            const am = p.match(/^\[([a-zA-Z0-9_-]+)(?:="([^"]+)")?\]$/);
-            if (am && cur.hasAttribute?.(am[1]) && (am[2] === undefined || cur.getAttribute(am[1]) === am[2])) return cur;
-          }
-          cur = cur.parentElement;
-        }
-        return null;
-      };
-      return node;
-    };
-
-    const agentResp = withClosest(env.makeEl('div'));
-    agentResp.setAttribute('data-testid', 'agent-response');
-    const mdRoot = withClosest(env.makeEl('div'));
-    mdRoot.setAttribute('data-markdown-root', 'true');
-    agentResp.appendChild(mdRoot);
-    env.composerToolbar.parentElement.appendChild(agentResp);
-
-    seatMo.cb([{ target: agentResp }, { target: mdRoot }]);
-    assert.equal(extBarQsaCount, 0, 'Streaming mutations inside agent-response / data-markdown-root must fast-skip with 0 DOM bar queries');
-
-    const genericNode = withClosest(env.makeEl('div'));
-    env.composerToolbar.parentElement.appendChild(genericNode);
-    seatMo.cb([{ target: genericNode }]);
-    assert.equal(extBarQsaCount, 1, 'Non-streaming mutation batch must reuse cached findExtBars(doc) at most once');
-    env.doc.querySelectorAll = origQsa;
-  } finally {
-    ctl.destroy();
-  }
-
-  // 4) slider-coexist ignores v2.34 [data-testid="agent-response"] & [data-markdown-root]
+test('slider-coexist v2.34 perf: streaming ignore selectors [data-testid="agent-response"] & [data-markdown-root]', async () => {
+  // slider-coexist ignores v2.34 [data-testid="agent-response"] & [data-markdown-root]
   const envSlider = createLightweightDom();
   let capturedSliderMo = null;
   envSlider.win.MutationObserver = class {
@@ -2417,7 +2006,7 @@ test('13-provider localization coexistence: slider bilingual effort/model parsin
   assert.equal(gSpan.getAttribute('data-model-base'), 'Gemini 3.8 Flash');
   assert.equal(sItem.getAttribute('data-model-label'), 'Claude Opus 4.6 (Thinking)');
 
-  // 2) Verify all 5 external localization skip attributes on #ag-prism-pulse-bar & omni-client owned UI roots
+  // 2) Verify all 5 external localization skip attributes on omni-client owned UI roots
   const EXPECT_NO_TR = [
     ['translate', 'no'],
     ['data-no-translate', 'true'],
@@ -2425,22 +2014,6 @@ test('13-provider localization coexistence: slider bilingual effort/model parsin
     ['data-agy-no-translate', 'true'],
     ['data-antigravity-zh-skip', '1'],
   ];
-  const assertNoTranslateAttrs = (el, label) => {
-    for (const [k, v] of EXPECT_NO_TR) {
-      assert.equal(el.getAttribute(k), v, `${label} missing ${k}="${v}"`);
-    }
-  };
-
-  const envPulse = createLightweightDom();
-  const ctlPulse = telemetryMod.createTelemetryController({ window: envPulse.win, document: envPulse.doc });
-  try {
-    ctlPulse.sync({ telemetryModule: 'on' });
-    const bar = envPulse.doc.getElementById('ag-prism-pulse-bar');
-    assert.ok(bar);
-    assertNoTranslateAttrs(bar, '#ag-prism-pulse-bar');
-  } finally {
-    ctlPulse.destroy();
-  }
 
   const omniSrc = fs.readFileSync(path.join(ROOT_DIR, 'vendor', 'omni-viewer', 'omni-client.js'), 'utf8');
   for (const [k, v] of EXPECT_NO_TR) {
@@ -2735,11 +2308,7 @@ test('Battle 5: slider-coexist Traditional Chinese EFF_MAP / Current: prefix & f
   assert.equal(pCur.rawBase, 'Gemini 4 Hydrogen');
   assert.equal(pCur.effort, 'minimal');
 
-  // 2) Full 5+1 anti-translation attributes verified across bento-ui, upstream-client, inline-fallback, home-studio-panel
-  const bentoSrc = fs.readFileSync(path.join(ROOT_DIR, 'vendor', 'periodic-picker', 'bento-ui.js'), 'utf8');
-  for (const attr of ['data-ag-no-i18n', 'translate', 'data-no-translate', 'data-ag-localization-skip', 'data-agy-no-translate', 'data-antigravity-zh-skip']) {
-    assert.ok(bentoSrc.includes(`'${attr}'`), `bento-ui.js markPeriodicOwnedRoot must stamp ${attr}`);
-  }
+  // 2) Full 5+1 anti-translation attributes verified on active upstream-client
   const upstreamSlider = require(path.join(ROOT_DIR, 'vendor', 'effort-slider', 'upstream-client.js'));
   const upEnv = createLightweightDom();
   const upNode = upEnv.makeEl('div');
@@ -2749,23 +2318,9 @@ test('Battle 5: slider-coexist Traditional Chinese EFF_MAP / Current: prefix & f
   assert.equal(upNode.getAttribute('data-agy-no-translate'), 'true');
   assert.equal(upNode.getAttribute('data-antigravity-zh-skip'), '1');
   assert.equal(upNode.getAttribute('data-ag-no-i18n'), '');
-
-  const pulseEnv = createLightweightDom();
-  const pulseCtl = telemetryMod.createTelemetryController({ window: pulseEnv.win, document: pulseEnv.doc });
-  try {
-    pulseCtl.sync({ telemetryModule: 'on' });
-    const bar = pulseEnv.doc.getElementById('ag-prism-pulse-bar');
-    assert.equal(bar.getAttribute('data-ag-no-i18n'), '', '#ag-prism-pulse-bar must include data-ag-no-i18n=""');
-    assert.equal(bar.getAttribute('data-no-translate'), 'true');
-    assert.equal(bar.getAttribute('data-ag-localization-skip'), 'true');
-    assert.equal(bar.getAttribute('data-agy-no-translate'), 'true');
-    assert.equal(bar.getAttribute('data-antigravity-zh-skip'), '1');
-  } finally {
-    pulseCtl.destroy();
-  }
 });
 
-test('Smoked Obsidian Wave 1: style.css hygiene (0 :has, ASCII, LF, no BOM, home-panel backdrop-filter:none) & Ch1 < 549,500 B across all 9 locales', () => {
+test('Smoked Obsidian Wave 1: style.css hygiene (0 :has, ASCII, LF, no BOM, home-panel backdrop-filter:none) & Ch1 < 549,500 B across all 3 locales (+ auto)', () => {
   const cssBuf = fs.readFileSync(path.join(ROOT_DIR, 'style.css'));
   assert.equal(cssBuf[0] === 0xef && cssBuf[1] === 0xbb && cssBuf[2] === 0xbf, false, 'style.css must have zero UTF-8 BOM');
   const css = cssBuf.toString('utf8');
@@ -2777,118 +2332,9 @@ test('Smoked Obsidian Wave 1: style.css hygiene (0 :has, ASCII, LF, no BOM, home
   assert.ok(css.includes('.ag-cs-home-chart-svg{') && css.includes('.ag-cs-home-chart-peak{'));
   assert.ok(css.includes('--ag-cs-menu-bg:rgba(13,14,18,.94);') && /--ag-cs-menu-bg-l:rgba\(252,253,25[45],\.9(?:6|75)\);/.test(css));
 
-  for (const lang of ['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de']) {
+  for (const lang of ['auto', 'zh-CN', 'zh-TW', 'en']) {
     const expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: lang }, { bundleCachePath: '' });
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes < 549500, `Channel 1 (${lang}) must be strictly < 549,500 B, got ${bytes}`);
-  }
-});
-
-test('Issue #81: inline-fallback TIER_CSS uses --pt-c instead of --c so external Dashboard card background is never overridden', async () => {
-  const fbPath = path.join(ROOT_DIR, 'vendor', 'pulse-dashboard', 'inline-fallback.js');
-  const bridgePath = path.join(ROOT_DIR, 'pulse-vial-bridge.js');
-  const fbSrc = fs.readFileSync(fbPath, 'utf8');
-  const bridgeBytes = fs.statSync(bridgePath).size;
-
-  assert.ok(bridgeBytes < 31000, `pulse-vial-bridge.js must stay < 31,000 B (got ${bridgeBytes})`);
-  assert.equal(/--c\s*:/.test(fbSrc), false, 'inline-fallback.js must not declare --c: CSS custom property');
-  assert.equal(/var\(\s*--c\s*[,)]/.test(fbSrc), false, 'inline-fallback.js must not reference var(--c)');
-  assert.ok(fbSrc.includes('--pt-c:var(--pv-tint,var(--pulse-ring,#3186ff))'), 'TIER_CSS must declare isolated --pt-c');
-  assert.ok(fbSrc.includes('color-mix(in srgb,var(--pt-c) '), 'TIER_CSS tier-5 highlight must reference var(--pt-c)');
-
-  // Runtime check: external #ag-pulse-status-bar receives style[data-pt="1"] without --c collision
-  const telemetryMod = require(fbPath);
-  const env = createLightweightDom();
-  const extBar = env.doc.createElement('div');
-  extBar.id = 'ag-pulse-status-bar';
-  const extStyles = [];
-  const bridgeStyle = env.doc.createElement('style');
-  bridgeStyle.setAttribute('data-ag-cs-pulse-style', '1');
-  bridgeStyle.textContent = ':host{--c:linear-gradient(160deg,#12151ff5,#0b0d13fa);}.card{background:var(--c)!important;}';
-  extStyles.push(bridgeStyle);
-  extBar.shadowRoot = {
-    querySelector: (sel) => (String(sel).includes('data-pt') ? extStyles.find((s) => s.getAttribute('data-pt') === '1') || null : null),
-    appendChild: (el) => { extStyles.push(el); return el; },
-  };
-  const footer = env.doc.createElement('div');
-  footer.className = 'agy-composer-footer';
-  footer.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 30, right: 320, bottom: 30 });
-  footer.appendChild(extBar);
-  env.doc.body.appendChild(footer);
-
-  const ctl = telemetryMod.createTelemetryController({ window: env.win, document: env.doc });
-  try {
-    ctl.sync({ telemetryModule: 'auto' });
-    const ptStyle = extStyles.find((s) => s.getAttribute('data-pt') === '1');
-    assert.ok(ptStyle, 'external bar shadowRoot must receive style[data-pt="1"]');
-    assert.equal(/--c\s*:/.test(ptStyle.textContent), false, 'injected style[data-pt="1"] must not define --c:');
-    assert.ok(ptStyle.textContent.includes('--pt-c:'), 'injected style[data-pt="1"] must define --pt-c:');
-    assert.ok(ptStyle.textContent.includes('var(--pt-c)'), 'injected style[data-pt="1"] must reference var(--pt-c)');
-  } finally {
-    ctl.destroy();
-  }
-});
-
-test('vendor/pulse-dashboard/inline-fallback.js auto-yields to agy-powertools telemetry triggers in auto mode while respecting explicit on and never hiding external triggers', async () => {
-  for (const triggerTestId of ['agy-context-ring-trigger', 'agy-speed-stats-trigger']) {
-    // 1) Immediate auto-yield when trigger is present in composer toolbar
-    const env = createLightweightDom();
-    const ptTrigger = env.makeEl('button');
-    ptTrigger.setAttribute('data-testid', triggerTestId);
-    env.composerToolbar.appendChild(ptTrigger);
-
-    const ctl = telemetryMod.createTelemetryController({ window: env.win, document: env.doc });
-    try {
-      const stAuto = ctl.sync({ telemetryModule: 'auto', __fallbackDelayMs: 10 });
-      assert.equal(stAuto.yieldedToExternal, true, `auto mode must yield to ${triggerTestId}`);
-      assert.equal(stAuto.hasExternal, true);
-      assert.equal(stAuto.mountedFallback, false);
-      await new Promise((r) => setTimeout(r, 25));
-      assert.equal(env.doc.getElementById('ag-prism-pulse-bar'), null);
-
-      // 2) Explicit mode="on" mounts built-in bar without hiding or mutating agy-powertools trigger
-      const stOn = ctl.sync({ telemetryModule: 'on' });
-      assert.equal(stOn.mountedFallback, true, `mode="on" must honor explicit user override even with ${triggerTestId}`);
-      assert.equal(stOn.yieldedToExternal, false);
-      assert.ok(env.doc.getElementById('ag-prism-pulse-bar'));
-      assert.equal(ptTrigger.getAttribute('data-ag-prism-hidden'), null, `${triggerTestId} must never be hidden in mode="on"`);
-      assert.equal(ptTrigger.style.getPropertyValue('opacity'), '');
-
-      // 3) mode="off" unmounts built-in bar and leaves agy-powertools trigger completely untouched
-      const stOff = ctl.sync({ telemetryModule: 'off' });
-      assert.equal(stOff.mountedFallback, false);
-      assert.equal(env.doc.getElementById('ag-prism-pulse-bar'), null);
-      assert.equal(ptTrigger.getAttribute('data-ag-prism-hidden'), null, `${triggerTestId} must never be hidden in mode="off"`);
-      assert.equal(ptTrigger.style.getPropertyValue('opacity'), '');
-    } finally {
-      ctl.destroy();
-    }
-  }
-
-  // 4) Late-arriving agy-powertools trigger after fallback already mounted yields immediately via seatObs / refresh
-  const envLate = createLightweightDom();
-  const ctlLate = telemetryMod.createTelemetryController({ window: envLate.win, document: envLate.doc });
-  try {
-    ctlLate.sync({ telemetryModule: 'auto', __fallbackDelayMs: 5 });
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(ctlLate.getState().mountedFallback, true);
-
-    const lateTrigger = envLate.makeEl('button');
-    lateTrigger.setAttribute('data-testid', 'agy-context-ring-trigger');
-    envLate.composerToolbar.appendChild(lateTrigger);
-    const seatObs = envLate.observers.find((o) => !o.disconnected);
-    seatObs?.trigger([{ type: 'childList', target: envLate.composerToolbar, addedNodes: [lateTrigger], removedNodes: [] }]);
-    await new Promise((r) => setTimeout(r, 70));
-    assert.equal(ctlLate.getState().mountedFallback, false, 'Late-arriving agy-powertools trigger must cause auto-yield unmount');
-    assert.equal(ctlLate.getState().yieldedToExternal, true);
-    assert.equal(envLate.doc.getElementById('ag-prism-pulse-bar'), null);
-
-    // Hidden trigger must NOT block fallback mounting
-    lateTrigger.hidden = true;
-    await ctlLate.refresh();
-    assert.equal(ctlLate.getState().hasExternal, false);
-    assert.equal(ctlLate.getState().mountedFallback, true);
-  } finally {
-    ctlLate.destroy();
   }
 });

@@ -9,7 +9,7 @@
 ## 决策 / Decision
 1. Ch1 全语种（`auto` + 8 语）编译产物永久锁死 `< 390,000 B`（实测 `~343 KB`），`pulse-vial-bridge.js < 31,000 B`，增量 `configRefresh < 4,096 B`；
 2. 全仓 16 条通道统一收口至唯一真相源 [`src/channels/registry.cjs`](../../src/channels/registry.cjs)（`CHANNEL_REGISTRY`），缓存、探针与预算报表全部由其派生；
-3. C#（[`RuntimeChannels.cs`](../../installer/common/RuntimeChannels.cs)）与 Swift（[`RuntimeChannels.swift`](../../installer/macos/Common/RuntimeChannels.swift)）仅按 `config.json` 消费预编译 `runtime-channels/*.js`，禁止字符串拼接。
+3. 若存在历史原生端（`RuntimeChannels.cs` / `RuntimeChannels.swift`，已按 [ADR-008](./ADR-008-trilingual-and-script-installer.md) 退役），亦仅按 `config.json` 消费预编译 `runtime-channels/*.js`，禁止字符串拼接。
 
 ## 为什么绝不能改回去 / Why Never Revert
 平行通道表必然引发配置漂移与幽灵注入，放任 Ch1 膨胀则会直接拖垮宿主首屏渲染与 CDP 传输延迟。

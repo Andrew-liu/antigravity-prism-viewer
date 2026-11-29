@@ -18,7 +18,6 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const inlineDiffMod = require(path.join(ROOT, 'vendor', 'inline-diff', 'inline-diff-client.js'));
-const ctxMenuMod = require(path.join(ROOT, 'context-menu-btw.js'));
 const enhancerMod = require(path.join(ROOT, 'host-workbench-enhancer.js'));
 const settingsPanel = require(path.join(ROOT, 'settings-panel.js'));
 const i18nLocales = require(path.join(ROOT, 'i18n-locales.js'));
@@ -454,13 +453,7 @@ test('Redteam P0-1 & P1-1 & P1-4: zombie singleton prevention, no-RPC native fal
   selectionText = 'selected code';
   let selPrevented = false;
   win.dispatchEvent({ type: 'contextmenu', target: codeSpan, clientX: 60, clientY: 60, shiftKey: false, preventDefault() { selPrevented = true; }, stopPropagation() {} });
-  assert.equal(selPrevented, false, 'Selection inside inline diff box must pass through to /btw menu');
-
-  // Verify context-menu-btw.js includes .ag-cs-diff-ctx-menu in EXCL and closes diff menu
-  const btwSrc = fs.readFileSync(path.join(ROOT, 'context-menu-btw.js'), 'utf8');
-  assert.ok(btwSrc.includes('.ag-cs-diff-ctx-menu'));
-  assert.ok(btwSrc.includes('closeMenuIfOpen'));
-  assert.ok(ctxMenuMod);
+  assert.equal(selPrevented, false, 'Selection inside inline diff box must pass through cleanly');
 
   // 3) Zombie singleton prevention: Channel 6 destroy sets destroyed=true and mountOrReuse replaces it cleanly
   client.destroy();

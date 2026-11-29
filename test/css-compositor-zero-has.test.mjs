@@ -9,12 +9,10 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const STYLE_PATH = path.join(ROOT, 'style.css');
 const UPSTREAM_PATH = path.join(ROOT, 'vendor', 'effort-slider', 'upstream-client.js');
-const SIDEBAR_PATH = path.join(ROOT, 'vendor', 'sidebar-studio', 'sidebar-client.js');
 
 const styleBuf = fs.readFileSync(STYLE_PATH);
 const styleCss = styleBuf.toString('utf8');
 const upstreamSrc = fs.readFileSync(UPSTREAM_PATH, 'utf8');
-const sidebarSrc = fs.readFileSync(SIDEBAR_PATH, 'utf8');
 const upstreamMod = require(UPSTREAM_PATH);
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const { minifyCss, flattenNestedCss } = require(path.join(ROOT, 'src', 'compiler', 'css-pack.cjs'));
@@ -205,10 +203,9 @@ function makeMiniEnv() {
   return { mkNode, html, head, body, doc, win };
 }
 
-test('1. Zero :has() across upstream-client.js (source + compiled Ch14), style.css & sidebar-client.js', () => {
+test('1. Zero :has() across upstream-client.js (source + compiled Ch14) and style.css', () => {
   assert.equal((upstreamSrc.match(/:has\(/g) || []).length, 0, 'upstream-client.js must contain 0 :has() selectors');
   assert.equal((styleCss.match(/:has\(/g) || []).length, 0, 'style.css must contain 0 :has() selectors');
-  assert.equal((sidebarSrc.match(/:has\s*\(/g) || []).length, 0, 'sidebar-client.js must contain 0 :has() selectors');
 
   const ch14 = cdp.buildEffortSliderChannelExpression(cdp.DEFAULT_CONFIG);
   assert.ok(ch14.length > 0, 'Channel 14 effortSlider must compile');
@@ -264,19 +261,6 @@ test('2. All target animations use pure GPU compositor transform/opacity while p
   const setOptRule = (sliderCss.match(/\.ces-set-opt\{[^}]*\}/) || [])[0] || '';
   assert.equal(setOptRule.includes('transition:all'), false, '.ces-set-opt must not use transition:all');
   assert.ok(setOptRule.includes('transition:background-color .12s ease,border-color .12s ease,color .12s ease'));
-
-  // 2d) sidebar-client.js: GPU rotate() vessel halo, 0 @property --ag-sb-halo-angle, explicit .ag-prism-sb-pin-drop transition
-  const sbCssBlock = (sidebarSrc.match(/const CLIENT_CSS = \[\s*([\s\S]*?)\s*\]\.join\(''\);/) || [])[1] || '';
-  const sbCss = vm.runInNewContext(`[${sbCssBlock}]`).join('\n');
-  assert.equal(sbCss.includes('@property --ag-sb-halo-angle'), false, 'sidebar-client.js must remove @property --ag-sb-halo-angle');
-  assert.equal(sbCss.includes('--ag-sb-halo-angle'), false, 'sidebar-client.js must remove all --ag-sb-halo-angle references');
-  assert.ok(sbCss.includes('.ag-prism-vessel-halo{') && sbCss.includes('overflow:hidden;'), 'vessel halo wrapper must clip rotated conic layer via overflow:hidden');
-  const haloKf = extractKeyframesBody(sbCss, 'ag-sb-halo');
-  assert.ok(haloKf && haloKf.includes('rotate(0deg)') && haloKf.includes('rotate(360deg)'), 'ag-sb-halo must rotate via pure GPU transform');
-  assert.ok(sidebarSrc.includes("el('div', 'ag-prism-vessel-halo')"), 'sidebar-client.js must mount .ag-prism-vessel-halo inside .ag-prism-vessel');
-  const pinDropRule = (sbCss.match(/\.ag-prism-sb-pin-drop\{[^}]*\}/) || [])[0] || '';
-  assert.equal(pinDropRule.includes('transition:all'), false, '.ag-prism-sb-pin-drop must not use transition:all');
-  assert.ok(pinDropRule.includes('background-color 150ms ease,border-color 150ms ease'));
 });
 
 test('3. Offscreen pause hook [data-ag-offscreen="1"] pauses offscreen indicators only and never affects visible elements', () => {

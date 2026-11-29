@@ -10,16 +10,13 @@ import * as arch from '../sidecars/daemon/conversation-archive.mjs';
 import {
   PrismDaemon,
   OMNI_BINDING,
-  SIDEBAR_BINDING,
-  THOUGHT_BINDING,
-  WALLPAPER_BINDING,
+  METRICS_BINDING,
   copyUpdatedRuntimeFromRepo,
   writeFileAtomicSync,
 } from '../sidecars/daemon/main.mjs';
 import { sanitizeLogLine } from '../sidecars/daemon/redact.mjs';
 import { QuotaForceRefreshGuard, MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS } from '../src/daemon/quota-guard.mjs';
 import { AntigravityClient } from '../vendor/pulse-dashboard/sidecars/panel/client.mjs';
-import { collectNativePluginEntries } from '../scripts/build-common.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
@@ -543,161 +540,6 @@ test('security-daemon 6: writeFileAtomicSync rejects symlink parent directory an
   }
 });
 
-test('security-daemon 7: SIDEBAR_BINDING has zero exposure in disabled state and hot-binds before client injection on off->on toggle', async () => {
-  const workDir = makeTempDir('ag-prism-sec-sbbind-');
-  const targetPluginDir = path.join(workDir, 'obsidian-prism');
-  await installPluginTool.installPlugin({
-    targetDir: targetPluginDir,
-    noCdp: true,
-    skipHostConfig: true,
-    startDaemon: false,
-  });
-
-  let daemon = null;
-  try {
-    daemon = new PrismDaemon({
-      rootDir: targetPluginDir,
-      overridePort: 19998,
-      pollIntervalMs: 5000,
-      silent: true,
-    });
-    assert.equal(daemon.cdp.DEFAULT_CONFIG.sidebarStudio, 'off', 'DEFAULT_CONFIG.sidebarStudio 必须保持 off');
-
-    const evListeners = new Map();
-    const timeline = [];
-    const bindingCalls = [];
-    const fakeSession = {
-      closed: false,
-      on(ev, fn) {
-        if (!evListeners.has(ev)) evListeners.set(ev, []);
-        evListeners.get(ev).push(fn);
-      },
-      emit(ev, params) {
-        for (const fn of evListeners.get(ev) || []) fn(params);
-      },
-      async send(method, params) {
-        if (method === 'Runtime.addBinding' || method === 'Runtime.removeBinding') {
-          bindingCalls.push({ method, name: params?.name });
-          timeline.push(`${method}:${params?.name}`);
-        }
-        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'MAIN_FRAME' } } };
-        if (method === 'Runtime.enable') {
-          this.emit('Runtime.executionContextCreated', {
-            context: { id: 1, auxData: { frameId: 'MAIN_FRAME', isDefault: true, type: 'default' } },
-          });
-          return {};
-        }
-        if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `sc-${timeline.length}` };
-        return {};
-      },
-      async evaluate(expr) {
-        const s = String(expr || '');
-        if (s.includes('SIDEBAR_STUDIO_CLIENT_V2')) {
-          timeline.push('evaluate:sidebar-client');
-        } else if (s.includes(`delete window.${SIDEBAR_BINDING}`)) {
-          timeline.push('evaluate:sidebar-cleanup');
-        } else if (s.includes('hasSidebarBridge')) {
-          // verifyAndHealEntry 探针返回全健康但无侧栏
-          return {
-            ready: true,
-            isHostDom: true,
-            href: 'vscode-file://vscode-app/workbench.html',
-            prismAttr: daemon.cdp.PLUGIN_VERSION,
-            hasPrism: true,
-            hasRepoBridge: true,
-            hasThoughtBridge: true,
-            hasUsageBridge: true,
-            hasOmniBridge: true,
-            hasOmniServerMeta: true,
-            hasOmni: false,
-            omniMode: 'off',
-            hasSidebarBridge: false,
-            hasSidebar: false,
-            sidebarMode: 'off',
-            codeHash: daemon.codeHash,
-            hasLegacyCss: false,
-            needsDashboardSync: false,
-          };
-        }
-        return { status: 'ok', refreshed: true };
-      },
-      close() {
-        this.closed = true;
-      },
-    };
-
-    const origConnect = daemon.cdp.CdpSession.connect;
-    daemon.cdp.CdpSession.connect = async () => fakeSession;
-    daemon.ensureOmniServer = async () => null;
-    daemon.ensureSidebarService = async () => ({
-      handleRpc: async () => ({ ok: true }),
-      getBootDiagnostic: () => null,
-      dispose: async () => {},
-    });
-
-    // 1) 关闭态 attachTarget 与 verifyAndHealEntry 绝不注册 SIDEBAR_BINDING
-    const entry = await daemon.attachTarget({
-      id: 'T_SB_ZERO',
-      title: 'Antigravity',
-      url: 'vscode-file://vscode-app/workbench.html',
-      webSocketDebuggerUrl: 'ws://127.0.0.1:19998/devtools/page/T_SB_ZERO',
-    });
-    daemon.cdp.CdpSession.connect = origConnect;
-
-    assert.equal(entry.sidebarBindingAdded, false, '关闭态 attachTarget 不得标记 sidebarBindingAdded');
-    assert.equal(
-      bindingCalls.some((c) => c.method === 'Runtime.addBinding' && c.name === SIDEBAR_BINDING),
-      false,
-      '关闭态 attachTarget 严禁预注册 SIDEBAR_BINDING'
-    );
-
-    await daemon.verifyAndHealEntry(entry, true);
-    assert.equal(
-      bindingCalls.some((c) => c.method === 'Runtime.addBinding' && c.name === SIDEBAR_BINDING),
-      false,
-      '关闭态 verifyAndHealEntry 严禁注册 SIDEBAR_BINDING'
-    );
-
-    // 关闭态直接调用 handleBindingCall 仍保留 JSON.parse 前硬拦截纵深防御
-    const disabledDirectRes = await daemon.handleBindingCall(entry, {
-      name: SIDEBAR_BINDING,
-      executionContextId: 1,
-      payload: '{invalid-json-must-not-parse',
-    });
-    assert.deepEqual(disabledDirectRes, { ok: false, error: 'Chat Beta is disabled' });
-
-    // 2) 热切 off -> on：broadcastConfigRefresh 必须先于 sidebar-client 注入补绑 SIDEBAR_BINDING
-    timeline.length = 0;
-    daemon.updateConfigSetting('sidebarStudio', 'on');
-    await daemon.broadcastConfigRefresh();
-
-    const addIdx = timeline.indexOf(`Runtime.addBinding:${SIDEBAR_BINDING}`);
-    const evalIdx = timeline.indexOf('evaluate:sidebar-client');
-    assert.ok(addIdx >= 0, 'off->on 热开时必须调用 Runtime.addBinding 注册 SIDEBAR_BINDING');
-    assert.ok(evalIdx > addIdx, 'SIDEBAR_BINDING 必须在注入 sidebar-client 之前完成注册');
-    assert.equal(entry.sidebarBindingAdded, true);
-    assert.equal(entry.sidebarMounted, true);
-
-    // 3) 切回 on -> off：移除 SIDEBAR_BINDING 并下发清理脚本
-    timeline.length = 0;
-    daemon.updateConfigSetting('sidebarStudio', 'off');
-    await daemon.broadcastConfigRefresh();
-    assert.ok(
-      timeline.includes(`Runtime.removeBinding:${SIDEBAR_BINDING}`),
-      'on->off 切换时应调用 Runtime.removeBinding 移除 SIDEBAR_BINDING'
-    );
-    assert.ok(
-      timeline.includes('evaluate:sidebar-cleanup'),
-      'on->off 切换时应清理页面侧栏与全局句柄'
-    );
-    assert.equal(entry.sidebarBindingAdded, false);
-    assert.equal(entry.sidebarMounted, false);
-  } finally {
-    if (daemon) await daemon.stop(false).catch(() => {});
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
-});
-
 test('security-daemon 8: install-plugin atomicWriteFileSync uses crypto.randomBytes + O_EXCL ("wx") and copyDirRecursiveSync skips pid/log/tmp files', () => {
   const installerSrc = fs.readFileSync(path.join(ROOT_DIR, 'tools', 'install-plugin.cjs'), 'utf8');
   assert.ok(installerSrc.includes('crypto.randomBytes(8).toString("hex")'), 'atomicWriteFileSync 必须使用 crypto.randomBytes 生成临时文件名');
@@ -985,6 +827,7 @@ test('security-daemon 10: self-heals missing mainFrameId after initial Page.getF
       pollIntervalMs: 5000,
       enableAutoUpdateTimer: false,
       silent: true,
+      metricsProvider: async () => ({ connection: 'ok', groups: [] }),
     });
 
     let getFrameTreeCalls = 0;
@@ -1085,29 +928,29 @@ test('security-daemon 10: self-heals missing mainFrameId after initial Page.getF
     // 2) Non-default isolated world context is rejected immediately without even triggering Page.getFrameTree RPC
     await daemon.handleBindingCall(entry, {
       name: daemon.cdp.SETTING_BINDING,
-      payload: JSON.stringify({ key: 'updateChannel', value: 'beta' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 3,
     });
     assert.equal(getFrameTreeCalls, 2, 'Isolated world binding call must not trigger Page.getFrameTree RPC');
-    assert.equal(daemon.cdp.readConfig().updateChannel, 'stable');
+    assert.notEqual(daemon.cdp.readConfig().palette, 'warm');
 
     // 3) FrameTree recovers: concurrent sub-iframe + main-frame binding calls coalesce into 1 Page.getFrameTree RPC;
-    //    sub-iframe stays 100% fail-closed while main-frame THOUGHT_BINDING & SETTING_BINDING succeed immediately!
+    //    sub-iframe stays 100% fail-closed while main-frame METRICS_BINDING & SETTING_BINDING succeed immediately!
     shouldFailFrameTree = false;
     await Promise.all([
       daemon.handleBindingCall(entry, {
         name: daemon.cdp.SETTING_BINDING,
-        payload: JSON.stringify({ key: 'updateChannel', value: 'beta' }),
+        payload: JSON.stringify({ key: 'palette', value: 'warm' }),
         executionContextId: 2,
       }),
       daemon.handleBindingCall(entry, {
-        name: THOUGHT_BINDING,
-        payload: JSON.stringify({ id: 999, action: 'cache-stats' }),
+        name: METRICS_BINDING,
+        payload: JSON.stringify({ id: 999, input: {} }),
         executionContextId: 2,
       }),
       daemon.handleBindingCall(entry, {
-        name: THOUGHT_BINDING,
-        payload: JSON.stringify({ id: 101, action: 'cache-stats' }),
+        name: METRICS_BINDING,
+        payload: JSON.stringify({ id: 101, input: {} }),
         executionContextId: 1,
       }),
       daemon.handleBindingCall(entry, {
@@ -1123,19 +966,19 @@ test('security-daemon 10: self-heals missing mainFrameId after initial Page.getF
     assert.equal(entry.sidebarHostContextId, 1, '_ensureMainFrameId must backfill sidebarHostContextId when host was already verified');
 
     // Sub-iframe calls must be 100% dropped (fail-closed)
-    assert.equal(daemon.cdp.readConfig().updateChannel, 'stable', 'Sub-iframe SETTING_BINDING must remain 100% blocked');
+    assert.notEqual(daemon.cdp.readConfig().palette, 'warm', 'Sub-iframe SETTING_BINDING must remain 100% blocked');
     assert.equal(
       evalResponses.some((r) => r.contextId === 2 || r.expression.includes('999')),
       false,
-      'Sub-iframe THOUGHT_BINDING must never receive a response'
+      'Sub-iframe METRICS_BINDING must never receive a response'
     );
 
     // Main-frame calls must succeed after self-healing mainFrameId
     assert.equal(daemon.cdp.readConfig().telemetryModule, 'off', 'Main-frame SETTING_BINDING must succeed after mainFrameId self-heal');
     assert.equal(
-      evalResponses.some((r) => r.contextId === 1 && r.expression.includes('__agPrismThoughtResolve(101,')),
+      evalResponses.some((r) => r.contextId === 1 && r.expression.includes('__agPrismMetricsResolve(101,')),
       true,
-      'Main-frame THOUGHT_BINDING must resolve cleanly after mainFrameId self-heal'
+      'Main-frame METRICS_BINDING must resolve cleanly after mainFrameId self-heal'
     );
 
     // 4) _verifyAndHealEntryUnlocked resyncs Runtime contexts via Runtime.disable -> Runtime.enable if main default context is missing
@@ -1157,354 +1000,21 @@ test('security-daemon 10: self-heals missing mainFrameId after initial Page.getF
     assert.equal(daemon._hasMainDefaultContext(entry), true, 'Main default context must be restored after Runtime resync');
 
     await daemon.handleBindingCall(entry, {
-      name: THOUGHT_BINDING,
-      payload: JSON.stringify({ id: 102, action: 'cache-stats' }),
+      name: METRICS_BINDING,
+      payload: JSON.stringify({ id: 102, input: {} }),
       executionContextId: 1,
     });
     await daemon.handleBindingCall(entry, {
       name: daemon.cdp.SETTING_BINDING,
-      payload: JSON.stringify({ key: 'updateChannel', value: 'beta' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 2,
     });
     assert.equal(
-      evalResponses.some((r) => r.contextId === 1 && r.expression.includes('__agPrismThoughtResolve(102,')),
+      evalResponses.some((r) => r.contextId === 1 && r.expression.includes('__agPrismMetricsResolve(102,')),
       true,
-      'Main-frame THOUGHT_BINDING must work after Runtime context resync'
+      'Main-frame METRICS_BINDING must work after Runtime context resync'
     );
-    assert.equal(daemon.cdp.readConfig().updateChannel, 'stable', 'Sub-iframe must remain 100% blocked after Runtime context resync');
-  } finally {
-    if (daemon) await daemon.stop(false).catch(() => {});
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
-});
-
-test('security-daemon 11 (#229 P1-2, P1-4, P2-4): WALLPAPER_BINDING 禁内联 Token、多窗严判 contextId 广播、detachAll/tick 移除绑定及无帧树非测试态 fail-closed', async () => {
-  const workDir = makeTempDir('ag-sec-wp-p1-');
-  const portFile = path.join(workDir, 'DevToolsActivePort');
-  fs.writeFileSync(portFile, '49991\n/devtools/browser/test\n', 'utf8');
-
-  const secretToken = 'SECRET_BEARER_TOKEN_DO_NOT_INLINE_987654';
-  const secretPath = 'C:\\Users\\Private\\wallpaper-secret.mp4';
-  let currentWpCfg = {
-    enabled: true,
-    mediaPath: secretPath,
-    mediaType: 'video',
-    mediaUrl: `http://127.0.0.1:45555/media?token=${secretToken}`,
-    opacity: 0.35,
-    blurPx: 0,
-    dimOverlay: 0.3,
-    fit: 'cover',
-    pauseOnBlur: true,
-  };
-  let actionCalls = 0;
-
-  const mockWallpaperSvc = {
-    getConfigSync() {
-      return { ...currentWpCfg };
-    },
-    isEnabledSync() {
-      return Boolean(currentWpCfg.enabled);
-    },
-    async handleAction(action, payload) {
-      actionCalls += 1;
-      if (action === 'save-config') {
-        currentWpCfg = {
-          ...currentWpCfg,
-          ...payload,
-          mediaUrl: 'http://127.0.0.1:45555/media?token=ROTATED_TOKEN_NEW_111',
-        };
-      }
-      return { ok: true, action, config: this.getConfigSync() };
-    },
-    dispose() {},
-  };
-
-  function makeHostSession({ mainFrameId, mainCtxId, isHostDom = true }) {
-    const listeners = new Map();
-    const calls = [];
-    const evals = [];
-    let domAliveIsHost = isHostDom;
-    return {
-      closed: false,
-      onClose: null,
-      setHostDom(v) {
-        domAliveIsHost = Boolean(v);
-      },
-      on(ev, fn) {
-        if (!listeners.has(ev)) listeners.set(ev, []);
-        listeners.get(ev).push(fn);
-      },
-      emit(ev, params) {
-        for (const fn of listeners.get(ev) || []) fn(params);
-      },
-      async send(method, params = {}) {
-        calls.push({ method, params });
-        if (method === 'Page.getFrameTree') {
-          return { frameTree: { frame: { id: mainFrameId, url: 'vscode-file://vscode-app/workbench.html' } } };
-        }
-        if (method === 'Runtime.enable') {
-          this.emit('Runtime.executionContextCreated', {
-            context: {
-              id: mainCtxId,
-              auxData: { frameId: mainFrameId, isDefault: true, type: 'default' },
-            },
-          });
-          return {};
-        }
-        if (method === 'Page.addScriptToEvaluateOnNewDocument') {
-          return { identifier: `sc-${calls.length}` };
-        }
-        if (method === 'Runtime.evaluate') {
-          evals.push({ expression: String(params.expression || ''), contextId: params.contextId, viaSend: true });
-          return { result: { type: 'undefined' } };
-        }
-        return {};
-      },
-      async evaluate(expr) {
-        const s = String(expr || '');
-        evals.push({ expression: s, contextId: undefined, viaSend: false });
-        if (s.includes('needsDashboardSync') || (s.includes('isHostDom') && s.includes('hasWallpaper'))) {
-          return {
-            ready: true,
-            isHostDom: domAliveIsHost,
-            href: 'vscode-file://vscode-app/workbench.html',
-            prismAttr: cdpMod.PLUGIN_VERSION,
-            hasPrism: domAliveIsHost,
-            hasRepoBridge: domAliveIsHost,
-            hasThoughtBridge: domAliveIsHost,
-            hasUsageBridge: domAliveIsHost,
-            hasOmniBridge: false,
-            hasOmniServerMeta: false,
-            hasOmni: false,
-            omniMode: 'off',
-            hasSidebarBridge: false,
-            hasSidebar: false,
-            sidebarMode: 'off',
-            hasHostI18n: false,
-            hasInlineDiff: domAliveIsHost,
-            hasWallpaper: domAliveIsHost,
-            hasWallpaperUi: domAliveIsHost,
-            codeHash: '',
-            hasLegacyCss: false,
-            needsDashboardSync: false,
-          };
-        }
-        return domAliveIsHost ? { ok: true, status: 'ok' } : { ok: false, status: 'skipped-non-host' };
-      },
-      close() {
-        if (this.closed) return;
-        this.closed = true;
-        if (typeof this.onClose === 'function') this.onClose();
-      },
-      getCalls: () => calls,
-      getEvals: () => evals,
-    };
-  }
-
-  let daemon = null;
-  try {
-    daemon = new PrismDaemon({
-      rootDir: ROOT_DIR,
-      bundleCachePath: false,
-      portFile,
-      enabledCheck: () => true,
-      enableAutoUpdateTimer: false,
-      silent: true,
-      wallpaperService: mockWallpaperSvc,
-    });
-    daemon.running = true;
-
-    // 1) P1-2: _buildWallpaperExprForConfig 严禁将 initialWallpaperConfig / Bearer Token / mediaPath 内联到 NewDocument 表达式
-    const capturedOpts = [];
-    const origBuildWp = daemon.cdp.buildWallpaperExpression;
-    daemon.cdp = {
-      ...daemon.cdp,
-      buildWallpaperExpression(cfg, opts) {
-        capturedOpts.push(opts);
-        return origBuildWp(cfg, opts);
-      },
-    };
-    const expr1 = daemon._buildWallpaperExprForConfig();
-    assert.ok(expr1 && expr1.length > 0, 'buildWallpaperExpression must still return valid script');
-    assert.equal(expr1.includes(secretToken), false, 'NewDocument wallpaperExpr must NOT inline mediaUrl Bearer Token');
-    assert.equal(expr1.includes(secretPath), false, 'NewDocument wallpaperExpr must NOT inline mediaPath');
-    assert.equal(
-      capturedOpts.some((o) => o && typeof o === 'object' && 'initialWallpaperConfig' in o),
-      false,
-      '_buildWallpaperExprForConfig must NOT pass initialWallpaperConfig to buildWallpaperExpression'
-    );
-    // 即使外部 cacheOpts 意外夹带 initialWallpaperConfig 也必须被剥离
-    const expr2 = daemon._buildWallpaperExprForConfig(null, {
-      initialWallpaperConfig: { mediaUrl: 'http://127.0.0.1:45555/media?token=LEAKED_FROM_OPTS' },
-    });
-    assert.equal(expr2.includes('LEAKED_FROM_OPTS'), false, 'Explicit initialWallpaperConfig in cacheOpts must be stripped');
-
-    // 2) P1-4: 多窗口广播必须正判 sidebarHostVerified === true 且显式绑定 contextId: other.sidebarHostContextId
-    const sHost1 = makeHostSession({ mainFrameId: 'F_HOST_1', mainCtxId: 11 });
-    const sHost2 = makeHostSession({ mainFrameId: 'F_HOST_2', mainCtxId: 22 });
-    const sUndef = makeHostSession({ mainFrameId: 'F_UNDEF', mainCtxId: 33 });
-    const sFalse = makeHostSession({ mainFrameId: 'F_FALSE', mainCtxId: 44 });
-    const sNoCtx = makeHostSession({ mainFrameId: 'F_NOCTX', mainCtxId: 55 });
-    const sStaleDoc = makeHostSession({ mainFrameId: 'F_STALE', mainCtxId: 66 });
-
-    const connectMap = {
-      'ws://127.0.0.1:49991/h1': sHost1,
-      'ws://127.0.0.1:49991/h2': sHost2,
-    };
-    daemon.cdp = {
-      ...daemon.cdp,
-      listPages: async () => [
-        { id: 'H1', type: 'page', title: 'Antigravity 1', url: 'vscode-file://vscode-app/workbench.html', webSocketDebuggerUrl: 'ws://127.0.0.1:49991/h1' },
-      ],
-      CdpSession: {
-        connect: async (wsUrl) => connectMap[wsUrl],
-      },
-    };
-
-    const entry1 = await daemon.attachTarget({ id: 'H1', type: 'page', title: 'Antigravity 1', url: 'vscode-file://vscode-app/workbench.html', webSocketDebuggerUrl: 'ws://127.0.0.1:49991/h1' });
-    const entry2 = await daemon.attachTarget({ id: 'H2', type: 'page', title: 'Antigravity 2', url: 'vscode-file://vscode-app/workbench.html', webSocketDebuggerUrl: 'ws://127.0.0.1:49991/h2' });
-    assert.equal(entry1.sidebarHostVerified, true);
-    assert.equal(entry2.sidebarHostVerified, true);
-    assert.equal(entry2.sidebarHostContextId, 22);
-
-    // 注入 4 个未通过验证/导航中/代际失配会话，验证广播全部严格跳过
-    daemon.sessions.set('ws://127.0.0.1:49991/undef', {
-      wsUrl: 'ws://127.0.0.1:49991/undef',
-      session: sUndef,
-      sidebarHostVerified: undefined,
-      sidebarHostContextId: 33,
-      mainFrameId: 'F_UNDEF',
-      contextFrames: new Map([[33, { frameId: 'F_UNDEF', isDefault: true, type: 'default', docGen: 0 }]]),
-      sidebarDocument: 0,
-      sidebarVerifiedDocument: 0,
-      wallpaperSkipped: false,
-    });
-    daemon.sessions.set('ws://127.0.0.1:49991/false', {
-      wsUrl: 'ws://127.0.0.1:49991/false',
-      session: sFalse,
-      sidebarHostVerified: false,
-      sidebarHostContextId: 44,
-      mainFrameId: 'F_FALSE',
-      contextFrames: new Map([[44, { frameId: 'F_FALSE', isDefault: true, type: 'default', docGen: 0 }]]),
-      sidebarDocument: 0,
-      sidebarVerifiedDocument: 0,
-      wallpaperSkipped: false,
-    });
-    daemon.sessions.set('ws://127.0.0.1:49991/noctx', {
-      wsUrl: 'ws://127.0.0.1:49991/noctx',
-      session: sNoCtx,
-      sidebarHostVerified: true,
-      sidebarHostContextId: null,
-      mainFrameId: 'F_NOCTX',
-      contextFrames: new Map(),
-      sidebarDocument: 0,
-      sidebarVerifiedDocument: 0,
-      wallpaperSkipped: false,
-    });
-    daemon.sessions.set('ws://127.0.0.1:49991/staledoc', {
-      wsUrl: 'ws://127.0.0.1:49991/staledoc',
-      session: sStaleDoc,
-      sidebarHostVerified: true,
-      sidebarHostContextId: 66,
-      mainFrameId: 'F_STALE',
-      contextFrames: new Map([[66, { frameId: 'F_STALE', isDefault: true, type: 'default', docGen: 1 }]]),
-      sidebarDocument: 2,
-      sidebarVerifiedDocument: 1,
-      wallpaperSkipped: false,
-    });
-
-    await daemon.handleBindingCall(entry1, {
-      name: WALLPAPER_BINDING,
-      payload: JSON.stringify({ id: 201, action: 'save-config', payload: { opacity: 0.55 } }),
-      executionContextId: 11,
-    });
-    assert.equal(actionCalls, 1);
-
-    const h2Broadcast = sHost2.getEvals().find((e) => e.expression.includes('window.__agPrismWallpaper?.applyConfig?.('));
-    assert.ok(h2Broadcast, 'Verified host2 must receive wallpaper config broadcast');
-    assert.equal(h2Broadcast.viaSend, true, 'Broadcast must use Runtime.evaluate with explicit contextId');
-    assert.equal(h2Broadcast.contextId, 22, 'Broadcast must strictly bind contextId = other.sidebarHostContextId');
-
-    for (const [label, sess] of [
-      ['sidebarHostVerified=undefined', sUndef],
-      ['sidebarHostVerified=false', sFalse],
-      ['sidebarHostContextId=null', sNoCtx],
-      ['stale sidebarVerifiedDocument', sStaleDoc],
-    ]) {
-      assert.equal(
-        sess.getEvals().some((e) => e.expression.includes('applyConfig') || e.expression.includes('ROTATED_TOKEN')),
-        false,
-        `Unverified/navigating session (${label}) must NEVER receive wallpaper Token broadcast`
-      );
-    }
-
-    // 清理测试占位会话，保留 entry1 / entry2 测试生命周期剥离
-    daemon.sessions.delete('ws://127.0.0.1:49991/undef');
-    daemon.sessions.delete('ws://127.0.0.1:49991/false');
-    daemon.sessions.delete('ws://127.0.0.1:49991/noctx');
-    daemon.sessions.delete('ws://127.0.0.1:49991/staledoc');
-
-    // 3) P1-4: tick() 剥离清理路径必须调用 _removeWallpaperBinding(entry2)
-    sHost2.setHostDom(false);
-    await daemon.tick();
-    assert.equal(
-      sHost2.getCalls().some((c) => c.method === 'Runtime.removeBinding' && c.params?.name === WALLPAPER_BINDING),
-      true,
-      'tick() detach path must invoke Runtime.removeBinding for WALLPAPER_BINDING'
-    );
-    assert.equal(entry2.wallpaperBindingAdded, false);
-
-    // 4) P1-4: detachAll() 必须调用 _removeWallpaperBinding(entry1)
-    await daemon.detachAll(false);
-    assert.equal(
-      sHost1.getCalls().some((c) => c.method === 'Runtime.removeBinding' && c.params?.name === WALLPAPER_BINDING),
-      true,
-      'detachAll() must invoke Runtime.removeBinding for WALLPAPER_BINDING'
-    );
-    assert.equal(entry1.wallpaperBindingAdded, false);
-
-    // 5) P2-4: hasTrackedFrames === false 分支必须在 sidebarHostVerified !== true 时拒绝，且在非测试运行时 100% fail-closed
-    const noFrameUnverifiedEntry = {
-      session: makeHostSession({ mainFrameId: 'NONE', mainCtxId: 1 }),
-      hasFrameTree: false,
-      mainFrameId: null,
-      contextFrames: new Map(),
-      sidebarHostVerified: false,
-    };
-    const prevActionCalls = actionCalls;
-    await daemon.handleBindingCall(noFrameUnverifiedEntry, {
-      name: WALLPAPER_BINDING,
-      payload: JSON.stringify({ id: 301, action: 'get-config' }),
-    });
-    assert.equal(actionCalls, prevActionCalls, 'WALLPAPER_BINDING must reject unverified entry even when hasTrackedFrames === false');
-
-    // 在干净的非测试子进程中验证 hasTrackedFrames === false 即使 sidebarHostVerified=true 也因 !isAutomatedTestRuntime() 强制 fail-closed
-    const cleanEnv = { ...process.env };
-    delete cleanEnv.NODE_ENV;
-    delete cleanEnv.NODE_TEST_CONTEXT;
-    const daemonModuleUrl = new URL('../sidecars/daemon/main.mjs', import.meta.url).href;
-    const probeOut = execFileSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        [
-          `import { PrismDaemon, WALLPAPER_BINDING } from ${JSON.stringify(daemonModuleUrl)};`,
-          'let called = 0;',
-          `const d = new PrismDaemon({ rootDir: ${JSON.stringify(ROOT_DIR)}, bundleCachePath: false, enableAutoUpdateTimer: false, silent: true, wallpaperService: { async handleAction() { called += 1; return { ok: true }; }, dispose() {} } });`,
-          'const entry = { session: { closed: false, async send() { return {}; } }, hasFrameTree: false, mainFrameId: null, contextFrames: new Map(), sidebarHostVerified: true };',
-          'await d.handleBindingCall(entry, { name: WALLPAPER_BINDING, payload: JSON.stringify({ id: 1, action: "get-config" }) });',
-          'console.log(JSON.stringify({ called }));',
-          'await d.stop(false);',
-        ].join('\n'),
-      ],
-      { encoding: 'utf8', env: cleanEnv }
-    ).trim();
-    assert.deepEqual(
-      JSON.parse(probeOut),
-      { called: 0 },
-      'WALLPAPER_BINDING hasTrackedFrames===false branch must fail-closed when !isAutomatedTestRuntime()'
-    );
+    assert.notEqual(daemon.cdp.readConfig().palette, 'warm', 'Sub-iframe must remain 100% blocked after Runtime context resync');
   } finally {
     if (daemon) await daemon.stop(false).catch(() => {});
     fs.rmSync(workDir, { recursive: true, force: true });
@@ -1843,29 +1353,12 @@ test('security-daemon 26: daemon.log and watch.log enforce 0o600 permissions and
   }
 });
 
-test('security-daemon 27: build-common, install-plugin.cjs and copyUpdatedRuntimeFromRepo all package/sync src/ runtime modules', () => {
-  // 1) build-common.mjs collectNativePluginEntries 包含 src/daemon/* 全部核心模块
-  const entries = collectNativePluginEntries();
-  const relSet = new Set(
-    entries.map((e) => String(e?.name || '').replace(/\\/g, '/').replace(/^native-plugin\//, ''))
-  );
-  const allSrcDaemonModules = fs
-    .readdirSync(path.join(ROOT_DIR, 'src', 'daemon'))
-    .filter((f) => f.endsWith('.mjs') || f.endsWith('.cjs'))
-    .map((f) => `src/daemon/${f}`);
-  for (const requiredRel of [
-    ...allSrcDaemonModules,
-    'src/security/net-guard.mjs',
-    'src/security/win-picker.mjs',
-  ]) {
-    assert.equal(relSet.has(requiredRel), true, `collectNativePluginEntries must include ${requiredRel}`);
-  }
-
-  // 2) tools/install-plugin.cjs 的 DIRS_TO_SYNC 包含 "src"
+test('security-daemon 27: install-plugin.cjs and copyUpdatedRuntimeFromRepo both package/sync src/ runtime modules', () => {
+  // 1) tools/install-plugin.cjs 的 DIRS_TO_SYNC 包含 "src"
   const installSrc = fs.readFileSync(path.join(ROOT_DIR, 'tools', 'install-plugin.cjs'), 'utf8');
   assert.match(installSrc, /DIRS_TO_SYNC\s*=\s*\[[^\]]*["']src["']/);
 
-  // 3) copyUpdatedRuntimeFromRepo 同步 src/ 目录到目标插件目录
+  // 2) copyUpdatedRuntimeFromRepo 同步 src/ 目录到目标插件目录
   const dstDir = makeTempDir('prism-sync-src-');
   try {
     copyUpdatedRuntimeFromRepo(ROOT_DIR, dstDir, []);

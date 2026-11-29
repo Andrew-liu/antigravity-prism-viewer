@@ -7,16 +7,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { PURGE_DATA_FILES as MANIFEST_PURGE_DATA_FILES } from '../src/platform/install-manifest.cjs';
-import { collectNativePluginEntries, createInstallManifestPayload } from '../scripts/build-common.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 
-const LEGACY_CDP_EXPORTS = [
+const CORE_CDP_EXPORTS = [
   'STYLE_ID', 'LEGACY_STYLE_ID', 'PLUGIN_VERSION',
-  'SETTING_BINDING', 'LEGACY_SETTING_BINDING', 'OMNI_BINDING', 'SIDEBAR_BINDING',
-  'INLINE_DIFF_BINDING', 'WALLPAPER_BINDING', 'SUGGESTER_BINDING',
+  'SETTING_BINDING', 'LEGACY_SETTING_BINDING', 'OMNI_BINDING',
+  'INLINE_DIFF_BINDING', 'DASHBOARD_BINDING',
   'PORT_FILE', 'PID_FILE', 'CONFIG_FILE', 'DEFAULT_CONFIG', 'VALIDATORS',
   'validateConfigEntry', 'reconcileConfigAliases',
   'isEligibleTarget', 'isSwarmSidecarUrl', 'redactSensitiveUrl',
@@ -47,7 +46,7 @@ const LEGACY_CDP_EXPORTS = [
   'promptUserForHostRelaunch', 'executeHostRelaunchSequence',
   'normalizeMacAppBundlePath', 'MAC_DETACHED_RELAUNCH_SH', 'LINUX_DETACHED_RELAUNCH_SH',
   'spawnDetachedHostRelaunchHelper',
-  'RUNTIME_PARTS', 'SYNC_ROOT_FILES', 'REMOVE_EXPRESSION',
+  'RUNTIME_PARTS', 'SYNC_ROOT_FILES', 'SYNC_SUBDIRS', 'REMOVE_EXPRESSION',
   'readConfig', 'writeConfig', 'invalidateConfigCache', 'readCss', 'readPort',
   'listPages', 'listSwarmTargets', 'getBrowserWsUrl', 'CdpSession',
   'minifyCss', 'minifyGlsl', 'minifyJs', 'stripJsFunctionsByName', 'prepareRuntimePart',
@@ -55,23 +54,20 @@ const LEGACY_CDP_EXPORTS = [
   'BUNDLE_CACHE_SCHEMA_VERSION', 'BUNDLE_CACHE_FILENAME', 'BUNDLE_CACHE_MAX_ENTRIES',
   'computeBundleSourceHash', 'computeBundleConfigHash',
   'getBundleCacheStats', 'resetBundleCacheStats', 'flushPendingBundleCache',
-  'buildOmniClientExpression', 'buildSidebarStudioExpression',
+  'buildOmniClientExpression',
   'shouldEnableHostI18n', 'readWindowsPreferredUiLanguage', 'detectSystemUiLocale',
   'resolveSystemLangNode', '_setWindowsUiLocaleReaderForTest',
   'buildHostI18nExpression', 'buildRelaunchDialogCopy', 'HOST_I18N_REMOVE_EXPRESSION',
   'shouldEnableSwarmI18n', 'buildSwarmI18nExpression', 'SWARM_I18N_REMOVE_EXPRESSION',
   'ISOLATED_HOST_I18N_PAUSE_EXPRESSION', 'ISOLATED_HOST_I18N_RESUME_EXPRESSION',
-  'shouldEnableThought', 'buildThoughtExpression', 'THOUGHT_REMOVE_EXPRESSION',
   'buildInlineDiffInjectExpression', 'INLINE_DIFF_REMOVE_EXPRESSION',
-  'buildWallpaperExpression', 'WALLPAPER_REMOVE_EXPRESSION',
-  'PERIODIC_PICKER_MODULE_FILES', 'shouldEnablePeriodicPicker',
-  'buildPeriodicPickerExpression', 'PERIODIC_PICKER_REMOVE_EXPRESSION',
   'DEFERRED_ROOT_MODULES',
   'buildSettingsChannelExpression', 'SETTINGS_REMOVE_EXPRESSION',
   'shouldEnableMascot', 'buildMascotChannelExpression', 'MASCOT_REMOVE_EXPRESSION',
-  'buildSuggesterExpression', 'SUGGESTER_REMOVE_EXPRESSION',
-  'shouldEnableHomeStudio', 'buildHomeStudioChannelExpression', 'HOME_STUDIO_REMOVE_EXPRESSION',
-  'isSafeV2SidebarClientSource',
+  'shouldEnableTelemetry', 'buildTelemetryChannelExpression',
+  'shouldEnableEffortSlider', 'buildEffortSliderChannelExpression',
+  'shouldEnableWorkbenchEnhancer', 'buildWorkbenchEnhancerChannelExpression',
+  'shouldEnableDashboard', 'buildDashboardChannelExpression',
 ];
 
 function listAllSrcCjsFiles(rootDir) {
@@ -149,7 +145,6 @@ test('CONFIG_SCHEMA is the single source of truth for DEFAULT_CONFIG, VALIDATORS
     palette: 'claude',
     lang: 'yue',
     mascot: 'dual',
-    homeMode: 'classic',
     convRipple: true,
     sidebar: 'off',
   });
@@ -157,8 +152,6 @@ test('CONFIG_SCHEMA is the single source of truth for DEFAULT_CONFIG, VALIDATORS
   assert.equal(reconciled.language, 'zh-CN');
   assert.equal(reconciled.lang, 'zh-CN');
   assert.equal(reconciled.mascot, 'crab');
-  assert.equal(reconciled.homeLayout, 'classic');
-  assert.equal(reconciled.homeMode, 'classic');
   assert.equal(reconciled.convRipple, 'medium');
   assert.equal(reconciled.sidebarRestyle, false);
   assert.equal(reconciled.sidebar, 'off');
@@ -174,24 +167,18 @@ test('CONFIG_SCHEMA is the single source of truth for DEFAULT_CONFIG, VALIDATORS
   assert.equal(wbSpec.cfgSig({ sidebarRestyle: false, sidebarNavFold: false, scrollBottomMotion: 'off', motionLevel: 'minimal' }), 'off');
 });
 
-test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with valid metadata and gating', () => {
+test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels with valid metadata and gating', () => {
   const expectedIds = [
     'omni',
-    'sidebar',
     'hostI18n',
     'swarmI18n',
-    'thought',
     'inlineDiff',
-    'wallpaper',
-    'periodicPicker',
     'settings',
     'mascot',
-    'suggester',
-    'homeStudio',
     'telemetry',
     'effortSlider',
     'workbenchEnhancer',
-    'contextMenu',
+    'dashboard',
   ];
 
   const descriptors = cdp.getChannelDescriptors();
@@ -250,58 +237,46 @@ test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with va
   const gatedOffCfg = {
     ...cdp.DEFAULT_CONFIG,
     omniModule: 'off',
-    sidebarStudio: 'off',
     hostLocalization: 'off',
-    thoughtTranslate: 'off',
-    periodicModelPicker: 'off',
     mascot: 'off',
-    homeLayout: 'native',
     telemetryModule: 'off',
     effortSliderModule: 'off',
     sidebarNavFold: 'off',
     scrollBottomMotion: 'instant',
     sidebarRestyle: false,
     motionLevel: 'off',
-    contextMenu: false,
+    dashboardModule: 'off',
   };
   assert.equal(cdp.findChannel('omni').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('sidebar').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('swarmI18n').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('swarmI18n').build(gatedOffCfg), '');
-  assert.equal(cdp.findChannel('thought').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('thought').build(gatedOffCfg), '');
-  assert.equal(cdp.findChannel('periodicPicker').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('periodicPicker').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('mascot').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('mascot').build(gatedOffCfg), '');
-  assert.equal(cdp.findChannel('homeStudio').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('homeStudio').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('telemetry').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('telemetry').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('effortSlider').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('effortSlider').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('workbenchEnhancer').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('workbenchEnhancer').build(gatedOffCfg), '');
-  assert.equal(cdp.findChannel('contextMenu').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('contextMenu').build(gatedOffCfg), '');
+  assert.equal(cdp.findChannel('dashboard').shouldEnable(gatedOffCfg), false);
+  assert.equal(cdp.findChannel('dashboard').build(gatedOffCfg), '');
 
   const offReport = cdp.getChannelBudgetReport(gatedOffCfg, { noDiskCache: true });
   assert.equal(offReport.ok, true);
-  for (const id of ['omni', 'sidebar', 'swarmI18n', 'thought', 'periodicPicker', 'mascot', 'homeStudio', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'contextMenu']) {
+  for (const id of ['omni', 'swarmI18n', 'mascot', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
     const row = offReport.channels.find((c) => c.id === id);
     assert.equal(row.enabled, false);
     assert.equal(row.bytes, 0);
   }
 });
 
-test('PURGE_DATA_FILES aligns 100% with src/platform/install-manifest.cjs and cdp.js Facade preserves all 151 legacy exports', () => {
+test('PURGE_DATA_FILES aligns 100% with src/platform/install-manifest.cjs and cdp.js Facade preserves all active v2.0.0 exports', () => {
   assert.deepEqual([...cdp.PURGE_DATA_FILES], [...MANIFEST_PURGE_DATA_FILES]);
 
-  const missing = LEGACY_CDP_EXPORTS.filter((k) => !Object.prototype.hasOwnProperty.call(cdp, k));
-  const undefs = LEGACY_CDP_EXPORTS.filter((k) => cdp[k] === undefined);
-  assert.deepEqual(missing, [], `Missing legacy cdp.js exports: ${missing.join(', ')}`);
-  assert.deepEqual(undefs, [], `Undefined legacy cdp.js exports: ${undefs.join(', ')}`);
-  assert.equal(LEGACY_CDP_EXPORTS.length, 151);
+  const missing = CORE_CDP_EXPORTS.filter((k) => !Object.prototype.hasOwnProperty.call(cdp, k));
+  const undefs = CORE_CDP_EXPORTS.filter((k) => cdp[k] === undefined);
+  assert.deepEqual(missing, [], `Missing core cdp.js exports: ${missing.join(', ')}`);
+  assert.deepEqual(undefs, [], `Undefined core cdp.js exports: ${undefs.join(', ')}`);
 
   // Re-requiring cdp.js yields an isolated stateful instance
   const cdpPath = require.resolve(path.join(ROOT, 'cdp.js'));
@@ -312,26 +287,11 @@ test('PURGE_DATA_FILES aligns 100% with src/platform/install-manifest.cjs and cd
   assert.equal(freshCdp.CHANNEL_REGISTRY.length, cdp.CHANNEL_REGISTRY.length);
 });
 
-test('Packaging collectNativePluginEntries & install-manifest.json include 100% of src/**/*.cjs modules', () => {
+test('SYNC_SUBDIRS includes src/ covering all src/**/*.cjs modules', () => {
   const srcCjsFiles = listAllSrcCjsFiles(ROOT);
-  assert.ok(srcCjsFiles.length >= 30, `Expected >= 30 src/**/*.cjs modules, got ${srcCjsFiles.length}`);
-
-  const nativeEntries = collectNativePluginEntries();
-  const entryNames = new Set(nativeEntries.map((e) => e.name));
-  assert.ok(entryNames.has('native-plugin/cdp.js'), 'native-plugin/cdp.js must be packaged');
-  for (const rel of srcCjsFiles) {
-    assert.ok(
-      entryNames.has(`native-plugin/${rel}`),
-      `Packaged native-plugin missing src module: native-plugin/${rel}`
-    );
-  }
-
-  const { manifest } = createInstallManifestPayload({ pluginEntries: nativeEntries });
-  const manifestPaths = new Set(manifest.files.map((e) => e.path));
-  assert.ok(manifestPaths.has('cdp.js'));
-  for (const rel of srcCjsFiles) {
-    assert.ok(manifestPaths.has(rel), `install-manifest.json missing src module: ${rel}`);
-  }
+  assert.ok(srcCjsFiles.length >= 25, `Expected >= 25 src/**/*.cjs modules, got ${srcCjsFiles.length}`);
+  assert.deepEqual([...cdp.SYNC_SUBDIRS], ['assets', 'cli', 'src', 'vendor', 'sidecars']);
+  assert.equal(fs.existsSync(path.join(ROOT, 'cdp.js')), true);
 });
 
 test('Bundle source hash and channel cache automatically invalidate on 1-byte edits in src/compiler/ or src/channels/', () => {
@@ -448,7 +408,7 @@ test('Phase 4D: settings-panel schema aligns with schema.cjs, cdp.js prunes 8 zo
   ]) {
     assert.equal(Object.prototype.hasOwnProperty.call(cdp, zombie), false, `cdp.js must no longer export zombie symbol ${zombie}`);
   }
-  for (const chId of ['telemetry', 'effortSlider', 'workbenchEnhancer', 'contextMenu']) {
+  for (const chId of ['telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
     assert.ok(cdp.findChannel(chId)?.teardown?.length > 0, `CHANNEL_REGISTRY.${chId}.teardown must remain intact`);
   }
 
@@ -511,146 +471,4 @@ test('Phase 4D: settings-panel schema aligns with schema.cjs, cdp.js prunes 8 zo
   }
   assert.equal(rootAttrs.has('data-ag-prism-lang'), false, 'REMOVE_EXPRESSION must remove data-ag-prism-lang');
   assert.equal(rootAttrs.get('data-theme'), 'dark', 'REMOVE_EXPRESSION must NEVER delete host documentElement[data-theme]');
-});
-
-test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 54 keys in src/config/schema.cjs', () => {
-  const schema = cdp.CONFIG_SCHEMA;
-  const allSchemaKeys = Object.keys(schema).sort();
-  assert.equal(allSchemaKeys.length, 54, 'CONFIG_SCHEMA expected 54 keys');
-
-  const canonicalLangs = [...schema.language.values];
-  const autoOnOff = ['auto', 'on', 'off'];
-  const onOff = ['on', 'off'];
-  const expandSpec = (spec) => (spec === 'L' ? canonicalLangs : spec === 'A' ? autoOnOff : spec === 'O' ? onOff : spec.split(','));
-
-  const parseStringArray = (src, re, label) => {
-    const m = src.match(re);
-    assert.ok(m, `Missing ${label}`);
-    return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  };
-
-  const verifyNativeSchema = (label, src, patterns) => {
-    // 1) All 54 schema keys must be explicitly present in native source
-    for (const k of allSchemaKeys) {
-      assert.ok(src.includes(`"${k}"`), `${label} missing explicit schema key "${k}"`);
-    }
-
-    // 2) Extract declarative enum/bool/string/integer definitions and derive defaults + validators
-    const enumBlock = src.match(patterns.enumBlock);
-    assert.ok(enumBlock, `${label} missing declarative enum schema table`);
-    const enumRows = [...enumBlock[1].matchAll(patterns.enumRow)];
-    assert.ok(enumRows.length >= 40, `${label} expected >= 40 enum schema entries, got ${enumRows.length}`);
-
-    const defaults = {};
-    const validators = {};
-    for (const row of enumRows) {
-      const [, k, defVal, spec] = row;
-      assert.equal(Object.prototype.hasOwnProperty.call(defaults, k), false, `${label} duplicate enum key ${k}`);
-      defaults[k] = defVal;
-      validators[k] = expandSpec(spec);
-    }
-    for (const k of parseStringArray(src, patterns.boolTrue, `${label} boolTrue`)) {
-      defaults[k] = true;
-      validators[k] = 'boolean';
-    }
-    for (const k of parseStringArray(src, patterns.boolFalse, `${label} boolFalse`)) {
-      defaults[k] = false;
-      validators[k] = 'boolean';
-    }
-    for (const k of parseStringArray(src, patterns.strKeys, `${label} strKeys`)) {
-      defaults[k] = '';
-      validators[k] = 'string';
-    }
-    assert.match(src, patterns.pollDefault, `${label} must set default pollIntervalMs = 2500`);
-    defaults.pollIntervalMs = 2500;
-
-    // Bidirectional 1:1 parity for all 52 non-optional keys & defaults and all 51 validators
-    assert.deepEqual(Object.keys(defaults).sort(), Object.keys(cdp.DEFAULT_CONFIG).sort(), `${label} default keys must match DEFAULT_CONFIG 1:1`);
-    assert.deepEqual(defaults, cdp.DEFAULT_CONFIG, `${label} default values must match DEFAULT_CONFIG 100%`);
-    assert.deepEqual(Object.keys(validators).sort(), Object.keys(cdp.VALIDATORS).sort(), `${label} validator keys must match VALIDATORS 1:1`);
-    assert.deepEqual(validators, cdp.VALIDATORS, `${label} validator rules must match VALIDATORS 100%`);
-
-    // Controlled non-validator keys (pollIntervalMs 500..60000 + 2 optional strictBoolean keys)
-    for (const token of patterns.controlledTokens) {
-      assert.ok(src.includes(token), `${label} missing controlled schema contract token: ${token}`);
-    }
-
-    // Coercion / legacyMap / mascot / yue migration rules parity
-    const strictOn = parseStringArray(src, patterns.strictOn, `${label} strictOn`).sort();
-    const notOff = parseStringArray(src, patterns.notOff, `${label} notOff`).sort();
-    const boolToOnOff = parseStringArray(src, patterns.boolToOnOff, `${label} boolToOnOff`).sort();
-    const expectedStrictOn = Object.entries(schema).filter(([, s]) => s.stringBoolMode === 'strictOn').map(([k]) => k).sort();
-    const expectedNotOff = Object.entries(schema).filter(([, s]) => s.stringBoolMode === 'notOff').map(([k]) => k).sort();
-    const expectedBoolToOnOff = Object.entries(schema).filter(([, s]) => s.coerceBoolToOnOff).map(([k]) => k).sort();
-    assert.deepEqual(strictOn, expectedStrictOn, `${label} strictOn boolean keys must match schema.cjs 100%`);
-    assert.deepEqual(notOff, expectedNotOff, `${label} notOff boolean keys must match schema.cjs 100%`);
-    assert.deepEqual(boolToOnOff, expectedBoolToOnOff, `${label} coerceBoolToOnOff keys must match schema.cjs 100%`);
-  };
-
-  const cdpCs = fs.readFileSync(path.join(ROOT, 'installer', 'common', 'CdpClient.cs'), 'utf8');
-  verifyNativeSchema('CdpClient.cs', cdpCs, {
-    enumBlock: /EnumSchemaSpecs\s*=\s*new\s+string\[,\]\s*\{([\s\S]*?)\n\s*\};/,
-    enumRow: /\{\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]+)"\s*\}/g,
-    boolTrue: /BoolSchemaDefaultTrueKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    boolFalse: /BoolSchemaDefaultFalseKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    strKeys: /StringSchemaKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    pollDefault: /d\["pollIntervalMs"\]\s*=\s*2500L;/,
-    strictOn: /StrictOnBoolKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    notOff: /NotOffBoolKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    boolToOnOff: /BoolToOnOffKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
-    controlledTokens: [
-      'iv >= 500L && iv <= 60000L',
-      'key == "autoPromptCdpRelaunch" || key == "autoRelaunchOnBareLaunch"',
-      'NormalizeMascotConfigValue',
-      'SanitizeCustomFont',
-      '"cantonese"',
-      '"eco"',
-    ],
-  });
-
-  const cdpSwift = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Common', 'CdpClient.swift'), 'utf8');
-  verifyNativeSchema('CdpClient.swift', cdpSwift, {
-    enumBlock: /enumSchemaSpecs:\s*\[\(String,\s*String,\s*String\)\]\s*=\s*\[([\s\S]*?)\n\s*\]/,
-    enumRow: /\(\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]+)"\s*\)/g,
-    boolTrue: /boolSchemaDefaultTrueKeys\s*=\s*\[([^\]]+)\]/,
-    boolFalse: /boolSchemaDefaultFalseKeys\s*=\s*\[([^\]]+)\]/,
-    strKeys: /stringSchemaKeys\s*=\s*\[([^\]]+)\]/,
-    pollDefault: /d\["pollIntervalMs"\]\s*=\s*\.int\(2500\)/,
-    strictOn: /strictOnBoolKeys\s*=\s*\[([^\]]+)\]/,
-    notOff: /notOffBoolKeys\s*=\s*\[([^\]]+)\]/,
-    boolToOnOff: /for k in \[([^\]]+)\] \{\s*\n\s*if let v = out\[k\], case \.bool/,
-    controlledTokens: [
-      'iv >= 500 && iv <= 60000',
-      'key == "autoPromptCdpRelaunch" || key == "autoRelaunchOnBareLaunch"',
-      'normalizeMascotConfigValue',
-      'sanitizeCustomFont',
-      '"cantonese"',
-      '"eco"',
-    ],
-  });
-
-  // Strict boolean enforcement in ReadConfig / readConfig (reject string values for optional strictBoolean keys)
-  assert.match(
-    cdpCs,
-    /if\s*\(\s*kv\.Key\s*==\s*"autoPromptCdpRelaunch"\s*\|\|\s*kv\.Key\s*==\s*"autoRelaunchOnBareLaunch"\s*\)\s*\{\s*if\s*\(\s*kv\.Value\s+is\s+bool\s*\)\s*cfg\[kv\.Key\]\s*=\s*kv\.Value;/,
-    'CdpClient.cs ReadConfig must enforce strict boolean (reject string) for autoPromptCdpRelaunch/autoRelaunchOnBareLaunch'
-  );
-  assert.match(
-    cdpSwift,
-    /if\s+k\s*==\s*"autoPromptCdpRelaunch"\s*\|\|\s*k\s*==\s*"autoRelaunchOnBareLaunch"\s*\{\s*if\s+v\.boolValue\s*!=\s*nil\s*\{\s*cfg\[k\]\s*=\s*v\s*\}/,
-    'CdpClient.swift readConfig must enforce strict boolean (reject string) for autoPromptCdpRelaunch/autoRelaunchOnBareLaunch'
-  );
-
-  // CdpClient.swift updateConfigBatch must reuse atomicWriteJsonObject (symlink + O_NOFOLLOW + 0o600 protection)
-  const swiftBatchMatch = cdpSwift.match(/static\s+func\s+updateConfigBatch\([\s\S]*?\n    \}/);
-  assert.ok(swiftBatchMatch, 'CdpClient.swift must define updateConfigBatch');
-  assert.ok(
-    swiftBatchMatch[0].includes('try atomicWriteJsonObject(next, toFile: cfgPath)'),
-    'CdpClient.swift updateConfigBatch must delegate writes to atomicWriteJsonObject'
-  );
-  assert.equal(
-    swiftBatchMatch[0].includes('.tmp'),
-    false,
-    'CdpClient.swift updateConfigBatch must not construct predictable .tmp paths'
-  );
 });

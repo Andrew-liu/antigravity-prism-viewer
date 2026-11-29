@@ -9,11 +9,9 @@ const WORKBENCH_DIR = __dirname;
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PKG_VERSION = (() => {
   try { const v = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'))?.version?.trim(); if (v) return v; } catch {}
-  return '1.0.8-beta.5';
+  return '2.0.0';
 })();
 const DEFAULT_TOKENS_PATH = path.join(WORKBENCH_DIR, 'design-tokens.json');
-const SIDEBAR_STATE_MACHINE_PATH = path.join(REPO_ROOT, 'vendor', 'sidebar-studio', 'state-machine.mjs');
-const SIDEBAR_SERVICE_PATH = path.join(REPO_ROOT, 'vendor', 'sidebar-studio', 'sidebar-service.mjs');
 
 const DEFAULT_TOKENS = {
   palette: 'obsidian',
@@ -39,9 +37,7 @@ const ROOT_WATCH_FILES = [
   'dual-mascot-rig.js',
   'host-workbench-enhancer.js',
   'stream-choreography.js',
-  'pulse-vial-bridge.js',
   'settings-panel.js',
-  'home-studio-panel.js',
   'home-ripple-host.js',
   'conv-aura.js',
   path.join('vendor', 'inline-diff', 'inline-diff-client.js'),
@@ -53,14 +49,13 @@ const PRISM_CACHE_SOURCE_PATHS = Array.from(
     ...ROOT_WATCH_FILES.map((rel) => path.join(REPO_ROOT, rel)),
     VENDOR_SLIDER_PATH,
     path.join(REPO_ROOT, 'i18n-locales.js'),
-    path.join(REPO_ROOT, 'context-menu-btw.js'),
     path.join(REPO_ROOT, 'prism-rim-canvas.js'),
-    path.join(REPO_ROOT, 'vial-core.js'),
     path.join(REPO_ROOT, 'ripple-core.js'),
     path.join(REPO_ROOT, 'motion-engine.js'),
     path.join(REPO_ROOT, 'animated-icons.js'),
     path.join(REPO_ROOT, 'model-glyph-crystal.js'),
     path.join(REPO_ROOT, 'crystal-prism-core.js'),
+    path.join(REPO_ROOT, 'src', 'runtime', 'telemetry-strip.js'),
     path.join(REPO_ROOT, 'vendor', 'omni-viewer', 'omni-client.js'),
     path.join(REPO_ROOT, 'vendor', 'omni-viewer', 'workbench-page.mjs'),
   ])
@@ -115,8 +110,6 @@ function loadFreshCdp() {
 function parseReplicaPrismConfig(searchParams) {
   const cfg = {
     enabled: true,
-    sidebarStudio: 'off',
-    thoughtTranslateMode: 'off',
     omniViewer: 'off',
   };
   const allow = {
@@ -127,10 +120,9 @@ function parseReplicaPrismConfig(searchParams) {
     scrollBottomMotion: ['smooth', 'instant'],
     motionLevel: ['off', 'subtle', 'standard', 'ultra'],
     accentTone: ['follow', 'mono', 'cobalt', 'iris', 'amber'],
-    homeLayout: ['studio', 'classic', 'off'],
     telemetryModule: ['auto', 'on', 'off'],
     effortSliderModule: ['auto', 'on', 'off'],
-    language: ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'],
+    language: ['zh-CN', 'zh-TW', 'en'],
     codeFont: ['default', 'jetbrains', 'cascadia', 'sfmono'],
   };
   for (const [k, vals] of Object.entries(allow)) {
@@ -163,11 +155,9 @@ const SHARED_MODULE_MAP = {
   '/shared/motion-engine.js': path.join(REPO_ROOT, 'motion-engine.js'),
   '/shared/animated-icons.js': path.join(REPO_ROOT, 'animated-icons.js'),
   '/shared/dual-mascot-rig.js': path.join(REPO_ROOT, 'dual-mascot-rig.js'),
-  '/shared/vial-core.js': path.join(REPO_ROOT, 'vial-core.js'),
   '/shared/crystal-prism-core.js': path.join(REPO_ROOT, 'crystal-prism-core.js'),
   '/shared/effort-slider-client.js': VENDOR_SLIDER_PATH,
   '/shared/inline-diff-client.js': path.join(REPO_ROOT, 'vendor', 'inline-diff', 'inline-diff-client.js'),
-  '/shared/sidebar-state-machine.mjs': SIDEBAR_STATE_MACHINE_PATH,
 };
 
 const MIME_TYPES = {
@@ -441,46 +431,8 @@ function createWorkbenchServer(options = {}) {
   let studioServicePromise = null;
   let closing = false;
 
-  const ensureStudioService = () => {
-    if (closing) {
-      return Promise.reject(Object.assign(new Error('Studio server is closing'), { statusCode: 503 }));
-    }
-    if (studioService) return Promise.resolve(studioService);
-    if (!studioServicePromise) {
-      studioServicePromise = (async () => {
-        const mod = await import(pathToFileURL(SIDEBAR_SERVICE_PATH).href);
-        const factory = mod.createStudioSandboxService;
-        if (typeof factory !== 'function') {
-          throw new Error('createStudioSandboxService export not found');
-        }
-        let tmpRoot = null;
-        try {
-          tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-studio-'));
-          const svc = factory({ sandboxRoot: tmpRoot });
-          if (closing) {
-            await svc.dispose();
-            throw Object.assign(new Error('Studio server closed during init'), { statusCode: 503 });
-          }
-          studioSandboxRoot = tmpRoot;
-          studioService = svc;
-          return svc;
-        } catch (initErr) {
-          if (tmpRoot) {
-            try {
-              fs.rmSync(tmpRoot, { recursive: true, force: true });
-            } catch {
-              // 忽略临时目录清理异常
-            }
-          }
-          throw initErr;
-        }
-      })().catch((err) => {
-        studioServicePromise = null;
-        throw err;
-      });
-    }
-    return studioServicePromise;
-  };
+  const ensureStudioService = () =>
+    Promise.reject(Object.assign(new Error('Sidebar Studio was retired in v2.0.0'), { statusCode: 410 }));
 
   const buildStudioEnvelope = (svc, payload) => {
     const audit = typeof svc.getPermissionAudit === 'function' ? svc.getPermissionAudit() : null;

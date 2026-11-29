@@ -675,98 +675,6 @@ test('security-sidecar 2: workbench-page /sandbox-init failure renders .wb-empty
   }
 });
 
-test('security-sidecar 3: sidebar-service disables pick-folder in sandboxMode, runs pick-folder outside serialized queue, blocks UNC paths & retries Windows rename', async (t) => {
-  const { SidebarStudioService } = await importRel('vendor/sidebar-studio/sidebar-service.mjs');
-  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-sec-sb-')));
-  t.after(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  // 1) sandboxMode blocks pick-folder early
-  const sandboxSvc = new SidebarStudioService({
-    statePath: path.join(tmpDir, 'sidebar-sandbox.json'),
-    sandboxMode: true,
-  });
-  t.after(async () => {
-    await sandboxSvc.dispose();
-  });
-  const pickSandboxRes = await sandboxSvc.handleAction('pick-folder', {});
-  assert.equal(pickSandboxRes.ok, false);
-  assert.match(String(pickSandboxRes.error?.message || pickSandboxRes.error || ''), /sandboxMode/i);
-
-  // 2) pick-folder bypasses serialized _enqueue queue & strips blocked UNC initialDir
-  const fakeWatcherExe = path.join(tmpDir, 'obsidian-prism-watcher.exe');
-  fs.writeFileSync(fakeWatcherExe, 'stub-watcher-exe', 'utf8');
-  let capturedEnv = null;
-  const mockExecFile = async (_cmd, _args, opts) => {
-    capturedEnv = opts?.env || null;
-    const picked = path.join(tmpDir, 'chosen');
-    if (process.platform === 'win32') {
-      return { stdout: Buffer.from(picked, 'utf8').toString('base64') };
-    }
-    return { stdout: picked };
-  };
-  const realSvc = new SidebarStudioService({
-    statePath: path.join(tmpDir, 'sidebar-real.json'),
-    sandboxMode: false,
-    execFile: mockExecFile,
-    watcherExePath: fakeWatcherExe,
-  });
-  t.after(async () => {
-    await realSvc.dispose();
-  });
-
-  // Block the serialized queue with a pending task; pick-folder must still finish immediately
-  let releaseQueue;
-  const queueGate = new Promise((resolve) => { releaseQueue = resolve; });
-  const blocker = realSvc._enqueue(() => queueGate);
-  try {
-    const pickRes = await Promise.race([
-      realSvc.handleRpcAction('pick-folder', {
-        initialDir: '\\\\?\\GLOBAL\\UNC\\evil.invalid\\share',
-      }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('pick-folder was blocked by serialized queue')), 500)),
-    ]);
-    assert.equal(pickRes.ok, true);
-    assert.equal(pickRes.canceled, false);
-    assert.equal(capturedEnv?.AG_PRISM_PICK_INIT_DIR, '', 'Blocked UNC initialDir must be rejected before invoking picker');
-  } finally {
-    releaseQueue();
-    await blocker;
-  }
-
-  // 3) revealFolder rejects extended UNC & GLOBALROOT Mup paths
-  for (const badPath of [
-    '\\\\?\\GLOBAL\\UNC\\evil.invalid\\share',
-    '\\\\?\\GLOBALROOT\\Device\\Mup\\evil.invalid\\share',
-  ]) {
-    const openRes = await realSvc.revealFolder({ path: badPath });
-    assert.equal(openRes.ok, false);
-    assert.match(String(openRes.error || ''), /无效/);
-  }
-
-  // 4) On Windows, _persistState retries transient EBUSY up to 4 attempts (3 retries) with backoff
-  if (process.platform === 'win32') {
-    const origRenameSync = fs.renameSync;
-    let renameCalls = 0;
-    try {
-      fs.renameSync = (src, dest) => {
-        renameCalls += 1;
-        if (renameCalls <= 3) {
-          const e = new Error('EBUSY simulated');
-          e.code = 'EBUSY';
-          throw e;
-        }
-        return origRenameSync.call(fs, src, dest);
-      };
-      realSvc._saveStateAtomic(realSvc._state);
-      assert.equal(renameCalls, 4, 'Expected 4 total attempts (3 retries) on transient Windows EBUSY');
-    } finally {
-      fs.renameSync = origRenameSync;
-    }
-  }
-});
-
 test('security-sidecar 4: update-service verifies SHA-256 in memory before disk write, cancels non-OK bodies, matches SHA256SUMS case-insensitively & guards spawn errors', async (t) => {
   const { UpdateService } = await importRel('sidecars/daemon/update-service.mjs');
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-sec-upd-'));
@@ -792,11 +700,11 @@ test('security-sidecar 4: update-service verifies SHA-256 in memory before disk 
               tag_name: 'v1.0.6',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.6',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/obsidian-prism-installer.exe',
                   digest: `sha256:${expectedSha}`,
                 },
               ],
@@ -841,15 +749,15 @@ test('security-sidecar 4: update-service verifies SHA-256 in memory before disk 
               tag_name: 'v1.0.6',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.6',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/obsidian-prism-installer.exe',
                 },
                 {
                   name: 'SHA256SUMS.txt',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/SHA256SUMS.txt',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/SHA256SUMS.txt',
                 },
               ],
             }),
@@ -883,11 +791,11 @@ test('security-sidecar 4: update-service verifies SHA-256 in memory before disk 
               tag_name: 'v1.0.6',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.6',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/obsidian-prism-installer.exe',
                   digest: `sha256:${'b'.repeat(64)}`,
                 },
               ],
@@ -931,15 +839,15 @@ test('security-sidecar 4: update-service verifies SHA-256 in memory before disk 
               tag_name: 'v1.0.6',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.6',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/obsidian-prism-installer.exe',
                 },
                 {
                   name: 'SHA256SUMS.txt',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/SHA256SUMS.txt',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/SHA256SUMS.txt',
                 },
               ],
             }),
@@ -977,7 +885,7 @@ test('security-sidecar 4: update-service verifies SHA-256 in memory before disk 
   }
 });
 
-test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Channel 5), enforces fail-closed mainFrame context & dynamically adds SIDEBAR_BINDING on hot toggle', async () => {
+test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host i18n channel) and enforces fail-closed mainFrame context on watch()', async () => {
   const injectSrc = fs.readFileSync(path.join(ROOT, 'inject.js'), 'utf8');
 
   function loadInjectHarness({ initialConfig, pages, connectHandler, watchMode = false }) {
@@ -1013,7 +921,7 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
       SETTING_BINDING: '__agPrismSetSetting',
       LEGACY_SETTING_BINDING: '__agPrismLegacySet',
       OMNI_BINDING: '__agPrismOmniCall',
-      SIDEBAR_BINDING: '__agPrismSidebarCall',
+      INLINE_DIFF_BINDING: '__agPrismInlineDiffCall',
       validateConfigEntry: () => true,
       reconcileConfigAliases: (patch) => patch,
       isEligibleTarget: () => true,
@@ -1032,13 +940,20 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
       buildInjectExpression: () => '/*MAIN_EXPR*/',
       buildConfigRefreshExpression: () => '/*FAST_REFRESH_EXPR*/',
       buildOmniClientExpression: () => '/*OMNI_EXPR*/',
-      buildSidebarStudioExpression: () => '/*SIDEBAR_EXPR*/',
-      shouldEnableHostI18n: () => false,
-      buildHostI18nExpression: () => '',
+      shouldEnableHostI18n: (cfg) => Boolean(cfg?.hostLocalization && cfg.hostLocalization !== 'off'),
+      buildHostI18nExpression: (cfg) => {
+        const c = cfg || configState;
+        return c?.hostLocalization && c.hostLocalization !== 'off' ? '/*HOST_I18N_EXPR*/' : '';
+      },
       HOST_I18N_REMOVE_EXPRESSION: '/*HOST_I18N_REMOVE*/',
-      shouldEnableThought: (cfg) => Boolean(cfg?.thoughtTranslate && cfg.thoughtTranslate !== 'off'),
-      buildThoughtExpression: () => '/*THOUGHT_EXPR*/',
-      THOUGHT_REMOVE_EXPRESSION: '/*THOUGHT_REMOVE_EXPR*/',
+      ISOLATED_HOST_I18N_PAUSE_EXPRESSION: '/*ISO_PAUSE*/',
+      ISOLATED_HOST_I18N_RESUME_EXPRESSION: '/*ISO_RESUME*/',
+      buildInlineDiffInjectExpression: () => '',
+      INLINE_DIFF_REMOVE_EXPRESSION: '/*INLINE_DIFF_REMOVE*/',
+      buildSettingsChannelExpression: () => '',
+      shouldEnableMascot: () => false,
+      buildMascotChannelExpression: () => '',
+      MASCOT_REMOVE_EXPRESSION: '/*MASCOT_REMOVE*/',
     };
 
     const mockProcess = new EventEmitter();
@@ -1056,7 +971,7 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
     };
     reqFn.cache = {};
     reqFn.resolve = (spec) => spec;
-    reqFn.main = {}; // not equal to moduleObj, so script exports cleanly without auto-running
+    reqFn.main = {};
 
     const sandbox = {
       require: reqFn,
@@ -1119,9 +1034,9 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
       },
       async evaluate(expression) {
         evaluated.push(expression);
-        if (expression === '/*MAIN_EXPR*/') return { version: '1.0.7', status: 'ok' };
+        if (expression === '/*MAIN_EXPR*/') return { version: '2.0.0', status: 'ok' };
         if (expression === '/*FAST_REFRESH_EXPR*/') return { refreshed: true, skippedStale: false };
-        if (expression === '/*THOUGHT_EXPR*/') return { ok: true };
+        if (expression === '/*HOST_I18N_EXPR*/') return { ok: true };
         return { ok: true };
       },
       close() {
@@ -1131,11 +1046,11 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
     return session;
   }
 
-  // 5A) injectOnce isolates per-window connection error and preserves Channel 5 thoughtExpr / THOUGHT_REMOVE_EXPRESSION
+  // 5A) injectOnce isolates per-window connection error and preserves Host i18n / HOST_I18N_REMOVE_EXPRESSION
   {
     const goodSession = createFakeCdpSession();
     const harness = loadInjectHarness({
-      initialConfig: { sidebarStudio: 'off', thoughtTranslate: 'on' },
+      initialConfig: { hostLocalization: 'on', omniModule: 'off' },
       pages: [
         { id: 'bad-win', title: 'Broken Window', webSocketDebuggerUrl: 'ws://bad' },
         { id: 'good-win', title: 'Good Window', webSocketDebuggerUrl: 'ws://good' },
@@ -1148,35 +1063,31 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
 
     await harness.exports.injectOnce();
     assert.ok(goodSession.evaluated.includes('/*MAIN_EXPR*/'), 'Good window must still receive main expression');
-    assert.ok(goodSession.evaluated.includes('/*THOUGHT_EXPR*/'), 'Channel 5 thoughtExpr must be preserved in injectOnce');
+    assert.ok(goodSession.evaluated.includes('/*HOST_I18N_EXPR*/'), 'Host i18n expr must be preserved in injectOnce');
     assert.equal(goodSession.closed, true, 'Good window session must be closed in finally');
 
     const offSession = createFakeCdpSession();
     const offHarness = loadInjectHarness({
-      initialConfig: { sidebarStudio: 'off', thoughtTranslate: 'off' },
+      initialConfig: { hostLocalization: 'off', omniModule: 'off' },
       pages: [{ id: 'w2', title: 'Off Window', webSocketDebuggerUrl: 'ws://off' }],
       connectHandler: async () => offSession,
     });
     await offHarness.exports.injectOnce();
     assert.ok(
-      offSession.evaluated.includes('/*THOUGHT_REMOVE_EXPR*/'),
-      'Channel 5 THOUGHT_REMOVE_EXPRESSION must be preserved when thoughtTranslate is off'
+      offSession.evaluated.includes('/*HOST_I18N_REMOVE*/'),
+      'HOST_I18N_REMOVE_EXPRESSION must be preserved when hostLocalization is off'
     );
   }
 
-  // 5B) watch() with default sidebarStudio: 'off' does NOT register SIDEBAR_BINDING on startup,
-  //     rejects untrusted/non-default/subframe contexts (fail-closed), and dynamically calls
-  //     Runtime.addBinding({ name: SIDEBAR_BINDING }) when toggled to 'on' via SETTING_BINDING or fs.watch apply().
+  // 5B) watch() rejects untrusted/non-default/subframe contexts (fail-closed) and accepts trusted mainFrame default context
   {
     const sessionsByUrl = new Map();
     const s1 = createFakeCdpSession({ mainFrameId: 'main-frame-1' });
-    const s2 = createFakeCdpSession({ mainFrameId: 'main-frame-2' });
     sessionsByUrl.set('ws://win-1', s1);
-    sessionsByUrl.set('ws://win-2', s2);
 
     const activePages = [{ id: 'win-1', title: 'Primary Window', webSocketDebuggerUrl: 'ws://win-1' }];
     const harness = loadInjectHarness({
-      initialConfig: { sidebarStudio: 'off', thoughtTranslate: 'off' },
+      initialConfig: { hostLocalization: 'off', omniModule: 'off' },
       pages: activePages,
       watchMode: true,
       connectHandler: async (wsUrl) => sessionsByUrl.get(wsUrl),
@@ -1184,19 +1095,13 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
 
     await harness.exports.watch();
 
-    const sidebarBindingsBefore = s1.sent.filter(
-      (c) => c.method === 'Runtime.addBinding' && c.params?.name === '__agPrismSidebarCall'
-    );
-    assert.equal(sidebarBindingsBefore.length, 0, 'SIDEBAR_BINDING must NOT be registered when sidebarStudio is off');
-
-    // Untrusted contexts must all be rejected fail-closed by isTrustedMainFrameContext
     // (1) Unknown contextId
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'sidebarStudio', value: 'on' }),
+      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
       executionContextId: 999,
     });
-    assert.equal(harness.getConfig().sidebarStudio, 'off', 'Unknown executionContextId must be rejected');
+    assert.equal(harness.getConfig().hostLocalization, 'off', 'Unknown executionContextId must be rejected');
 
     // (2) Missing auxData.isDefault (must require aux.isDefault === true)
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1204,10 +1109,10 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'sidebarStudio', value: 'on' }),
+      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
       executionContextId: 2,
     });
-    assert.equal(harness.getConfig().sidebarStudio, 'off', 'Context missing auxData.isDefault === true must be rejected');
+    assert.equal(harness.getConfig().hostLocalization, 'off', 'Context missing auxData.isDefault === true must be rejected');
 
     // (3) Subframe context (frameId !== mainFrameId)
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1215,10 +1120,10 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'sidebarStudio', value: 'on' }),
+      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
       executionContextId: 3,
     });
-    assert.equal(harness.getConfig().sidebarStudio, 'off', 'Subframe context must be rejected');
+    assert.equal(harness.getConfig().hostLocalization, 'off', 'Subframe context must be rejected');
 
     // (4) Isolated world context (type !== 'default')
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1226,69 +1131,29 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'sidebarStudio', value: 'on' }),
+      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
       executionContextId: 4,
     });
-    assert.equal(harness.getConfig().sidebarStudio, 'off', 'Isolated world context must be rejected');
+    assert.equal(harness.getConfig().hostLocalization, 'off', 'Isolated world context must be rejected');
 
-    // (5) Trusted mainFrame default context toggles sidebarStudio -> 'on'
+    // (5) Trusted mainFrame default context toggles hostLocalization -> 'on'
     await s1.emitEvent('Runtime.executionContextCreated', {
       context: { id: 10, auxData: { frameId: 'main-frame-1', isDefault: true, type: 'default' } },
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'sidebarStudio', value: 'on' }),
+      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
       executionContextId: 10,
     });
 
-    assert.equal(harness.getConfig().sidebarStudio, 'on');
-    const sidebarBindingsAfterToggle = s1.sent.filter(
-      (c) => c.method === 'Runtime.addBinding' && c.params?.name === '__agPrismSidebarCall'
-    );
-    assert.equal(
-      sidebarBindingsAfterToggle.length,
-      1,
-      'Toggling sidebarStudio to on must dynamically register SIDEBAR_BINDING via Runtime.addBinding'
-    );
-
-    // Subsequent setting update (also verifies Channel 5 hot-toggle preservation) must NOT duplicate Runtime.addBinding
-    await s1.emitEvent('Runtime.bindingCalled', {
-      name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'thoughtTranslate', value: 'on' }),
-      executionContextId: 10,
-    });
-    const sidebarBindingsAfterSecondToggle = s1.sent.filter(
-      (c) => c.method === 'Runtime.addBinding' && c.params?.name === '__agPrismSidebarCall'
-    );
-    assert.equal(sidebarBindingsAfterSecondToggle.length, 1, 'ensureSidebarBinding must be idempotent once bound');
-    assert.ok(s1.evaluated.includes('/*THOUGHT_EXPR*/'), 'Channel 5 thoughtExpr must be injected on hot toggle');
-
-    // (6) Also verify apply() path via fs.watch hot-reload when a window attached while sidebarStudio was 'off'
-    harness.setConfig({ sidebarStudio: 'off' });
-    activePages.push({ id: 'win-2', title: 'Second Window', webSocketDebuggerUrl: 'ws://win-2' });
-    await harness.intervals[0].fn(); // tick() attaches win-2 while sidebarStudio is 'off'
-    assert.equal(
-      s2.sent.filter((c) => c.method === 'Runtime.addBinding' && c.params?.name === '__agPrismSidebarCall').length,
-      0,
-      'win-2 must not bind SIDEBAR_BINDING when attached under sidebarStudio: off'
-    );
-
-    // External config change + fs.watch reload triggers apply(entry) -> dynamically binds SIDEBAR_BINDING on win-2
-    harness.setConfig({ sidebarStudio: 'on' });
-    harness.watchers[0].cb('change', 'style.css');
-    await flushAsync(260);
-    assert.equal(
-      s2.sent.filter((c) => c.method === 'Runtime.addBinding' && c.params?.name === '__agPrismSidebarCall').length,
-      1,
-      'apply() during hot reload must dynamically register SIDEBAR_BINDING on previously off windows'
-    );
+    assert.equal(harness.getConfig().hostLocalization, 'on');
+    assert.ok(s1.evaluated.includes('/*HOST_I18N_EXPR*/'), 'Host i18n expr must be injected on hot toggle');
   }
 });
 
-test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC whitelist, sidebar-service decoupling, /stream active-doc CSP, kind=pdf sandbox bypass defense & Win32 updater cwd', async (t) => {
+test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC whitelist, /stream active-doc CSP, kind=pdf sandbox bypass defense & Win32 updater cwd', async (t) => {
   const { OmniServer, isBlockedUncPath: omniIsBlockedUncPath } = await importRel('vendor/omni-viewer/omni-server.mjs');
   const { renderWorkbenchHtml } = await importRel('vendor/omni-viewer/workbench-page.mjs');
-  const { SidebarStudioService, isBlockedUncPath: sidebarIsBlockedUncPath } = await importRel('vendor/sidebar-studio/sidebar-service.mjs');
   const { UpdateService } = await importRel('sidecars/daemon/update-service.mjs');
 
   const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ag-prism-sec-redteam6-')));
@@ -1296,14 +1161,7 @@ test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC white
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  // 1) Strict UNC / NT device whitelist & mixed-slash blocking in BOTH omni-server and decoupled sidebar-service
-  const sidebarSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'sidebar-studio', 'sidebar-service.mjs'), 'utf8');
-  assert.equal(
-    /omni-viewer\/omni-server\.mjs/.test(sidebarSrc),
-    false,
-    'sidebar-service.mjs must inline isBlockedUncPath and never import ../omni-viewer/omni-server.mjs'
-  );
-
+  // 1) Strict UNC / NT device whitelist & mixed-slash blocking in omni-server
   const blockedBypassPaths = [
     '\\\\?\\GLOBALROOT\\Device\\LanmanRedirector\\evil.invalid\\share\\a.txt',
     '\\\\?\\GLOBALROOT\\Device\\WebDavRedirector\\evil.invalid\\share\\a.txt',
@@ -1319,7 +1177,6 @@ test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC white
   ];
   for (const p of blockedBypassPaths) {
     assert.equal(omniIsBlockedUncPath(p), true, `omni-server must block NT device / mixed-slash UNC: ${p}`);
-    assert.equal(sidebarIsBlockedUncPath(p), true, `sidebar-service must block NT device / mixed-slash UNC: ${p}`);
   }
 
   const allowedWhitelistPaths = [
@@ -1333,55 +1190,6 @@ test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC white
   ];
   for (const p of allowedWhitelistPaths) {
     assert.equal(omniIsBlockedUncPath(p), false, `omni-server must allow local whitelist path: ${p}`);
-    assert.equal(sidebarIsBlockedUncPath(p), false, `sidebar-service must allow local whitelist path: ${p}`);
-  }
-
-  // 2) sidebar-service pickFolder & revealFolder must reject mixed-slash / NT device paths BEFORE fs.realpathSync
-  {
-    const fakeWatcherExe = path.join(tmpDir, 'obsidian-prism-watcher.exe');
-    fs.writeFileSync(fakeWatcherExe, 'stub-watcher-exe', 'utf8');
-    let capturedPickEnv = null;
-    const sbSvc = new SidebarStudioService({
-      statePath: path.join(tmpDir, 'sidebar-decoupled.json'),
-      sandboxMode: false,
-      watcherExePath: fakeWatcherExe,
-      execFile: async (_cmd, _args, opts) => {
-        capturedPickEnv = opts?.env || null;
-        return { stdout: '' };
-      },
-    });
-    t.after(async () => {
-      await sbSvc.dispose();
-    });
-
-    const origRealpathSync = fs.realpathSync;
-    let realpathHits = 0;
-    fs.realpathSync = (...args) => {
-      realpathHits += 1;
-      return origRealpathSync.apply(fs, args);
-    };
-    try {
-      for (const badPath of [
-        '/\\remote.invalid\\share',
-        '\\/remote.invalid/share',
-        '\\\\?\\GLOBALROOT\\Device\\LanmanRedirector\\remote.invalid\\share',
-        '\\\\?\\GLOBALROOT\\Device\\WebDavRedirector\\remote.invalid\\share',
-        '\\\\?\\GLOBALROOT\\Device\\Mup\\remote.invalid\\share',
-      ]) {
-        const rev = await sbSvc.revealFolder({ path: badPath });
-        assert.equal(rev.ok, false, `revealFolder must reject ${badPath}`);
-        const pick = await sbSvc.pickFolder({ initialDir: badPath });
-        assert.equal(pick.ok, true);
-        assert.equal(capturedPickEnv?.AG_PRISM_PICK_INIT_DIR, '', `pickFolder must strip blocked initialDir ${badPath}`);
-      }
-      assert.equal(
-        realpathHits,
-        0,
-        'pickFolder & revealFolder must block mixed-slash and NT device paths BEFORE invoking fs.realpathSync'
-      );
-    } finally {
-      fs.realpathSync = origRealpathSync;
-    }
   }
 
   // 3) OmniServer /stream attaches strict sandbox CSP for non-sandbox .html/.htm/.xhtml/.svg (and NOT for /sandbox/ or .pdf)
@@ -1593,11 +1401,11 @@ test('security-sidecar 6: red-team hardening for NT device/mixed-slash UNC white
               tag_name: 'v1.0.7',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.7',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.7',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.7/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.7/obsidian-prism-installer.exe',
                   digest: `sha256:${sha}`,
                 },
               ],

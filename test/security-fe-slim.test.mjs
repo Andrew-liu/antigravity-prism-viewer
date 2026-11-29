@@ -40,7 +40,7 @@ function extractGlslTemplates(relPath) {
   return out;
 }
 
-test('GLSL minifyGlsl preserves preprocessor directives, interfaces, structs, swizzles, built-ins, and all 4 real WebGL2 shaders', () => {
+test('GLSL minifyGlsl preserves preprocessor directives, interfaces, structs, swizzles, built-ins, and all active WebGL2 shaders', () => {
   // 1) Synthetic edge-case shader covering #define, layout, uniform block, struct, swizzle, gl_*, scientific literals, and out params
   const synthetic = `#version 300 es
     #define MAX_STEPS 4
@@ -171,37 +171,6 @@ test('GLSL minifyGlsl preserves preprocessor directives, interfaces, structs, sw
         ],
       ],
     },
-    {
-      file: 'vial-core.js',
-      expectedCount: 2,
-      mustKeepPerShader: [
-        ['a_pos', 'v_uv', 'gl_Position', 'main'],
-        [
-          'v_uv',
-          'outColor',
-          'u_res',
-          'u_time',
-          'u_dark',
-          'u_fill',
-          'u_tilt',
-          'u_tint',
-          'u_camp',
-          'u_accent',
-          'u_critical',
-          'u_pendant',
-          'u_wetL',
-          'u_wetR',
-          'u_hoverSlice',
-          'u_waveTex',
-          'u_scaleTex',
-          'u_drops',
-          'u_bubbles',
-          'u_bubShape',
-          'u_ratios',
-          'main',
-        ],
-      ],
-    },
   ];
 
   let totalRawBytes = 0;
@@ -222,7 +191,7 @@ test('GLSL minifyGlsl preserves preprocessor directives, interfaces, structs, sw
       }
     });
   }
-  assert.ok(totalRawBytes - totalMinBytes > 12000, `Expected significant GLSL size reduction, got ${totalRawBytes} -> ${totalMinBytes}`);
+  assert.ok(totalRawBytes - totalMinBytes > 7000, `Expected significant GLSL size reduction, got ${totalRawBytes} -> ${totalMinBytes}`);
 
   // 全局函数与局部变量同名时，阻止冲突重命名
   const shadowShader = `#version 300 es
@@ -586,7 +555,7 @@ test('ui-runtime teardownCore cancels healBlockedExternalPulseBar 220ms timer an
   assert.equal(resizeEvents, resizeBeforeDestroy, 'Destroyed guard must prevent late resize dispatch');
 });
 
-test('settings-panel persists Beta sub-tab, localizes Conversation DB Health across all 5 languages, and routes via __agPrismRepoBridge', async () => {
+test('settings-panel persists active sub-tab, localizes Conversation DB Health across all 3 locales, and routes via __agPrismRepoBridge', async () => {
   const prevDoc = globalThis.document;
   const prevWin = globalThis.window;
   const prevStorage = globalThis.localStorage;
@@ -796,23 +765,23 @@ test('settings-panel persists Beta sub-tab, localizes Conversation DB Health acr
     });
 
   try {
-    // 1) Beta sub-tab persists across panel close/reopen
+    // 1) Modules sub-tab persists across panel close/reopen
     mount();
     let sec = doc.getElementById(settingsPanel.SETTINGS_SEC_ID);
-    const betaTab = sec.querySelector('button[data-ag-cs-subtab="beta"]');
-    assert.ok(betaTab, 'Beta subtab button must exist');
-    betaTab.click();
-    assert.equal(storage.getItem('ag-prism:settings-subtab'), 'beta');
+    const modulesTab = sec.querySelector('button[data-ag-cs-subtab="modules"]');
+    assert.ok(modulesTab, 'Modules subtab button must exist');
+    modulesTab.click();
+    assert.equal(storage.getItem('ag-prism:settings-subtab'), 'modules');
 
     // Simulate panel close & reopen
     sec.remove();
     mount();
     sec = doc.getElementById(settingsPanel.SETTINGS_SEC_ID);
-    assert.equal(sec.querySelector('button[data-ag-cs-subtab="beta"]').getAttribute('aria-selected'), 'true', 'Beta subtab must stay selected on reopen');
-    assert.equal(sec.querySelector('[data-ag-cs-group="beta"]').hidden, false, 'Beta group must remain visible on reopen');
-    assert.equal(sec.querySelector('[data-ag-cs-group="appearance"]').hidden, true, 'Non-Beta groups must stay hidden when Beta subtab is restored');
+    assert.equal(sec.querySelector('button[data-ag-cs-subtab="modules"]').getAttribute('aria-selected'), 'true', 'Modules subtab must stay selected on reopen');
+    assert.equal(sec.querySelector('[data-ag-cs-group="modules"]').hidden, false, 'Modules group must remain visible on reopen');
+    assert.equal(sec.querySelector('[data-ag-cs-group="appearance"]').hidden, true, 'Non-Modules groups must stay hidden when Modules subtab is restored');
 
-    // 2) Storage health & archive UI uses 5-language i18n-locales entries and __agPrismRepoBridge
+    // 2) Storage health & archive UI uses 3-locale i18n-locales entries and __agPrismRepoBridge
     const requiredStorageKeys = [
       'storageHealthTitle',
       'storageHealthIdle',
@@ -822,7 +791,7 @@ test('settings-panel persists Beta sub-tab, localizes Conversation DB Health acr
       'storageSummaryTpl',
       'storageReadyTpl',
     ];
-    for (const lang of ['zh-CN', 'zh-TW', 'yue', 'en', 'ja']) {
+    for (const lang of ['zh-CN', 'zh-TW', 'en']) {
       const ui = i18nLocales.getUiStrings(lang);
       for (const k of requiredStorageKeys) {
         assert.ok(typeof ui[k] === 'string' && ui[k].trim().length > 0, `Missing ${k} for ${lang}`);
@@ -857,8 +826,7 @@ test('settings-panel persists Beta sub-tab, localizes Conversation DB Health acr
   }
 });
 
-test('Main bundle budget <= 704,000 B (< 690 KiB / 706,560 B CI hard limit), sidebarStudio defaults off, dead CSS removed, and release metadata aligned with package.json SSOT', () => {
-  assert.equal(cdp.DEFAULT_CONFIG.sidebarStudio, 'off', 'DEFAULT_CONFIG.sidebarStudio must remain "off"');
+test('Main bundle budget <= 704,000 B (< 690 KiB / 706,560 B CI hard limit), dead CSS removed, and release metadata aligned with package.json SSOT', () => {
   const expr = cdp.buildInjectExpression(cdp.DEFAULT_CONFIG);
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes < 690 * 1024, `Bundle must stay strictly < 706,560 B (690 KiB), got ${bytes} B`);
@@ -963,14 +931,8 @@ test('Main bundle budget <= 704,000 B (< 690 KiB / 706,560 B CI hard limit), sid
 
   const bugTpl = fs.readFileSync(path.join(ROOT, '.github/ISSUE_TEMPLATE/bug_report.md'), 'utf8');
   assert.ok(bugTpl.includes(`\`v${pkgVersion}\``), `bug_report.md must reflect v${pkgVersion}`);
-  const manifest = fs.readFileSync(path.join(ROOT, 'installer/setup/app.manifest'), 'utf8');
-  assert.ok(manifest.includes(`version="${win4Version}"`), `app.manifest must reflect ${win4Version}`);
   for (const rel of [
     'vendor/omni-viewer/omni-client.js',
-    'vendor/thought-translator/thought-client.js',
-    'vendor/thought-translator/thought-settings-ui.js',
-    'vendor/wallpaper/wallpaper-client.js',
-    'vendor/wallpaper/wallpaper-settings-ui.js',
   ]) {
     const firstLine = fs.readFileSync(path.join(ROOT, rel), 'utf8').split(/\r?\n/)[0];
     assert.ok(firstLine.includes('Obsidian Prism'), `${rel} header comment must preserve Obsidian Prism attribution`);

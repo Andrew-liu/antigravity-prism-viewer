@@ -18,38 +18,22 @@ const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const DICT_COMPRESS_THRESHOLD_BYTES = 470000;
 
 function createI18nChannelBuilders({ rootDir, readConfig, detectSystemUiLocale, bundleCache }) {
-  function resolveHostI18nLocale(language, hostLocaleHint = null) {
-    const raw = String(language || 'auto').trim().toLowerCase().replace(/_/g, '-');
-    const effective =
-      raw === 'auto'
-        ? String(hostLocaleHint || detectSystemUiLocale() || '').trim().split(/[.@]/)[0].toLowerCase().replace(/_/g, '-')
-        : raw;
-    return effective === 'tr' || effective.startsWith('tr-') || effective === 'turkish' || effective === 'türkçe' || effective === 'turkce'
-      ? 'tr'
-      : 'zh-CN';
+  function resolveHostI18nLocale() {
+    return 'zh-CN';
   }
 
-  function getHostI18nDictionaryPath(config, hostLocaleHint = null) {
-    const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    const effective = resolveHostI18nLocale(cfg.language || cfg.lang || 'auto', hostLocaleHint);
-    return path.join(rootDir, 'vendor', 'host-i18n', effective === 'tr' ? 'tr.json' : 'zh-CN.json');
+  function getHostI18nDictionaryPath() {
+    return path.join(rootDir, 'vendor', 'host-i18n', 'zh-CN.json');
   }
 
-  function getSwarmI18nDictionaryPath(config, hostLocaleHint = null) {
-    const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    const effective = resolveHostI18nLocale(cfg.language || cfg.lang || 'auto', hostLocaleHint);
-    return path.join(rootDir, 'vendor', 'host-i18n', effective === 'tr' ? 'swarm-tr.json' : 'swarm-zh-CN.json');
+  function getSwarmI18nDictionaryPath() {
+    return path.join(rootDir, 'vendor', 'host-i18n', 'swarm-zh-CN.json');
   }
 
   function shouldEnableHostI18n(config, hostLocaleHint = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
     const mode = cfg.hostLocalization || 'auto';
     const lang = cfg.language || cfg.lang || 'auto';
-    const effective = resolveHostI18nLocale(lang, hostLocaleHint);
-    if (effective === 'tr') {
-      if (mode === 'off') return false;
-      return fs.existsSync(path.join(rootDir, 'vendor', 'host-i18n', 'tr.json'));
-    }
     // off 模式挂载第四通道进入反向英文还原（温和压制外部运行时 DOM 汉化，零 app.asar 修改）
     if (mode === 'off') return true;
     if (mode === 'on') return true;

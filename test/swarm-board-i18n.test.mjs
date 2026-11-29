@@ -9,7 +9,6 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { PrismDaemon, sanitizeSecretText } from '../sidecars/daemon/main.mjs';
-import { createManifest } from '../scripts/build-common.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -455,18 +454,6 @@ test('swarm-board-i18n 2: Ch1 zero byte delta, zh-CN.json intact, dictionary & r
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-
-  // Manifest + installer/uninstaller static contract
-  const manifest = createManifest();
-  assert.equal(manifest.swarmI18nRemoveExpression, cdp.SWARM_I18N_REMOVE_EXPRESSION);
-  const progCs = fs.readFileSync(path.join(ROOT, 'installer', 'setup', 'Program.cs'), 'utf8');
-  assert.ok(progCs.includes('swarmI18nRemoveExpression'));
-  assert.ok(progCs.includes('ListSwarmTargetsAsync'));
-  assert.ok(progCs.includes('RedactSensitiveUrl'));
-  const macSwift = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Setup', 'main.swift'), 'utf8');
-  assert.ok(macSwift.includes('swarmI18nRemoveExpression'));
-  assert.ok(macSwift.includes('listSwarmTargets'));
-  assert.ok(macSwift.includes('redactSensitiveUrl'));
 });
 
 test('swarm-board-i18n 3: sandbox DOM translation, exemptions, <option>.value safety, viewCopy/ASAR yield, Map hijack defense, lossless destroy()', () => {
@@ -1142,44 +1129,6 @@ test('Battle 5: detectExternalSwarmI18n yields to Antigravity-Hans, 3169657175, 
   const envLangEn = mkReadyEnv();
   envLangEn.doc.documentElement.setAttribute('lang', 'en');
   assert.equal(swarmRuntime.detectExternalSwarmI18n(envLangEn.win, envLangEn.doc), null);
-});
-
-test('Turkish (tr) Swarm localization: locale gating, single-dictionary isolation, VM translation & restore', () => {
-  const trSwarmDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor/host-i18n/swarm-tr.json'), 'utf8'));
-  assert.ok(trSwarmDict.exact && trSwarmDict.exact.Board, 'swarm-tr.json must contain Board translation');
-  assert.equal(cdp.shouldEnableSwarmI18n({ hostLocalization: 'auto', language: 'tr' }), true);
-  assert.equal(cdp.shouldEnableSwarmI18n({ hostLocalization: 'auto', language: 'auto' }, 'tr-TR'), true);
-  assert.equal(cdp.shouldEnableSwarmI18n({ hostLocalization: 'off', language: 'tr' }), false);
-  assert.equal(path.basename(cdp.getSwarmI18nDictionaryPath({ language: 'tr' })), 'swarm-tr.json');
-  assert.equal(path.basename(cdp.getSwarmI18nDictionaryPath({ language: 'zh-CN' })), 'swarm-zh-CN.json');
-  assert.equal(path.basename(cdp.getSwarmI18nDictionaryPath({ language: 'auto' }, 'tr-TR')), 'swarm-tr.json');
-
-  const trExpr = cdp.buildSwarmI18nExpression({ hostLocalization: 'auto', language: 'tr' }, { noDiskCache: true });
-  assert.ok(Buffer.byteLength(trExpr, 'utf8') > 5000 && Buffer.byteLength(trExpr, 'utf8') <= 49152);
-  // Single-dictionary isolation: tr bundle must not embed zh-CN dictionary entries
-  assert.equal(trExpr.includes('留言板'), false, 'Turkish Swarm payload must not bundle zh-CN dictionary');
-
-  const vmEnv = createSwarmTestDom();
-  const vmTabs = vmEnv.makeEl('nav', { attrs: { 'data-testid': 'swarm-tabs' } });
-  const vmBtn = vmEnv.makeEl('button', { id: 'tabbtn-feed', text: 'Board' });
-  vmTabs.append(vmBtn);
-  vmEnv.doc.body.append(vmTabs);
-  const ctx = vm.createContext({
-    window: vmEnv.win,
-    document: vmEnv.doc,
-    globalThis: vmEnv.win,
-    MutationObserver: vmEnv.win.MutationObserver,
-    requestAnimationFrame: vmEnv.win.requestAnimationFrame,
-    cancelAnimationFrame: vmEnv.win.cancelAnimationFrame,
-  });
-  vmEnv.win.window = vmEnv.win;
-  vmEnv.win.globalThis = vmEnv.win;
-  const res = vm.runInContext(trExpr, ctx);
-  assert.equal(res.ok, true);
-  assert.equal(res.status, 'active');
-  assert.equal(vmBtn.textContent, trSwarmDict.exact.Board);
-  vm.runInContext(cdp.SWARM_I18N_REMOVE_EXPRESSION, ctx);
-  assert.equal(vmBtn.textContent, 'Board');
 });
 
 test('swarm-board-i18n dirtyNodes incremental queue (PR #120): scans targeted mutations without full-DOM walk, respects skipped ancestors, and falls back at >=128 nodes', () => {

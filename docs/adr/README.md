@@ -11,6 +11,8 @@
 | [ADR-004](./ADR-004-ch1-budget-and-single-channel-registry.md) | Ch1 `< 390 KB` 预算与唯一 `CHANNEL_REGISTRY` | 铁律 ③ ④ · [`bundle-budget.test.mjs`](../../test/gates/bundle-budget.test.mjs) |
 | [ADR-005](./ADR-005-explicit-fsm-and-composition.md) | 显式组合子系统、FSM 熔断与 SHA-256 内容指纹 | 铁律 ⑤ · [`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs) |
 | [ADR-006](./ADR-006-zero-innerhtml-and-cssom-hygiene.md) | 运行期 0 `innerHTML`、CSSOM 卫生与桥接观测隔离 | 铁律 ⑥ · [`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs) |
+| [ADR-007](./ADR-007-readonly-trajectory-sqlite.md) | 混合只读轨迹解析边界（只读 `conversations/*.db`） | 铁律 ⑦ · [`security-redteam.test.mjs`](../../test/gates/security-redteam.test.mjs) |
+| [ADR-008](./ADR-008-trilingual-and-script-installer.md) | 纯 UI/统计定位、三语精简与脚本一键安装 | 铁律 ③ ④ ⑦ ⑨ · [`i18n-and-version-sync.test.mjs`](../../test/gates/i18n-and-version-sync.test.mjs) |
 
 ## 新增 ADR 流程
 

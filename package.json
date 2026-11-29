@@ -1,29 +1,29 @@
 {
-  "name": "obsidian-prism",
-  "version": "1.0.8-beta.5",
-  "description": "Obsidian Prism (黑曜棱镜) — Optical UI & Motion Suite for Antigravity. Unified 4-tier spring choreography, daylight crystal themes, 512K telemetry vial, reasoning effort slider, and dual-mode thought translator.",
+  "name": "antigravity-prism-viewer",
+  "version": "2.0.0",
+  "description": "Antigravity Prism Viewer — Pure UI & Usage Analytics Suite for Antigravity Desktop & CLI. 4-icon telemetry bar with Light/Dark custom coloring, fullscreen optical usage dashboard, request log & cache-anomaly diagnostics, and zero model/harness constraints.",
   "license": "GPL-3.0-only",
-  "author": "RMvdesi",
+  "author": "Andrew-liu (forked from RMvdesi/obsidian-prism)",
   "private": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RMvdesi/obsidian-prism.git"
+    "url": "git+https://github.com/Andrew-liu/antigravity-prism-viewer.git"
   },
-  "homepage": "https://github.com/RMvdesi/obsidian-prism#readme",
+  "homepage": "https://github.com/Andrew-liu/antigravity-prism-viewer#readme",
   "bugs": {
-    "url": "https://github.com/RMvdesi/obsidian-prism/issues"
+    "url": "https://github.com/Andrew-liu/antigravity-prism-viewer/issues"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   },
   "keywords": [
     "antigravity",
-    "theme",
+    "antigravity-prism-viewer",
     "optical-ui",
-    "spring-motion",
-    "webgl2",
+    "usage-dashboard",
     "telemetry",
-    "thought-translator"
+    "cache-anomaly",
+    "agy-cli"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs test/gates/*.test.mjs",
@@ -37,8 +37,6 @@
     "daemon": "node sidecars/daemon/main.mjs",
     "remove": "node remove.js",
     "install:plugin": "node tools/install-plugin.cjs --install",
-    "archive:conversations": "node sidecars/daemon/conversation-archive.mjs",
-    "build:installer": "node scripts/build-installer.mjs --out dist/obsidian-prism-installer.exe",
-    "build:macos": "node scripts/build-macos.mjs"
+    "archive:conversations": "node sidecars/daemon/conversation-archive.mjs"
   }
 }

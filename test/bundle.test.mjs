@@ -353,18 +353,14 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
   try {
     const res = vm.runInNewContext(cdp.buildInjectExpression(cdp.DEFAULT_CONFIG), sandbox);
     assert.equal(res.status, 'ok');
-    // Load Channel 10 Mascot, Channel 12 Home Studio, Channel 9 Settings & Phase 3B offloaded Channels 13~16 on demand
+    // Load Channel 10 Mascot, Channel 9 Settings & active offloaded Channels on demand
     vm.runInNewContext(cdp.buildMascotChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildHomeStudioChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildSettingsChannelExpression(), sandbox);
     vm.runInNewContext(cdp.buildTelemetryChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildEffortSliderChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildWorkbenchEnhancerChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildContextMenuChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     assert.equal(html.getAttribute('data-ag-cs-style'), '1');
     assert.equal(html.getAttribute('data-ag-cs-palette'), 'obsidian');
-    assert.equal(html.getAttribute('data-ag-cs-home'), 'studio');
-    assert.equal(h1.textContent, '接下来做什么？');
     assert.equal(placeholder.getAttribute('data-ag-cs-placeholder'), '描述任务或提出问题');
 
     // Coexistence & zero-interference guarantees
@@ -380,19 +376,21 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
       0
     );
 
-    // Ensure document does NOT register click/mousedown/keydown capture interceptors for model selector
-    assert.equal((docListeners.get('click') || []).length, 0);
+    // Ensure document listeners do NOT block or intercept model-selector click/mousedown/pointerdown events
     assert.equal((docListeners.get('mousedown') || []).length, 0);
     let stopped = false;
     let prevented = false;
-    for (const fn of docListeners.get('pointerdown') || []) {
-      fn({
-        type: 'pointerdown',
-        target: effortSpan,
-        stopPropagation() { stopped = true; },
-        stopImmediatePropagation() { stopped = true; },
-        preventDefault() { prevented = true; },
-      });
+    for (const evType of ['click', 'pointerdown']) {
+      for (const fn of docListeners.get(evType) || []) {
+        fn({
+          type: evType,
+          target: effortSpan,
+          composedPath: () => [effortSpan, modelBtn, body],
+          stopPropagation() { stopped = true; },
+          stopImmediatePropagation() { stopped = true; },
+          preventDefault() { prevented = true; },
+        });
+      }
     }
     assert.equal(stopped, false);
     assert.equal(prevented, false);
@@ -410,7 +408,6 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
 
     // Home UI mounts, optical glyph & prism rim mount (without hairline orbital backdrop), and Clawd queued clearance works
     assert.ok(head.querySelector('#ag-prism-css'));
-    assert.ok(home.querySelector('.ag-cs-home-panel'));
     assert.equal(home.querySelector('.ag-cs-orbital-backdrop'), null, 'Home Studio must not inject hairline .ag-cs-orbital-backdrop');
     assert.ok(home.querySelector('.ag-cs-ripple-host'));
     assert.ok(home.querySelector('.ag-cs-brand-glow'));
@@ -443,13 +440,13 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
     assert.equal(injectedCss.includes('.ag-cs-effort-popover'), false);
     assert.equal(injectedCss.includes('.ag-cs-ctx-popover'), false);
 
-    // Settings section mounts ONLY in Appearance via on-demand Settings Channel (Ch9), rebranded to Obsidian Prism collapsible banner + About & 6 credits
-    assert.equal(sandbox.window.__agPrism.brand, 'Obsidian Prism');
+    // Settings section mounts ONLY in Appearance via on-demand Settings Channel (Ch9), rebranded to Antigravity Prism Viewer collapsible banner + About & 10 credits
+    assert.equal(sandbox.window.__agPrism.brand, 'Antigravity Prism Viewer');
     vm.runInNewContext(cdp.buildSettingsChannelExpression(), sandbox);
     assert.equal(generalPanel.querySelector('#ag-cs-settings-sec'), null);
     const settingsSec = appearancePanel.querySelector('#ag-cs-settings-sec');
     assert.ok(settingsSec);
-    assert.equal(settingsSec.querySelector('h3')?.textContent, 'Obsidian Prism · 黑曜棱镜');
+    assert.equal(settingsSec.querySelector('h3')?.textContent, 'Antigravity Prism Viewer · 棱镜视界');
     assert.equal(settingsSec.querySelector('.ag-cs-settings-ver')?.textContent, `v${cdp.PLUGIN_VERSION}`);
     const brandMarkEl = settingsSec.querySelector('.ag-cs-settings-brand-mark');
     const brandSvgEl = brandMarkEl?.querySelector?.('svg') || brandMarkEl?.children?.[0];
@@ -473,42 +470,28 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
     assert.equal(sandbox.localStorage.getItem('ag-prism:settings-open'), '1');
 
     const settingGroups = settingsSec.querySelectorAll('.ag-cs-settings-group');
-    assert.equal(settingGroups.length, 6);
+    assert.equal(settingGroups.length, 4);
     assert.deepEqual(
       settingGroups.map((g) => g.getAttribute('data-ag-cs-group')),
-      ['appearance', 'interaction', 'thought', 'modules', 'beta', 'about']
+      ['appearance', 'interaction', 'modules', 'about']
     );
-    const thoughtCfgBoxBefore = settingsSec.querySelector('[data-testid="prism-thought-ai-config"]');
-    assert.equal(thoughtCfgBoxBefore, null, 'Default off mode must NOT bundle or mount Channel 5 thought AI config card');
-    assert.equal(sandbox.window.__agPrismThought, undefined, 'Default off mode must have 0 thought runtime');
-    assert.equal(sandbox.window.__agPrismThoughtSettingsUi, undefined, 'Default off mode must have 0 thought UI runtime');
 
-    // Hot-plug Channel 5 while settings panel is already open
-    sandbox.window.__agPrism.refreshConfig({ ...cdp.DEFAULT_CONFIG, thoughtTranslate: 'ai' });
-    const thoughtExprAi = cdp.buildThoughtExpression({ ...cdp.DEFAULT_CONFIG, thoughtTranslate: 'ai' });
-    assert.ok(thoughtExprAi.length > 0, 'Expected non-empty Channel 5 expression in ai mode');
-    const thoughtMountRes = vm.runInNewContext(thoughtExprAi, sandbox);
-    assert.equal(thoughtMountRes.ok, true);
-    assert.equal(thoughtMountRes.status, 'mounted');
-    const thoughtCfgBox = settingsSec.querySelector('[data-testid="prism-thought-ai-config"]');
-    assert.ok(thoughtCfgBox, 'Expected built-in OpenAI thought translator config card hot-mounted into open settingsSec');
-    assert.equal(thoughtCfgBox.hidden, false, 'Thought AI config card should be visible when mode is ai');
-
-    // Verify About section: Git status/sync button + 9 upstream repo external links + GPL-3.0 & upstream MIT notices + Google disclaimer
+    // Verify About section: Git status/sync button + 10 upstream repo external links + GPL-3.0 & upstream MIT notices + Google disclaimer
     const aboutBox = settingsSec.querySelector('.ag-cs-about-box');
     assert.ok(aboutBox, 'Expected .ag-cs-about-box inside About group');
     const creditLinks = aboutBox.querySelectorAll('a');
-    assert.equal(creditLinks.length, 9, 'Expected all 9 upstream credited repository links');
+    assert.equal(creditLinks.length, 10, 'Expected all 10 upstream credited repository links');
     assert.deepEqual(
       creditLinks.map((a) => a.getAttribute('href')),
       [
+        'https://github.com/RMvdesi/obsidian-prism',
+        'https://github.com/wycocoyu/agy-context-dashboard',
+        'https://github.com/WhiteBr1ck/agy-powertools',
+        'https://github.com/superzzz123/agy-prism-suite',
         'https://github.com/0DNANCY/agy-claude-style',
         'https://github.com/ATtacK030130/antigrative-dashboard',
         'https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider',
         'https://github.com/yiheng8023/antigravity-chinese',
-        'https://github.com/Nwflower/dsh-claude-style',
-        'https://github.com/Microqian2th/dsh-codex-effort-slider',
-        'https://github.com/mobius/dsh-performance-slider',
         'https://github.com/claudenoshujin/claude-web',
         'https://github.com/wp3171216237/dsh-TUI',
       ]
@@ -532,7 +515,6 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
         .map((b) => b.getAttribute('data-ag-cs-key'))
         .filter(Boolean)
     );
-    assert.equal(settingKeys.size, 38);
     assert.ok(settingKeys.has('darkAura'), 'Expected darkAura setting key in Appearance panel');
     assert.ok(settingKeys.has('darkAuraStyle'), 'Expected darkAuraStyle setting key in Appearance panel');
     for (const expectedKey of [
@@ -541,40 +523,34 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
       'motionLevel',
       'scrollBottomMotion',
       'targetFps',
-      'homeLayout',
       'homeRipple',
       'convRipple',
       'logoInk',
       'language',
       'hostLocalization',
       'effortMemory',
-      'periodicModelPicker',
       'composerRestyle',
       'placeholderStyle',
       'smoothCaret',
-      'contextMenu',
       'mascot',
       'sidebarRestyle',
       'sidebarCompact',
       'sidebarNavFold',
-      'thoughtTranslate',
-      'thoughtTrigger',
       'telemetryModule',
-      'sidebarStudio',
+      'telemetryDensity',
+      'dashboardModule',
       'autoUpdate',
-      'updateChannel',
       'effortSliderModule',
       'accentTone',
       'cornerStyle',
       'codeFont',
       'codeLigatures',
       'ambientIntensity',
-      'thoughtView',
     ]) {
       assert.ok(settingKeys.has(expectedKey), `Missing settings control for ${expectedKey}`);
     }
 
-    // Verify all 5 language buttons switch dashboard, greeting, placeholder & settings copy + emit CDP binding
+    // Verify all 3 first-class language buttons (+ auto) switch greeting, placeholder & settings copy + emit CDP binding
     const bindingCalls = [];
     sandbox[cdp.SETTING_BINDING] = (payload) => bindingCalls.push(JSON.parse(payload));
     const getLangBtns = () =>
@@ -582,7 +558,7 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
         .querySelectorAll('#ag-cs-settings-sec button')
         .filter((b) => b.getAttribute('data-ag-cs-key') === 'language');
 
-    const checkLangSwitch = (targetLang, hostTitle, expectedSettingsLangTitle, expectedOverviewTab, expectedGreeting, expectedPlaceholder) => {
+    const checkLangSwitch = (targetLang, hostTitle, expectedSettingsLangTitle, expectedPlaceholder) => {
       appearanceH2.textContent = hostTitle;
       const btn = getLangBtns().find((b) => b.getAttribute('data-ag-cs-val') === JSON.stringify(targetLang));
       assert.ok(btn, `Expected language button for ${targetLang}`);
@@ -592,42 +568,23 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
       assert.ok(secNow);
       assert.equal(secNow.getAttribute('data-ag-cs-lang'), targetLang);
       assert.equal(secNow.querySelector('[data-ag-cs-row="language"] [data-k="t"]')?.textContent, expectedSettingsLangTitle);
-      assert.equal(home.querySelector('.ag-cs-home-tab[data-tab="overview"]')?.textContent, expectedOverviewTab);
-      assert.equal(h1.textContent, expectedGreeting);
       assert.equal(placeholder.getAttribute('data-ag-cs-placeholder'), expectedPlaceholder);
     };
 
-    // Verify all 9 language buttons switch dashboard, greeting, placeholder & settings copy + emit CDP binding (no yue)
-    assert.equal(getLangBtns().length, 9, 'Expected exactly 9 language buttons');
+    // Verify 3 language buttons (zh-CN / zh-TW / en) with no yue
+    assert.equal(getLangBtns().length, 3, 'Expected exactly 3 language buttons (zh-CN, zh-TW, en)');
     assert.equal(getLangBtns().some((b) => b.getAttribute('data-ag-cs-val') === '"yue"'), false, 'yue button must be removed');
-    checkLangSwitch('zh-TW', '外觀', '介面語言', '概覽', '接下來做什麼？', '描述任務或提出問題');
-    checkLangSwitch('ko', 'Appearance', 'UI 언어', '개요', '다음은 무엇을 할까요?', '작업 설명이나 질문을 입력하세요');
+    checkLangSwitch('zh-TW', '外觀', '介面語言', '描述任務或提出問題');
     assert.equal(html.getAttribute('data-ag-cs-cjk'), '1');
-    checkLangSwitch('es', 'Appearance', 'Idioma de la interfaz', 'Resumen', '¿Qué hacemos ahora?', 'Describe una tarea o haz una pregunta');
+    checkLangSwitch('en', 'Appearance', 'UI Language', 'How can I help you today?');
     assert.equal(html.hasAttribute('data-ag-cs-cjk'), false);
-    checkLangSwitch('fr', 'Appearance', 'Langue de l’interface', 'Aperçu', 'Que faisons-nous ensuite ?', 'Décrivez une tâche ou posez une question');
-    assert.equal(html.hasAttribute('data-ag-cs-cjk'), false);
-    checkLangSwitch('de', 'Appearance', 'UI-Sprache', 'Übersicht', 'Was steht als Nächstes an?', 'Aufgabe beschreiben oder Frage stellen');
-    assert.equal(html.hasAttribute('data-ag-cs-cjk'), false);
-    checkLangSwitch('tr', 'Appearance', 'Arayüz dili', 'Genel bakış', 'Sırada ne var?', 'Bir görev açıklayın veya soru sor...');
-    assert.equal(html.hasAttribute('data-ag-cs-cjk'), false);
-    checkLangSwitch('en', 'Appearance', 'UI Language', 'Overview', "What's up next?", 'How can I help you today?');
-    assert.equal(html.hasAttribute('data-ag-cs-cjk'), false);
-    checkLangSwitch('ja', '外観', '表示言語', '概要', '次は何をしますか？', 'タスクの説明や質問を入力してください');
-    assert.equal(html.getAttribute('data-ag-cs-cjk'), '1');
-    checkLangSwitch('zh-CN', '外观', '界面语言', '概览', '接下来做什么？', '描述任务或提出问题');
+    checkLangSwitch('zh-CN', '外观', '界面语言', '描述任务或提出问题');
 
     assert.deepEqual(
       bindingCalls.map((c) => [c.key, c.value]),
       [
         ['language', 'zh-TW'],
-        ['language', 'ko'],
-        ['language', 'es'],
-        ['language', 'fr'],
-        ['language', 'de'],
-        ['language', 'tr'],
         ['language', 'en'],
-        ['language', 'ja'],
         ['language', 'zh-CN'],
       ]
     );
@@ -660,15 +617,12 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
       codeFont: 'jetbrains',
       codeLigatures: true,
       ambientIntensity: '70',
-      thoughtTranslate: 'machine',
-      thoughtView: 'bilingual',
     });
     assert.equal(html.getAttribute('data-ag-cs-accent'), 'iris');
     assert.equal(html.getAttribute('data-ag-cs-corners'), 'soft');
     assert.equal(html.getAttribute('data-ag-cs-code-font'), 'jetbrains');
     assert.equal(html.getAttribute('data-ag-cs-ligatures'), '1');
     assert.equal(html.getAttribute('data-ag-cs-ambient'), '0.7');
-    assert.equal(html.getAttribute('data-ag-prism-thought-view'), 'bilingual');
     const batchCall = bindingCalls.slice(beforeBatchLen).find((c) => c.action === 'patch-batch');
     assert.ok(batchCall, 'Expected patch-batch payload over setting binding');
     assert.equal(batchCall.entries.accentTone, 'iris');
@@ -700,45 +654,14 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
     // Verify sidebarNavFold defaults to 'off', toggles data-ag-cs-sb-fold & getState().cfg, and REMOVE_EXPRESSION cleans it + __agPrismInlineDiffResolve
     assert.equal(html.getAttribute('data-ag-cs-sb-fold'), 'off');
     assert.equal(sandbox.window.__agPrism.getState().cfg.sidebarNavFold, 'off');
-    assert.equal(sandbox.window.__agPrism.getState().cfg.periodicModelPicker, 'on');
     sandbox.window.__agPrism.saveSettingsBatch({ sidebarNavFold: 'on' });
     assert.equal(html.getAttribute('data-ag-cs-sb-fold'), 'on');
     assert.equal(sandbox.window.__agPrism.getState().cfg.sidebarNavFold, 'on');
     sandbox.window.__agPrismInlineDiffResolve = () => {};
 
-    // Verify html[data-ag-pp-open="1"] toggles mascot peek & window.__agPrism.sync() notifies __agPrismPeriodicPicker.onHostTriggerChanged()
-    let ppTriggerHits = 0;
-    let ppDestroyed = false;
-    sandbox.window.__agPrismPeriodicPicker = {
-      onHostTriggerChanged() { ppTriggerHits += 1; },
-      destroy() { ppDestroyed = true; },
-    };
-    const crabStage = card.querySelector('.ag-cs-crab');
-    assert.ok(crabStage, 'Mascot stage must mount on primary composer card');
-    // Remove queuedWrap fixture temporarily so we isolate data-ag-pp-open as the sole peek trigger
-    inputBox.removeChild(queuedWrap);
-    sandbox.window.__agPrism.sync();
-    assert.equal(crabStage.getAttribute('data-ag-mascot-peek'), null, 'Mascot must not peek while periodic picker is closed');
-    html.setAttribute('data-ag-pp-open', '1');
-    sandbox.window.__agPrism.sync();
-    assert.equal(crabStage.getAttribute('data-ag-mascot-peek'), '1', 'html[data-ag-pp-open="1"] must switch mascot into peek mode');
-    assert.ok(ppTriggerHits >= 1, 'window.__agPrism.sync() must notify __agPrismPeriodicPicker.onHostTriggerChanged()');
-    html.removeAttribute('data-ag-pp-open');
-    sandbox.window.__agPrism.sync();
-    assert.equal(crabStage.getAttribute('data-ag-mascot-peek'), null, 'Removing data-ag-pp-open must exit mascot peek mode');
-    html.setAttribute('data-ag-pp-open', '1');
-    html.setAttribute('data-ag-prism-periodic-picker', '1');
-    const ppRootNode = makeNode('div', { id: 'ag-prism-periodic-picker-root' });
-    body.appendChild(ppRootNode);
-
     // Teardown cleanly removes everything and restores host greeting text
     const rem = vm.runInNewContext(cdp.REMOVE_EXPRESSION, sandbox);
     assert.ok(rem.removed >= 1);
-    assert.equal(ppDestroyed, true, 'REMOVE_EXPRESSION must destroy __agPrismPeriodicPicker');
-    assert.equal(html.hasAttribute('data-ag-pp-open'), false);
-    assert.equal(html.hasAttribute('data-ag-prism-periodic-picker'), false);
-    assert.equal(doc.getElementById('ag-prism-periodic-picker-root'), null);
-    assert.equal(sandbox.window.__agPrismPeriodicPicker, undefined);
     assert.equal(html.hasAttribute('data-ag-prism'), false);
     assert.equal(html.hasAttribute('data-ag-cs-sb-fold'), false);
     assert.equal(sandbox.window.__agPrismInlineDiffResolve, undefined);
@@ -1097,14 +1020,12 @@ test('Q&A takeover card, side-question panel, and running tasks clear Clawd masc
   try {
     const res = vm.runInNewContext(cdp.buildInjectExpression(cdp.DEFAULT_CONFIG), sandbox);
     assert.equal(res.status, 'ok');
-    // Load Channel 10 Mascot, Channel 12 Home Studio, Channel 9 Settings & Phase 3B offloaded Channels 13~16 on demand
+    // Load Channel 10 Mascot, Channel 9 Settings & active offloaded Channels on demand
     vm.runInNewContext(cdp.buildMascotChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildHomeStudioChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildSettingsChannelExpression(), sandbox);
     vm.runInNewContext(cdp.buildTelemetryChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildEffortSliderChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildWorkbenchEnhancerChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildContextMenuChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
 
     // 1. Q&A takeover card alone: wrapper raised by 46px with data-ag-cs-takeover="1"
     assert.equal(takeoverWrap.getAttribute('data-ag-cs-takeover'), '1');
@@ -1500,14 +1421,12 @@ test('v3.5.1 mounts dual mascot stage, brand optical glyphs, Orchestrator crysta
   try {
     const res = vm.runInNewContext(cdp.buildInjectExpression(cdp.DEFAULT_CONFIG), sandbox);
     assert.equal(res.status, 'ok');
-    // Load Channel 10 Mascot, Channel 12 Home Studio, Channel 9 Settings & Phase 3B offloaded Channels 13~16 on demand
+    // Load Channel 10 Mascot, Channel 9 Settings & active offloaded Channels on demand
     vm.runInNewContext(cdp.buildMascotChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildHomeStudioChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildSettingsChannelExpression(), sandbox);
     vm.runInNewContext(cdp.buildTelemetryChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildEffortSliderChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
     vm.runInNewContext(cdp.buildWorkbenchEnhancerChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
-    vm.runInNewContext(cdp.buildContextMenuChannelExpression(cdp.DEFAULT_CONFIG), sandbox);
 
     // 1. Dual mascot stage mounts 2 real actor canvases (Clawd & Cat, 96x84)
     const stageEl = card.querySelector('.ag-cs-crab');
@@ -1605,15 +1524,7 @@ test('v3.5.1 mounts dual mascot stage, brand optical glyphs, Orchestrator crysta
     }
     assert.equal(html.getAttribute('data-ag-cs-sidebar-collapsed'), '1');
 
-    // 6. Pulse status bar shadowRoot bridged cleanly with vial rail & toggle button
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(sandbox.window.__agClaudeStyle.getState().hasPulseBridge, true);
-    assert.equal(pulseHost.getAttribute('data-pv-mode'), 'vial');
-    assert.equal(ctxCard.getAttribute('data-ag-pulse-vial-mode'), 'vial');
-    assert.ok(shadowRoot.querySelector('[data-ag-pulse-vial-toggle="1"]'));
-    assert.ok(shadowRoot.querySelector('canvas[data-vial-canvas="true"]'));
-
-    // 7. Full teardown via REMOVE_EXPRESSION restores host & cleans all v3.5.1 / v3.6 nodes
+    // 6. Full teardown via REMOVE_EXPRESSION restores host & cleans all v3.5.1 / v3.6 nodes
     vm.runInNewContext(cdp.REMOVE_EXPRESSION, sandbox);
     assert.equal(html.hasAttribute('data-ag-cs-sidebar-collapsed'), false);
     assert.equal(card.querySelector('.ag-cs-crab'), null);
@@ -1624,9 +1535,6 @@ test('v3.5.1 mounts dual mascot stage, brand optical glyphs, Orchestrator crysta
     assert.equal(modelPanel.querySelector('[data-testid="orchestrator-effort-bar"]'), null);
     assert.equal(modelPanel.hasAttribute('data-ag-cs-orch-active'), false);
     assert.equal(thinkTrig.querySelector('.ag-cs-thinking-spark'), null);
-    assert.equal(pulseHost.hasAttribute('data-pv-mode'), false);
-    assert.equal(ctxCard.hasAttribute('data-ag-pulse-vial-mode'), false);
-    assert.equal(shadowRoot.querySelector('[data-ag-pulse-vial-toggle="1"]'), null);
   } finally {
     for (const id of timers) clearTimeout(id);
   }
@@ -3258,8 +3166,8 @@ test('v1.0.1 compiler safety fixes, unified shared string pool (< 690 KiB CI bud
   assert.ok(expr2.includes('"palette":"warm"'));
   assert.ok(expr2.includes('"accentTone":"iris"'));
 
-  // 6. Extracted/Wave2/Phase3B microkernel domain modules registered in RUNTIME_PARTS or DEFERRED_ROOT_MODULES & SYNC_ROOT_FILES
-  for (const offMod of ['home-studio-panel.js', 'vial-core.js', 'pulse-vial-bridge.js', 'host-workbench-enhancer.js', 'context-menu-btw.js']) {
+  // 6. Extracted microkernel domain modules registered in RUNTIME_PARTS or DEFERRED_ROOT_MODULES & SYNC_ROOT_FILES
+  for (const offMod of ['i18n-locales.js', 'dual-mascot-rig.js', 'settings-panel.js', 'host-workbench-enhancer.js']) {
     assert.equal(cdp.RUNTIME_PARTS.includes(offMod), false, `${offMod} must be split out of Channel 1 RUNTIME_PARTS into a declarative channel`);
     assert.ok(cdp.DEFERRED_ROOT_MODULES.includes(offMod), `Missing ${offMod} in DEFERRED_ROOT_MODULES`);
     assert.ok(cdp.SYNC_ROOT_FILES.includes(offMod), `Missing ${offMod} in SYNC_ROOT_FILES`);
@@ -3456,13 +3364,12 @@ test('v1.0.1 compiler safety fixes, unified shared string pool (< 690 KiB CI bud
     assert.equal(removeFired, true, 'Once non-host page lacks workbench DOM, daemon cleanly detaches with REMOVE_EXPRESSION');
     assert.equal(daemon.sessions.has('ws://127.0.0.1:14470/live-workbench'), false);
   }
-  const reconciledLegacy = cdp.reconcileConfigAliases({ ripple: 'off', convRipple: 'on', homeMode: 'classic', lang: 'en', sidebar: 'off' });
+  const reconciledLegacy = cdp.reconcileConfigAliases({ ripple: 'off', convRipple: 'on', lang: 'en', sidebar: 'off' });
   assert.equal(reconciledLegacy.homeRipple, false);
   assert.equal(reconciledLegacy.convRipple, 'medium');
   assert.equal(cdp.reconcileConfigAliases({ convRipple: true }).convRipple, 'medium');
   assert.equal(cdp.reconcileConfigAliases({ convRipple: false }).convRipple, 'off');
   assert.equal(cdp.reconcileConfigAliases({ convRipple: 'full' }).convRipple, 'full');
-  assert.equal(reconciledLegacy.homeLayout, 'classic');
   assert.equal(reconciledLegacy.language, 'en');
   assert.equal(reconciledLegacy.sidebarRestyle, false);
   assert.equal(cdp.DEFAULT_CONFIG.convRipple, 'off');
@@ -4040,30 +3947,15 @@ test('Antigravity v2.33.0+ dual-layer CDP opt-in guard: shortcut lossless patch/
   }
 });
 
-test('Channel 1 budget (< 684,500 B), periodicModelPicker default on, style.css peek rule & 0 top-level :has(', () => {
-  assert.equal(cdp.DEFAULT_CONFIG.periodicModelPicker, 'on');
-  assert.equal(cdp.shouldEnablePeriodicPicker(cdp.DEFAULT_CONFIG), true);
-  assert.equal(cdp.shouldEnablePeriodicPicker({ periodicModelPicker: 'off' }), false);
-  assert.equal(cdp.buildPeriodicPickerExpression({ ...cdp.DEFAULT_CONFIG, periodicModelPicker: 'off' }), '');
-  assert.deepEqual(cdp.PERIODIC_PICKER_MODULE_FILES, [
-    'pbr-grain-assets.js',
-    'audio-fx.js',
-    'model-catalog.js',
-    'host-bridge.js',
-    'oled-cyber-screen.js',
-    'keyboard-3d-gl.js',
-    'bento-ui.js',
-    'periodic-picker.js',
-  ]);
-
+test('Channel 1 budget (< 684,500 B), style.css peek rule & 0 top-level :has(', () => {
   const expr = cdp.buildInjectExpression(cdp.DEFAULT_CONFIG);
   const ch1Bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(ch1Bytes < 684500, `Channel 1 bundle must stay strictly < 684,500 B (got ${ch1Bytes} B)`);
 
   const css = fs.readFileSync(path.join(path.dirname(require.resolve('../cdp.js')), 'style.css'), 'utf8');
   assert.ok(
-    /\.ag-cs-crab\[data-ag-mascot-peek="1"\][^{]*html\[data-ag-pp-open="1"\] \.ag-cs-crab[^{]*\{z-index:8 !important;pointer-events:none !important;user-select:none !important;/.test(css),
-    'style.css must include html[data-ag-pp-open="1"] .ag-cs-crab in the mascot peek pass-through rule'
+    /\.ag-cs-crab\[data-ag-mascot-peek="1"\][^{]*\{z-index:8 !important;pointer-events:none !important;user-select:none !important;/.test(css),
+    'style.css must include .ag-cs-crab[data-ag-mascot-peek="1"] mascot peek pass-through rule'
   );
   const topLevelHas = css
     .split('\n')

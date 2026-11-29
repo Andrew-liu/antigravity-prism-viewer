@@ -6,7 +6,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { createSettingsMiniDom } from './helpers/mini-dom.mjs';
-import { collectNativePluginEntries } from '../scripts/build-common.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -20,10 +19,9 @@ const settingsPanel = require(path.join(ROOT, 'settings-panel.js'));
 const i18nLocales = require(path.join(ROOT, 'i18n-locales.js'));
 const i18nCore = require(path.join(ROOT, 'i18n-core.js'));
 const motionEngine = require(path.join(ROOT, 'motion-engine.js'));
-const pulseVialBridge = require(path.join(ROOT, 'pulse-vial-bridge.js'));
 
-const CANONICAL_9_LOCALES = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'];
-const NON_CJK_LOCALES = ['en', 'ko', 'es', 'fr', 'de', 'tr'];
+const CANONICAL_3_LOCALES = ['zh-CN', 'zh-TW', 'en'];
+const NON_CJK_LOCALES = ['en'];
 const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 const FORBIDDEN_TERM_RE = /八方旅人|octopath/i;
 
@@ -348,32 +346,14 @@ test('Issue #101 in-page ignoreReducedMotion honors motionLevel="off" top priori
     else globalThis.__agPrismReducedMotion = prevGuard;
   }
 
-  // 7) pulse-vial-bridge.js obeys __agPrismReducedMotion & data-ag-cs-ignore-rm
-  const pvWin = {
-    document: doc,
-    matchMedia: () => ({ matches: true }),
-    __agPrismReducedMotion: () => rmGuard.isReducedMotion(doc, pvWin),
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  html.setAttribute('data-ag-cs-motion', 'ultra');
-  html.removeAttribute('data-ag-cs-ignore-rm');
-  const pvInst = pulseVialBridge.mountPulseVialBridge({ win: pvWin, doc, autoPoll: false, allowMultiple: true });
-  assert.equal(pvInst.getDebugState().motionTier, 'off');
-  html.setAttribute('data-ag-cs-ignore-rm', '1');
-  assert.equal(pvInst.getDebugState().motionTier, 'ultra');
-  html.setAttribute('data-ag-cs-motion', 'off');
-  assert.equal(pvInst.getDebugState().motionTier, 'off');
-  pvInst.destroy();
-
-  // 8) Verify style.css @media (prefers-reduced-motion:reduce) has :root:not([data-ag-cs-ignore-rm="1"]) guard
+  // 7) Verify style.css @media (prefers-reduced-motion:reduce) has :root:not([data-ag-cs-ignore-rm="1"]) guard
   const cssText = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.ok(
     cssText.includes('@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]){'),
     'style.css prefers-reduced-motion block must be guarded by :root:not([data-ag-cs-ignore-rm="1"])'
   );
 
-  // 9) Zero CDP Emulation.* references across src/runtime/
+  // 8) Zero CDP Emulation.* references across src/runtime/
   for (const name of ['reduced-motion-guard.js', 'font-customizer.js', 'i18n-ext-beta4.js', 'settings-ext-beta4.js']) {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'runtime', name), 'utf8');
     assert.equal(/Emulation\./i.test(src), false, `${name} must never reference CDP Emulation.*`);
@@ -382,16 +362,16 @@ test('Issue #101 in-page ignoreReducedMotion honors motionLevel="off" top priori
   }
 });
 
-test('9-locale i18n-ext-beta4 completeness: 0 CJK leakage in non-CJK locales, 0 yue, 0 forbidden terms', () => {
-  assert.deepEqual([...i18nExt.LOCALES], CANONICAL_9_LOCALES);
+test('3-locale i18n-ext-beta4 completeness: 0 CJK leakage in en, 0 yue, 0 forbidden terms', () => {
+  assert.deepEqual([...i18nExt.LOCALES], CANONICAL_3_LOCALES);
   const keys = Object.keys(i18nExt.TABLE);
   assert.ok(keys.length >= 16);
 
   for (const k of keys) {
-    assert.equal(i18nExt.TABLE[k].length, 9, `Key ${k} must have exactly 9 locale entries`);
+    assert.equal(i18nExt.TABLE[k].length, 3, `Key ${k} must have exactly 3 locale entries`);
   }
 
-  for (const loc of CANONICAL_9_LOCALES) {
+  for (const loc of CANONICAL_3_LOCALES) {
     const dict = i18nExt.getStrings(loc);
     for (const k of keys) {
       assert.ok(typeof dict[k] === 'string' && dict[k].trim().length > 0, `i18n-ext-beta4[${loc}].${k} must be non-empty`);
@@ -402,7 +382,7 @@ test('9-locale i18n-ext-beta4 completeness: 0 CJK leakage in non-CJK locales, 0 
     }
   }
   assert.equal(i18nExt.normalizeLocale('yue'), 'zh-CN');
-  assert.equal(i18nExt.normalizeLocale('tr-TR'), 'tr');
+  assert.equal(i18nExt.normalizeLocale('tr-TR'), 'en');
 });
 
 test('Settings panel beta.4 extension mounts ignoreReducedMotion, chatFont & codeFont custom controls with opt-in local font probe and live persistence', async () => {
@@ -635,14 +615,15 @@ test('Ch1 / Ch9 / configRefresh budgets, live incremental refresh, full teardown
     assert.equal(remWin[k], undefined, `REMOVE_EXPRESSION must clean global ${k}`);
   }
 
-  // 4) Packaging automatically includes all 4 src/runtime/*.js modules
-  const nativeEntries = new Set(collectNativePluginEntries().map((e) => e.name));
+  // 4) Sync manifest automatically includes all 4 src/runtime/*.js modules
+  assert.ok(cdp.SYNC_SUBDIRS.includes('src'), 'SYNC_SUBDIRS must include src');
   for (const f of [
-    'native-plugin/src/runtime/reduced-motion-guard.js',
-    'native-plugin/src/runtime/font-customizer.js',
-    'native-plugin/src/runtime/i18n-ext-beta4.js',
-    'native-plugin/src/runtime/settings-ext-beta4.js',
+    'src/runtime/reduced-motion-guard.js',
+    'src/runtime/font-customizer.js',
+    'src/runtime/i18n-ext-beta4.js',
+    'src/runtime/settings-ext-beta4.js',
   ]) {
-    assert.ok(nativeEntries.has(f), `Packaging missing ${f}`);
+    assert.equal(fs.existsSync(path.join(ROOT, f)), true, `Missing ${f}`);
+    assert.ok(cdp.SYNC_ROOT_FILES.includes(f), `SYNC_ROOT_FILES missing ${f}`);
   }
 });

@@ -9,12 +9,9 @@ import {
   DEFAULT_ROOT_DIR,
   METRICS_BINDING,
   REPO_BINDING,
-  THOUGHT_BINDING,
   USAGE_BINDING,
   INLINE_DIFF_BINDING,
-  SIDEBAR_BINDING,
-  WALLPAPER_BINDING,
-  SUGGESTER_BINDING,
+  DASHBOARD_BINDING,
   resolveStorageGuardStatePath,
   resolveUsageCachePath,
   resolvePortFileCandidates,
@@ -73,7 +70,6 @@ import {
   isTrustedHostContext,
   resolveTrustedBroadcastContextId,
 } from './rpc-dispatcher.mjs';
-import { deliverPeriodicPickerFullToEntry } from './channel-sync-engine.mjs';
 import { DaemonLoop } from './daemon-loop.mjs';
 import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import { PrismDaemonCompatBase } from './daemon-compat-props.mjs';
@@ -98,11 +94,7 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       pollIntervalMs = 3000,
       enabledCheck = () => isPluginEnabledInHostConfig(),
       metricsProvider = null,
-      thoughtService = null,
-      wallpaperService = null,
-      suggesterService = null,
       omniExecHooks = null,
-      sidebarService = null,
       relaunchHooks = null,
       daemonPidVerifier = null,
       noPortRelaunchThresholdMs = 8000,
@@ -160,7 +152,7 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       log: (m) => this.log(m),
       redact: (t) => this._redactSensitiveText(t),
       isOmniEnabled: () => this._isOmniEnabled(),
-      isSidebarStudioEnabled: () => this._isSidebarStudioEnabled(),
+      isDashboardEnabled: () => this._isDashboardEnabled(),
       isSwarmTargetInfo: (info) => this._isSwarmTargetInfo(info),
       hasSwarmSession: (tid) => this.channelOrchestrator.swarmManager.swarmSessions.has(tid),
       onSwarmTargetEvent: (info) => this.channelOrchestrator.swarmManager.handleSwarmTargetEvent(info),
@@ -198,10 +190,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       gitRepoDir: this._gitRepoDir,
       bundleCachePath,
       omniExecHooks,
-      sidebarService,
-      thoughtService,
-      wallpaperService,
-      suggesterService,
       sessionRegistry: this.sessionRegistry,
       getCdp,
       setCdp: (nextCdp) => { this._cdp = nextCdp; },
@@ -216,7 +204,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       invokeRebuildBundle: (o) => this.rebuildBundle(o),
       invokeBroadcastConfigRefresh: () => this.broadcastConfigRefresh(),
       ensureOmniServer: () => this.ensureOmniServer(),
-      ensureSidebarService: () => this.ensureSidebarService(),
     });
 
     this.updateStorageSubsystem = new UpdateStorageSubsystem({
@@ -337,47 +324,22 @@ export class PrismDaemon extends PrismDaemonCompatBase {
   _readCdpTreeSig() { return this._s().channelOrchestrator.readCdpTreeSig(); }
   _readCdpFileSig() { return this._s().channelOrchestrator.readCdpFileSig(); }
   _resolveBundleCachePath() { return this._s().channelOrchestrator.resolveBundleCachePath(); }
-  _buildWallpaperExprForConfig(cfg, opts) { return this._s().channelOrchestrator.buildChannelExpr('wallpaper', cfg, opts); }
-  _syncHomeStudioOnEntry(entry, cfg, opts) { return this._s().channelOrchestrator.syncChannelOnEntry('homeStudio', entry, cfg, opts); }
   _scheduleBundleCacheFlush() { return this._s().channelOrchestrator.scheduleBundleCacheFlush(); }
   _getChannelCacheOpts(defer = true) { return this._s().channelOrchestrator.getChannelCacheOpts(defer); }
-  _hasSafeV2SidebarClientFile() { return this._s().channelOrchestrator.hasSafeV2SidebarClientFile(); }
-  _hasWallpaperClientFile() { return this._s().channelOrchestrator.hasChannelFile('wallpaper'); }
-  _hasSuggesterClientFile() { return this._s().channelOrchestrator.hasChannelFile('suggester'); }
-  _hasPeriodicPickerClientFile() { return this._s().channelOrchestrator.hasChannelFile('periodicPicker'); }
   _hasMascotClientFile() { return this._s().channelOrchestrator.hasChannelFile('mascot'); }
-  _hasHomeStudioClientFile() { return this._s().channelOrchestrator.hasChannelFile('homeStudio'); }
   _isOmniEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('omni', cfg); }
-  _isSidebarStudioEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('sidebar', cfg); }
   _isHostI18nEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('hostI18n', cfg); }
-  _isThoughtEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('thought', cfg); }
   _isInlineDiffEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('inlineDiff', cfg); }
-  _isWallpaperEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('wallpaper', cfg); }
-  _isSuggesterEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('suggester', cfg); }
-  _isPeriodicPickerEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('periodicPicker', cfg); }
   _isMascotEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('mascot', cfg); }
-  _isHomeStudioEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('homeStudio', cfg); }
+  _isDashboardEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('dashboard', cfg); }
   _getChannelCodeHash(id, expr) { return this._s().channelOrchestrator.getChannelExprHash(id, expr); }
   _getChannelCfgSig(id, cfg, expr) { return this._s().channelOrchestrator.getChannelCfgSig(id, cfg, expr); }
-  _getPeriodicPickerCodeHash(expr) { return this._getChannelCodeHash('periodicPicker', expr); }
-  _getPeriodicPickerCfgSig(cfg, expr) { return this._getChannelCfgSig('periodicPicker', cfg, expr); }
-  _getWallpaperCodeHash(expr) { return this._getChannelCodeHash('wallpaper', expr); }
-  _getWallpaperCfgSig(cfg, expr) { return this._getChannelCfgSig('wallpaper', cfg, expr); }
-  _getThoughtCodeHash(expr) { return this._getChannelCodeHash('thought', expr); }
-  _getThoughtCfgSig(cfg, expr) { return this._getChannelCfgSig('thought', cfg, expr); }
   _getInlineDiffCodeHash(expr) { return this._getChannelCodeHash('inlineDiff', expr); }
   _getInlineDiffCfgSig(cfg, expr) { return this._getChannelCfgSig('inlineDiff', cfg, expr); }
-  _getSuggesterCodeHash(expr) { return this._getChannelCodeHash('suggester', expr); }
-  _getSuggesterCfgSig(cfg, expr) { return this._getChannelCfgSig('suggester', cfg, expr); }
   _getMascotCodeHash(expr) { return this._getChannelCodeHash('mascot', expr); }
   _getMascotCfgSig(cfg, expr) { return this._getChannelCfgSig('mascot', cfg, expr); }
-  _getHomeStudioCodeHash(expr) { return this._getChannelCodeHash('homeStudio', expr); }
-  _getHomeStudioCfgSig(cfg, expr) { return this._getChannelCfgSig('homeStudio', cfg, expr); }
   _ensureSettingsExpr(o) { return this._s().channelOrchestrator.ensureSettingsExpr(o); }
-  _ensureHomeStudioExpr(c, o) { return this._s().channelOrchestrator.ensureChannelExpr('homeStudio', c, o); }
   _deliverSettingsChannelToEntry(e, ctx) { return this._s().channelOrchestrator.deliverSettingsChannelToEntry(e, ctx); }
-  _deliverHomeStudioChannelToEntry(e, ctx) { return this._s().channelOrchestrator.deliverHomeStudioChannelToEntry(e, ctx); }
-  _deliverPeriodicPickerFullToEntry(e, ctx) { return deliverPeriodicPickerFullToEntry(this._s().channelOrchestrator, e, ctx); }
   _teardownAllEntryChannelScripts(e, s, o) { return this._s().channelOrchestrator.teardownAllEntryChannelScripts(e, s, o); }
   _resolveWatchedConfigPath() { return this._s().channelOrchestrator.resolveWatchedConfigPath(); }
   _syncConfigFingerprintFromDisk(p) { return this._s().channelOrchestrator.syncConfigFingerprintFromDisk(p); }
@@ -391,10 +353,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
   verifyAndHealEntry(entry, force = false) { return this._s().channelOrchestrator.verifyAndHealEntry(entry, force); }
   _verifyAndHealEntryUnlocked(entry, force = false) { return this._s().channelOrchestrator.verifyAndHealEntryUnlocked(entry, force); }
   ensureOmniServer() { return this._s().channelOrchestrator.services.ensureOmniServer(); }
-  ensureSidebarService() { return this._s().channelOrchestrator.services.ensureSidebarService(); }
-  ensureThoughtService() { return this._s().channelOrchestrator.services.ensureThoughtService(); }
-  ensureWallpaperService() { return this._s().channelOrchestrator.services.ensureWallpaperService(); }
-  ensureSuggesterService() { return this._s().channelOrchestrator.services.ensureSuggesterService(); }
 
   _isSwarmI18nEnabled(cfg) { return this._s().channelOrchestrator.swarmManager.isSwarmI18nEnabled(cfg); }
   _isSwarmTargetInfo(info) { return this._s().channelOrchestrator.swarmManager.isSwarmTargetInfo(info); }
@@ -575,12 +533,9 @@ export {
   copyUpdatedRuntimeFromRepo,
   METRICS_BINDING,
   REPO_BINDING,
-  THOUGHT_BINDING,
   USAGE_BINDING,
   INLINE_DIFF_BINDING,
-  SIDEBAR_BINDING,
-  WALLPAPER_BINDING,
-  SUGGESTER_BINDING,
+  DASHBOARD_BINDING,
   OmniServer,
   OMNI_BINDING,
   resolveStorageGuardStatePath,

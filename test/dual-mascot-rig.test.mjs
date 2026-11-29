@@ -959,69 +959,6 @@ test('Issue #1 & perf guard: dual mascots (cat + clawd) track side-panel push/dr
   } finally {
     globalThis.ResizeObserver = prevRO;
   }
-
-  // 5) Verify inline-fallback 5-tier 0-reflow ResizeObserver behavior
-  const fbMod = require('../vendor/pulse-dashboard/inline-fallback.js');
-  let ftRoCb = null, rectCalls = 0, ftRoDisc = false;
-  class PulseRO {
-    constructor(cb) { ftRoCb = cb; }
-    observe() {}
-    disconnect() { ftRoDisc = true; }
-  }
-  const ftAttrs = new Map(), barAttrs = new Map();
-  const footer = {
-    isConnected: true, className: 'agy-composer-footer', hidden: false, children: [],
-    getAttribute: (k) => ftAttrs.get(k) ?? null,
-    setAttribute: (k, v) => ftAttrs.set(k, String(v)),
-    removeAttribute: (k) => ftAttrs.delete(k),
-    getBoundingClientRect: () => { rectCalls++; return { width: 700, height: 30 }; },
-    appendChild(c) { this.children.push(c); c.parentElement = this; },
-    closest: () => null,
-  };
-  let injectedTierCss = '';
-  const extBar = {
-    id: 'ag-pulse-status-bar', isConnected: true, hidden: false,
-    shadowRoot: { querySelector: () => null, appendChild(el) { if (el?.textContent) injectedTierCss = el.textContent; } },
-    getAttribute: (k) => barAttrs.get(k) ?? null,
-    setAttribute: (k, v) => barAttrs.set(k, String(v)),
-    removeAttribute: (k) => barAttrs.delete(k),
-    getBoundingClientRect: () => ({ width: 180, height: 24 }),
-  };
-  const pDoc = {
-    hidden: false,
-    documentElement: { getAttribute: () => 'zh-CN' },
-    body: {},
-    createElement: (tag) => ({ tagName: tag, setAttribute() {}, textContent: '' }),
-    querySelector: (sel) => (sel.includes('agy-composer-footer') ? footer : sel.includes('conversation-view') ? {} : null),
-    querySelectorAll: (sel) => (sel.includes('ag-pulse-status-bar') ? [extBar] : []),
-    contains: () => true,
-  };
-  const pWin = {
-    document: pDoc,
-    location: { pathname: '/c/11111111-2222-3333-4444-555555555555' },
-    ResizeObserver: PulseRO,
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  const ctl = fbMod.createTelemetryController({ window: pWin, document: pDoc });
-  ctl.sync({ telemetryModule: 'auto', language: 'zh-CN' });
-  assert.equal(ftAttrs.get('data-t'), '0');
-  const callsAfterInit = rectCalls;
-  ftRoCb([{ contentRect: { width: 610 } }]);
-  assert.equal(ftAttrs.get('data-t'), '0');
-  assert.equal(barAttrs.get('data-t'), '0');
-  ftRoCb([{ contentRect: { width: 370 } }]);
-  assert.equal(ftAttrs.get('data-t'), '1');
-  assert.equal(barAttrs.get('data-t'), '1 2');
-  ftRoCb([{ contentRect: { width: 250 } }]);
-  assert.equal(ftAttrs.get('data-t'), '1 2');
-  assert.equal(barAttrs.get('data-t'), '1 2 3 4 5');
-  assert.equal(rectCalls, callsAfterInit, 'ResizeObserver path must use contentRect.width with 0 getBoundingClientRect reflows');
-  assert.equal(/(?<![a-z-])width:0!important/.test(injectedTierCss), false, 'TIER_CSS must not use non-interpolable width:0!important');
-  assert.equal(injectedTierCss.includes('flex:0 0 0!important'), false, 'TIER_CSS must not use non-interpolable flex:0 0 0!important');
-  assert.ok(injectedTierCss.includes('transform:scale(1.27)'), 'Tier 5 context-ring must scale via GPU transform');
-  ctl.destroy();
-  assert.equal(ftRoDisc, true, 'destroy() must disconnect pulse ResizeObserver');
 });
 
 test('Red-team regressions: wide rebound (reducedMotion=false), narrower restore order, mini tower syncTower, TIER_CSS specificity, and late/rebuild ResizeObserver rebind', async () => {
@@ -1201,150 +1138,6 @@ test('Red-team regressions: wide rebound (reducedMotion=false), narrower restore
     } finally {
       h.cleanup();
     }
-  }
-
-  // ④ Verify TIER_CSS against external Pulse widget CSS contract: never overrides .collection-label{display:none} or .card positioning
-  {
-    const fbMod = require('../vendor/pulse-dashboard/inline-fallback.js');
-    let injectedTierCss = '';
-    const barAttrs = new Map();
-    const ftAttrs = new Map();
-    const extBar = {
-      id: 'ag-pulse-status-bar',
-      isConnected: true,
-      hidden: false,
-      shadowRoot: {
-        querySelector: () => null,
-        appendChild(el) { if (el?.textContent) injectedTierCss = el.textContent; },
-      },
-      getAttribute: (k) => barAttrs.get(k) ?? null,
-      setAttribute: (k, v) => barAttrs.set(k, String(v)),
-      removeAttribute: (k) => barAttrs.delete(k),
-      getBoundingClientRect: () => ({ width: 180, height: 24 }),
-    };
-    const ft = {
-      isConnected: true,
-      getAttribute: (k) => ftAttrs.get(k) ?? null,
-      setAttribute: (k, v) => ftAttrs.set(k, String(v)),
-      removeAttribute: (k) => ftAttrs.delete(k),
-      getBoundingClientRect: () => ({ width: 420, height: 30 }),
-    };
-    const pDoc = {
-      hidden: false,
-      documentElement: { getAttribute: () => 'zh-CN' },
-      body: {},
-      createElement: (tag) => ({ tagName: tag, setAttribute() {}, textContent: '' }),
-      querySelector: (sel) => (sel.includes('agy-composer-footer') ? ft : sel.includes('conversation-view') ? {} : null),
-      querySelectorAll: (sel) => (sel.includes('ag-pulse-status-bar') ? [extBar] : []),
-      contains: () => true,
-    };
-    const pWin = {
-      document: pDoc,
-      location: { pathname: '/c/11111111-2222-3333-4444-555555555555' },
-      ResizeObserver: class { observe() {} disconnect() {} },
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    const ctl = fbMod.createTelemetryController({ window: pWin, document: pDoc });
-    ctl.sync({ telemetryModule: 'auto', language: 'zh-CN' });
-    assert.ok(injectedTierCss.includes(':where(.bar>.chip>*:not(.context-ring):not(svg))'), 'TIER_CSS must downgrade chip children with :where() (0,0,0 specificity)');
-    assert.ok(injectedTierCss.includes('[hidden]{display:none!important}'), 'TIER_CSS must reinforce [hidden]{display:none!important}');
-    assert.equal(injectedTierCss.includes('display:inline-flex'), false, 'TIER_CSS must not inject display:inline-flex onto external widget children');
-    assert.equal(injectedTierCss.includes(':host([data-t~="4"]) .card'), false, 'TIER_CSS must not override external fixed .card positioning');
-    ctl.destroy();
-  }
-
-  // ⑤ External bar late mount + SPA session switch rebuilding footer triggers ResizeObserver rebind & style[data-pt="1"] re-injection
-  {
-    const fbMod = require('../vendor/pulse-dashboard/inline-fallback.js');
-    const observedEls = [];
-    let disconnectedCount = 0;
-    let moCb = null;
-    class TrackRO {
-      constructor(cb) { this.cb = cb; }
-      observe(el) { observedEls.push(el); }
-      disconnect() { disconnectedCount++; }
-    }
-    class FakeMO {
-      constructor(cb) { moCb = cb; }
-      observe() {}
-      disconnect() {}
-    }
-    const mkFt = (w) => {
-      const attrs = new Map();
-      return {
-        isConnected: true,
-        className: 'agy-composer-footer',
-        children: [],
-        getAttribute: (k) => attrs.get(k) ?? null,
-        setAttribute: (k, v) => attrs.set(k, String(v)),
-        removeAttribute: (k) => attrs.delete(k),
-        getBoundingClientRect: () => ({ width: w, height: 30 }),
-        appendChild(c) { this.children.push(c); c.parentElement = this; },
-        closest: () => null,
-      };
-    };
-    const mkExtBar = (id) => {
-      const attrs = new Map();
-      let styleNode = null;
-      return {
-        id,
-        isConnected: true,
-        hidden: false,
-        shadowRoot: {
-          querySelector: (sel) => (sel.includes('data-pt') ? styleNode : null),
-          appendChild(el) { styleNode = el; },
-        },
-        getAttribute: (k) => attrs.get(k) ?? null,
-        setAttribute: (k, v) => attrs.set(k, String(v)),
-        removeAttribute: (k) => attrs.delete(k),
-        getBoundingClientRect: () => ({ width: 180, height: 24 }),
-        hasStyle() { return Boolean(styleNode); },
-      };
-    };
-
-    let activeFt = mkFt(500);
-    let activeBar = null; // External bar not mounted yet at sync()!
-    const pDoc = {
-      hidden: false,
-      documentElement: { getAttribute: () => 'zh-CN' },
-      body: {},
-      createElement: (tag) => ({ tagName: tag, setAttribute() {}, textContent: '' }),
-      querySelector: (sel) => (sel.includes('agy-composer-footer') ? activeFt : sel.includes('conversation-view') ? {} : null),
-      querySelectorAll: (sel) => (sel.includes('ag-pulse-status-bar') && activeBar ? [activeBar] : []),
-      contains: () => true,
-    };
-    const pWin = {
-      document: pDoc,
-      location: { pathname: '/c/11111111-2222-3333-4444-555555555555' },
-      ResizeObserver: TrackRO,
-      MutationObserver: FakeMO,
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    const ctl = fbMod.createTelemetryController({ window: pWin, document: pDoc });
-    ctl.sync({ telemetryModule: 'auto', language: 'zh-CN', __fallbackDelayMs: 40 });
-    // External bar mounts right before waitTimerDone fires
-    activeBar = mkExtBar('ag-pulse-status-bar-1');
-    await new Promise((r) => setTimeout(r, 70));
-    assert.equal(observedEls[0], activeFt, 'waitTimerDone() yielding to late external bar must bind ResizeObserver to footer');
-    assert.equal(activeBar.hasStyle(), true, 'Late external bar must receive TIER_CSS style[data-pt="1"]');
-
-    // Simulate SPA conversation switch: old footer detached, new footer + fresh external bar mounted
-    activeFt.isConnected = false;
-    const newFt = mkFt(250);
-    const newBar = mkExtBar('ag-pulse-status-bar-2');
-    activeFt = newFt;
-    activeBar = newBar;
-    moCb([{ target: pDoc.body }]);
-    await new Promise((r) => setTimeout(r, 80));
-
-    assert.ok(disconnectedCount >= 1, 'Session switch rebuilding footer must disconnect stale ResizeObserver');
-    assert.equal(observedEls[observedEls.length - 1], newFt, 'Session switch must rebind ResizeObserver to rebuilt footer');
-    assert.equal(newBar.hasStyle(), true, 'Rebuilt external bar must receive style[data-pt="1"]');
-    assert.equal(newFt.getAttribute('data-t'), '1 2', 'Rebuilt narrow footer must immediately compute decoupled outer footerTier "1 2"');
-    assert.equal(newBar.getAttribute('data-t'), '1 2 3 4 5', 'Rebuilt narrow bar must immediately compute tier 5');
-    ctl.destroy();
   }
 });
 
@@ -2350,11 +2143,11 @@ test('Octopath HD-2D 16:9 Mascot Casting Stage sub-panel: Ch9 fallback when masc
   const sp = require('../settings-panel.js');
   const i18nLocales = require('../i18n-locales.js');
 
-  // 1. Strict 39 schema keys (37 baseline + darkAura + darkAuraStyle) & 5 mascot presets aligned with src/config/schema.cjs
-  assert.equal(Object.keys(sp.PRISM_SETTINGS_SCHEMA).length, 39, 'PRISM_SETTINGS_SCHEMA must remain strictly 39 keys');
+  // 1. Strict 41 schema keys (v2.0.0 settings schema) & 5 mascot presets aligned with src/config/schema.cjs
+  assert.equal(Object.keys(sp.PRISM_SETTINGS_SCHEMA).length, 41, 'PRISM_SETTINGS_SCHEMA must remain strictly 41 keys');
   assert.deepEqual([...sp.PRISM_SETTINGS_SCHEMA.mascot.allowed], ['crab', 'minis', 'quad', 'quad-minis', 'off']);
 
-  // 2. 8-language coverage (including all stage keys), /4 cap copy, zero CJK in en/es/fr/de, and 0 new keys leaked into RUNTIME_UI_KEYS
+  // 2. 3-language coverage (including all stage keys), /4 cap copy, zero CJK in en, and 0 new keys leaked into RUNTIME_UI_KEYS
   const newKeys = [
     'optMascotCrab', 'optMascotMinis', 'optMascotQuad', 'optMascotQuadMinis', 'optMascotOff',
     'mascotRosterTitle', 'mascotRosterCount', 'mascotRosterMinis',
@@ -2368,12 +2161,12 @@ test('Octopath HD-2D 16:9 Mascot Casting Stage sub-panel: Ch9 fallback when masc
     assert.equal(runtimeKeySet.has(k), false, `New mascot settings key '${k}' must NOT be in RUNTIME_UI_KEYS`);
   }
   const CJK_RE = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/;
-  for (const lang of ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de']) {
+  for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const ui = i18nLocales.getUiStrings(lang);
     assert.ok(ui.mascotRosterCount.includes('/4'), `mascotRosterCount for ${lang} must reflect /4 cap`);
     for (const k of newKeys) {
       assert.ok(typeof ui[k] === 'string' && ui[k].trim().length > 0, `Missing i18n key ${k} for ${lang}`);
-      if (['en', 'es', 'fr', 'de'].includes(lang)) {
+      if (lang === 'en') {
         assert.equal(CJK_RE.test(ui[k]), false, `CJK leak in ${lang}.${k}: ${ui[k]}`);
       }
     }

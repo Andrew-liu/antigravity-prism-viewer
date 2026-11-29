@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
@@ -23,9 +22,6 @@ import {
   applyManifestAtomicUpgrade,
 } from '../src/platform/install-manifest.cjs';
 import { copyUpdatedRuntimeFromRepo, syncPluginDirWithManifest } from '../src/platform/repo-sync.cjs';
-import { collectNativePluginEntries, createInstallManifestPayload } from '../scripts/build-common.mjs';
-import { buildLinuxPortable, parseTarEntries, ARCHIVE_ROOT_PREFIX } from '../scripts/build-linux.mjs';
-import { buildInstaller } from '../scripts/build-installer.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -35,22 +31,6 @@ const installPluginMod = require(path.join(ROOT, 'tools', 'install-plugin.cjs'))
 
 function mkTmp(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function runExe(exePath, args, timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(exePath, args, { stdio: 'ignore', windowsHide: true });
-    const timer = setTimeout(() => {
-      try { child.kill(); } catch {}
-      reject(new Error(`Timeout running ${path.basename(exePath)}`));
-    }, timeoutMs);
-    child.on('error', (err) => { clearTimeout(timer); reject(err); });
-    child.on('exit', (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve();
-      else reject(new Error(`${path.basename(exePath)} exited with code ${code}`));
-    });
-  });
 }
 
 test('isSafeManagedRelPath and isProtectedUserPath enforce strict path-traversal and case-insensitive prefix rules', () => {
@@ -377,42 +357,14 @@ test('applyManifestAtomicUpgrade blocks path traversal (../evil) and refuses del
   }
 });
 
-test('Cross-platform sync parity: assets/screenshots excluded, remove.js aligns PURGE_DATA_FILES, user custom.css/wallpapers preserved on default uninstall, and packages include install-manifest.json', async () => {
+test('Cross-platform sync parity: assets/screenshots excluded, remove.js aligns PURGE_DATA_FILES, and user custom.css/wallpapers preserved on default uninstall', async () => {
   // 1) remove.js PURGE_EXACT_FILES aligns 100% with SSOT PURGE_DATA_FILES (including obsidian-prism-storage-guard-state.json)
   assert.ok(PURGE_DATA_FILES.includes('obsidian-prism-storage-guard-state.json'));
   assert.deepEqual([...removeMod.PURGE_EXACT_FILES].sort(), [...PURGE_DATA_FILES].sort());
 
-  // 2) build-common & build-linux exclude assets/screenshots and include install-manifest.json
-  const nativeEntries = collectNativePluginEntries();
-  assert.equal(
-    nativeEntries.some((e) => e.name.toLowerCase().includes('assets/screenshots')),
-    false,
-    'collectNativePluginEntries must exclude assets/screenshots'
-  );
-  const manifestPayload = createInstallManifestPayload({
-    version: '1.0.8-beta.3',
-    installEntries: [],
-    pluginEntries: nativeEntries,
-  });
-  assert.equal(manifestPayload.manifest.schemaVersion, 2);
-  assert.equal(manifestPayload.manifest.layoutVersion, 2);
-
   const tmpDir = mkTmp('prism-parity-');
   try {
-    // Linux portable tarball contains both top-level and native-plugin/install-manifest.json and 0 assets/screenshots
-    const outTarGz = path.join(tmpDir, 'linux.tar.gz');
-    buildLinuxPortable({ outPath: outTarGz });
-    const tarEntries = parseTarEntries(fs.readFileSync(outTarGz));
-    const names = new Set(tarEntries.map((e) => e.name));
-    assert.equal(names.has(`${ARCHIVE_ROOT_PREFIX}/${INSTALL_MANIFEST_FILENAME}`), true);
-    assert.equal(names.has(`${ARCHIVE_ROOT_PREFIX}/native-plugin/${INSTALL_MANIFEST_FILENAME}`), true);
-    assert.equal(
-      [...names].some((n) => n.toLowerCase().includes('assets/screenshots')),
-      false,
-      'Linux tarball must exclude assets/screenshots'
-    );
-
-    // 3) copyUpdatedRuntimeFromRepo excludes assets/screenshots, preserves custom.css/wallpapers/, and cleans obsoletePaths
+    // 2) copyUpdatedRuntimeFromRepo excludes assets/screenshots, preserves custom.css/wallpapers/, and cleans obsoletePaths
     const fakeRepo = path.join(tmpDir, 'repo');
     const fakePlugin = path.join(tmpDir, 'plugin');
     fs.mkdirSync(path.join(fakeRepo, 'assets', 'screenshots'), { recursive: true });
@@ -494,91 +446,6 @@ test('Cross-platform sync parity: assets/screenshots excluded, remove.js aligns 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
-
-test(
-  'Windows PE metadata + SignPath two-step build (--watcher-only -> --prebuilt-watcher) and installer.exe upgrade preserve custom.css & wallpapers',
-  { skip: process.platform !== 'win32' ? 'Windows-only PE & two-step build verification' : false },
-  async () => {
-    const tmpDir = mkTmp('prism-twostep-');
-    try {
-      const watcherExe = path.join(tmpDir, 'step1', 'obsidian-prism-watcher.exe');
-      const installerExe = path.join(tmpDir, 'step2', 'obsidian-prism-installer.exe');
-
-      // Step 1: --watcher-only
-      const wRes = buildInstaller({ outputPath: watcherExe, watcherOnly: true });
-      assert.equal(wRes.mode, 'watcher-only');
-      assert.equal(fs.existsSync(watcherExe), true);
-
-      // Step 2: --prebuilt-watcher
-      const iRes = buildInstaller({ outputPath: installerExe, prebuiltWatcherPath: watcherExe });
-      assert.equal(iRes.mode, 'prebuilt-watcher');
-      assert.equal(iRes.usedPrebuiltWatcher, true);
-      assert.equal(fs.existsSync(installerExe), true);
-
-      // Inspect real Windows PE FileVersionInfo on both binaries
-      const peJson = execFileSync(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-Command',
-          `$w=[System.Diagnostics.FileVersionInfo]::GetVersionInfo('${watcherExe.replace(/'/g, "''")}');` +
-            `$i=[System.Diagnostics.FileVersionInfo]::GetVersionInfo('${installerExe.replace(/'/g, "''")}');` +
-            '@{w=@{prod=$w.ProductName;ver=$w.FileVersion;info=$w.ProductVersion;co=$w.CompanyName;desc=$w.FileDescription};' +
-            'i=@{prod=$i.ProductName;ver=$i.FileVersion;info=$i.ProductVersion;co=$i.CompanyName;desc=$i.FileDescription}} | ConvertTo-Json -Compress',
-        ],
-        { encoding: 'utf8', windowsHide: true }
-      ).trim();
-      const pe = JSON.parse(peJson);
-      assert.equal(pe.w.prod, 'Obsidian Prism');
-      assert.equal(pe.i.prod, 'Obsidian Prism');
-      assert.equal(pe.w.ver, iRes.windows4);
-      assert.equal(pe.i.ver, iRes.windows4);
-      assert.equal(pe.w.info, iRes.version);
-      assert.equal(pe.i.info, iRes.version);
-
-      // Verify installer.exe deploys install-manifest.json and preserves pre-existing custom.css & wallpapers/user.png
-      const installDir = path.join(tmpDir, 'installed');
-      const pluginDir = path.join(tmpDir, 'plugins', 'obsidian-prism');
-      fs.mkdirSync(path.join(pluginDir, 'wallpapers'), { recursive: true });
-      fs.writeFileSync(path.join(pluginDir, 'custom.css'), '/* win user css */\n', 'utf8');
-      fs.writeFileSync(path.join(pluginDir, 'wallpapers', 'user.png'), 'WIN-USER-WP', 'utf8');
-      const outJson = path.join(tmpDir, 'install-out.json');
-
-      await runExe(installerExe, [
-        '--silent',
-        '--no-autostart',
-        '--no-kill-legacy',
-        '--no-native-daemon',
-        '--install-dir',
-        installDir,
-        '--plugin-dir',
-        pluginDir,
-        '--out',
-        outJson,
-      ]);
-
-      const res = JSON.parse(fs.readFileSync(outJson, 'utf8'));
-      assert.equal(res.ok, true);
-      assert.equal(fs.existsSync(path.join(installDir, INSTALL_MANIFEST_FILENAME)), true);
-      assert.equal(fs.existsSync(path.join(pluginDir, INSTALL_MANIFEST_FILENAME)), true);
-      assert.equal(fs.existsSync(path.join(pluginDir, 'tools', 'install-plugin.cjs')), true);
-      assert.equal(fs.readFileSync(path.join(pluginDir, 'custom.css'), 'utf8'), '/* win user css */\n');
-      assert.equal(fs.readFileSync(path.join(pluginDir, 'wallpapers', 'user.png'), 'utf8'), 'WIN-USER-WP');
-
-      // Stop watcher started during install test and wait briefly for Windows handle release
-      const pidFile = path.join(installDir, '.watch.pid');
-      if (fs.existsSync(pidFile)) {
-        const pid = parseInt(fs.readFileSync(pidFile, 'utf8'), 10);
-        if (pid > 0) {
-          try { process.kill(pid); } catch {}
-          await new Promise((r) => setTimeout(r, 200));
-        }
-      }
-    } finally {
-      try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
-    }
-  }
-);
 
 test('Rollback failure preserves .rollback-* backup directory on disk and reports backup path clearly in error', () => {
   const tmpDir = mkTmp('prism-rb-preserve-');
@@ -773,11 +640,11 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
     assert.equal(fs.existsSync(path.join(ROOT, ...rel.split('/'))), false, `Obsolete path must not exist in active repository: ${rel}`);
   }
 
-  // Active wallpaper runtime modules must never appear in DEFAULT_OBSOLETE_PATHS
+  // Active v2.0.0 runtime modules must never appear in DEFAULT_OBSOLETE_PATHS
   for (const activeFile of [
-    'vendor/wallpaper/wallpaper-client.js',
-    'vendor/wallpaper/wallpaper-service.mjs',
-    'vendor/wallpaper/wallpaper-settings-ui.js',
+    'vendor/omni-viewer/omni-client.js',
+    'vendor/host-i18n/host-i18n-runtime.js',
+    'vendor/inline-diff/inline-diff-client.js',
   ]) {
     assert.equal(DEFAULT_OBSOLETE_PATHS.includes(activeFile), false, `Active runtime file must not be in DEFAULT_OBSOLETE_PATHS: ${activeFile}`);
   }
@@ -786,7 +653,8 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
   try {
     const srcDir = path.join(tmpDir, 'src');
     const dstDir = path.join(tmpDir, 'dst');
-    fs.mkdirSync(path.join(srcDir, 'vendor', 'wallpaper'), { recursive: true });
+    fs.mkdirSync(path.join(srcDir, 'vendor', 'omni-viewer'), { recursive: true });
+    fs.mkdirSync(path.join(dstDir, 'vendor', 'omni-viewer'), { recursive: true });
     fs.mkdirSync(path.join(dstDir, 'vendor', 'swarm-prism'), { recursive: true });
     fs.mkdirSync(path.join(dstDir, 'vendor', 'wallpaper', 'studio-ui'), { recursive: true });
     fs.mkdirSync(path.join(dstDir, 'tools'), { recursive: true });
@@ -794,13 +662,13 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
 
     // Source files (including protected paths that must never overwrite user data)
     fs.writeFileSync(path.join(srcDir, 'cdp.js'), '// v2 cdp\n', 'utf8');
-    fs.writeFileSync(path.join(srcDir, 'vendor', 'wallpaper', 'wallpaper-client.js'), '// v2 wp client\n', 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'vendor', 'omni-viewer', 'omni-client.js'), '// v2 omni client\n', 'utf8');
     fs.writeFileSync(path.join(srcDir, 'config.json'), '{"palette":"default-must-not-overwrite"}\n', 'utf8');
     fs.writeFileSync(path.join(srcDir, 'custom.css'), '/* must not overwrite */\n', 'utf8');
 
-    // Existing destination: v1 managed files + user protected assets + all 11 retired dead files
+    // Existing destination: v1 managed files + user protected assets + all retired dead files
     fs.writeFileSync(path.join(dstDir, 'cdp.js'), '// v1 cdp\n', 'utf8');
-    fs.writeFileSync(path.join(dstDir, 'vendor', 'wallpaper', 'wallpaper-client.js'), '// v1 wp client\n', 'utf8');
+    fs.writeFileSync(path.join(dstDir, 'vendor', 'omni-viewer', 'omni-client.js'), '// v1 omni client\n', 'utf8');
     fs.writeFileSync(path.join(dstDir, 'config.json'), '{"palette":"warm","keep":true}\n', 'utf8');
     fs.writeFileSync(path.join(dstDir, 'custom.css'), '/* my user css */\n', 'utf8');
     fs.writeFileSync(path.join(dstDir, 'wallpapers', 'my-bg.webp'), 'USER-WALLPAPER-MEDIA', 'utf8');
@@ -816,7 +684,7 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
         installPluginMod.copyDirRecursiveSync(srcDir, dstDir, '', PROTECTED_USER_PATHS, {
           _testHooks: {
             beforeCommitFile(relPath) {
-              if (relPath === 'vendor/wallpaper/wallpaper-client.js') {
+              if (relPath === 'vendor/omni-viewer/omni-client.js') {
                 const err = new Error('Simulated copyDirRecursiveSync commit interruption');
                 err.code = 'EIO';
                 throw err;
@@ -831,11 +699,11 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
     assert.equal(fs.readFileSync(path.join(dstDir, 'wallpapers', 'my-bg.webp'), 'utf8'), 'USER-WALLPAPER-MEDIA');
     assert.equal(fs.existsSync(path.join(dstDir, 'vendor', 'swarm-prism', 'index.js')), true, 'obsolete files remain intact after rollback');
 
-    // 2) Successful atomic upgrade replaces managed files, purges all 11 dead files & empty dirs, and preserves user assets byte-for-byte
+    // 2) Successful atomic upgrade replaces managed files, purges all retired dead files & empty dirs, and preserves user assets byte-for-byte
     const appliedCount = installPluginMod.copyDirRecursiveSync(srcDir, dstDir);
     assert.equal(appliedCount, 2);
     assert.equal(fs.readFileSync(path.join(dstDir, 'cdp.js'), 'utf8'), '// v2 cdp\n');
-    assert.equal(fs.readFileSync(path.join(dstDir, 'vendor', 'wallpaper', 'wallpaper-client.js'), 'utf8'), '// v2 wp client\n');
+    assert.equal(fs.readFileSync(path.join(dstDir, 'vendor', 'omni-viewer', 'omni-client.js'), 'utf8'), '// v2 omni client\n');
     assert.equal(fs.readFileSync(path.join(dstDir, 'config.json'), 'utf8'), '{"palette":"warm","keep":true}\n');
     assert.equal(fs.readFileSync(path.join(dstDir, 'custom.css'), 'utf8'), '/* my user css */\n');
     assert.equal(fs.readFileSync(path.join(dstDir, 'wallpapers', 'my-bg.webp'), 'utf8'), 'USER-WALLPAPER-MEDIA');
@@ -866,29 +734,7 @@ test('tools/install-plugin.cjs is managed by SYNC_ROOT_FILES and atomic manifest
     'SYNC_ROOT_FILES must include tools/install-plugin.cjs'
   );
 
-  // 2) Native plugin bundle & install-manifest.json include tools/install-plugin.cjs exclusively under tools/
-  const nativeEntries = collectNativePluginEntries();
-  const nativeToolEntries = nativeEntries.filter((e) => e.name.startsWith('native-plugin/tools/'));
-  assert.deepEqual(
-    nativeToolEntries.map((e) => e.name),
-    ['native-plugin/tools/install-plugin.cjs'],
-    'collectNativePluginEntries must include only tools/install-plugin.cjs under tools/'
-  );
-  const manifestPayload = createInstallManifestPayload({
-    version: cdpMod.PLUGIN_VERSION,
-    installEntries: [],
-    pluginEntries: nativeEntries,
-  });
-  const toolManifestEntry = manifestPayload.manifest.files.find((f) => f.path === 'tools/install-plugin.cjs');
-  assert.ok(toolManifestEntry, 'install-manifest.json must track tools/install-plugin.cjs');
-  assert.equal(toolManifestEntry.scope, 'plugin');
-  assert.equal(
-    toolManifestEntry.sha256,
-    computeFileSha256(path.join(ROOT, 'tools', 'install-plugin.cjs')),
-    'install-manifest.json SHA-256 for tools/install-plugin.cjs must match repo file'
-  );
-
-  // 3) copyUpdatedRuntimeFromRepo & installPlugin atomically upgrade tools/install-plugin.cjs without syncing or deleting unrelated tools/* files
+  // 2) copyUpdatedRuntimeFromRepo & installPlugin atomically upgrade tools/install-plugin.cjs without syncing or deleting unrelated tools/* files
   const tmpDir = mkTmp('prism-sync-tool-');
   try {
     const fakeRepo = path.join(tmpDir, 'repo');
@@ -966,20 +812,6 @@ test('GAP-2: workbench/app.js, README.en.md, CHANGELOG.md are managed in sync ma
   assert.equal(isProtectedUserPath('CONTRIBUTORS.md', PROTECTED_USER_PATHS), false);
   assert.equal(fs.existsSync(path.join(ROOT, 'CONTRIBUTORS.md')), false, 'Root CONTRIBUTORS.md must not exist in active repo');
   assert.equal(fs.existsSync(path.join(ROOT, 'docs', 'CONTRIBUTORS.md')), true, 'Canonical docs/CONTRIBUTORS.md must remain intact');
-
-  const nativeEntries = collectNativePluginEntries();
-  for (const rel of ['README.en.md', 'CHANGELOG.md', 'workbench/app.js']) {
-    assert.ok(
-      nativeEntries.some((e) => e.name === `native-plugin/${rel}`),
-      `collectNativePluginEntries must include native-plugin/${rel}`
-    );
-  }
-  const wbEntries = nativeEntries.filter((e) => e.name.startsWith('native-plugin/workbench/'));
-  assert.deepEqual(
-    wbEntries.map((e) => e.name),
-    ['native-plugin/workbench/app.js'],
-    'Only managed workbench/app.js should be bundled under workbench/'
-  );
 
   // 2) installPlugin & copyUpdatedRuntimeFromRepo sync all 3 files, purge stale root CONTRIBUTORS.md, and preserve all protected user assets
   const tmpDir = mkTmp('prism-gap2-sync-');

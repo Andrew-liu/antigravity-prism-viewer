@@ -3,10 +3,9 @@ import { OMNI_BINDING } from '../../vendor/omni-viewer/omni-server.mjs';
 import {
   METRICS_BINDING,
   REPO_BINDING,
-  THOUGHT_BINDING,
   USAGE_BINDING,
   INLINE_DIFF_BINDING,
-  SIDEBAR_BINDING,
+  DASHBOARD_BINDING,
   isEligibleTarget,
 } from './constants.mjs';
 import {
@@ -444,7 +443,7 @@ export class SessionRegistry {
 
       const liveCdp = this._deps.getCdp();
       const omniEnabled = Boolean(this._deps.isOmniEnabled?.());
-      const sidebarEnabled = Boolean(this._deps.isSidebarStudioEnabled?.());
+      const dashboardEnabled = Boolean(this._deps.isDashboardEnabled?.());
       const seenBindings = new Set();
       const addUniqueBinding = (bindingName, swallowErr = false) => {
         if (!bindingName || seenBindings.has(bindingName)) return null;
@@ -453,7 +452,7 @@ export class SessionRegistry {
         return swallowErr ? p.catch(() => {}) : p;
       };
 
-      // 并发打包 CDP 域握手与去重后的 Runtime.addBinding（11 RTT -> 1 并发批次）
+      // 并发打包 CDP 域握手与去重后的 Runtime.addBinding
       const handshakeTasks = [
         session.send('Page.enable'),
         this.ensureMainFrameId(entry, 4500, 1),
@@ -462,17 +461,15 @@ export class SessionRegistry {
         addUniqueBinding(liveCdp.LEGACY_SETTING_BINDING, true),
         addUniqueBinding(METRICS_BINDING),
         addUniqueBinding(REPO_BINDING),
-        addUniqueBinding(THOUGHT_BINDING),
         addUniqueBinding(USAGE_BINDING),
         addUniqueBinding(INLINE_DIFF_BINDING),
         omniEnabled ? addUniqueBinding(OMNI_BINDING) : null,
-        sidebarEnabled ? addUniqueBinding(SIDEBAR_BINDING) : null,
+        dashboardEnabled ? addUniqueBinding(liveCdp.DASHBOARD_BINDING || DASHBOARD_BINDING) : null,
       ].filter(Boolean);
       await Promise.all(handshakeTasks);
-      entry.thoughtBindingAdded = true;
       entry.inlineDiffBindingAdded = true;
       if (omniEnabled) entry.omniBindingAdded = true;
-      if (sidebarEnabled) entry.sidebarBindingAdded = true;
+      if (dashboardEnabled) entry.dashboardBindingAdded = true;
 
       const healOnNav = () => {
         if (!this._deps.isRunning() || entry.session.closed) return;

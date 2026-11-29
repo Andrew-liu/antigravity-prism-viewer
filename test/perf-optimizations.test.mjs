@@ -220,79 +220,6 @@ test('perf guard 4: host-workbench-enhancer pruneUnsubs clears WeakSet so detach
   ctl.destroy();
 });
 
-test('perf guard 5: thought-client CRLF + inner ```foo code lines keep O(1) incremental checkpoint identical to full parse', () => {
-  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'thought-translator', 'thought-client.js'), 'utf8');
-  const patchedSrc = clientSrc.replace(
-    '__memCache: memCache,',
-    '__benchRender: renderIncrementalStreamDom, __benchSplit: splitMarkdownBlocks, __memCache: memCache,'
-  );
-  function makeNode(nodeType, tagOrText) {
-    return {
-      nodeType, tagName: nodeType === 1 ? String(tagOrText).toUpperCase() : undefined, className: '',
-      data: nodeType === 3 ? String(tagOrText) : undefined, nodeValue: nodeType === 3 ? String(tagOrText) : undefined,
-      parentNode: null, parentElement: null, childNodes: [], attrs: new Map(), style: {}, isConnected: true,
-      appendChild(c) { c.parentNode = this; c.parentElement = this; this.childNodes.push(c); return c; },
-      removeChild(c) { const idx = this.childNodes.indexOf(c); if (idx >= 0) this.childNodes.splice(idx, 1); c.parentNode = null; c.parentElement = null; },
-      remove() { if (this.parentNode) this.parentNode.removeChild(this); },
-      setAttribute(k, v) { this.attrs.set(k, String(v)); },
-      getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
-      hasAttribute(k) { return this.attrs.has(k); },
-      removeAttribute(k) { this.attrs.delete(k); },
-      appendData(s) { this.data += s; this.nodeValue = this.data; },
-      get firstChild() { return this.childNodes[0] || null; },
-      get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; },
-      get textContent() { return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join(''); },
-      set textContent(v) { if (this.nodeType === 3) { this.data = String(v); this.nodeValue = this.data; return; } this.childNodes = []; if (v !== '' && v != null) this.appendChild(makeNode(3, String(v))); },
-      querySelectorAll: () => [], querySelector: () => null, closest: () => null, addEventListener() {}, removeEventListener() {},
-    };
-  }
-  const fakeDoc = {
-    hidden: false, documentElement: makeNode(1, 'html'), head: makeNode(1, 'head'), body: makeNode(1, 'body'),
-    createElement: (tag) => { const el = makeNode(1, tag); el.ownerDocument = fakeDoc; return el; },
-    createTextNode: (t) => { const tn = makeNode(3, t); tn.ownerDocument = fakeDoc; return tn; },
-    createDocumentFragment: () => makeNode(11, ''), createRange: () => ({ setStart() {}, setEnd() {} }),
-    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
-  };
-  const sb = {
-    window: null, document: fakeDoc, CSS: { highlights: new Map() }, Highlight: class extends Set {},
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    performance: { now: () => 1000 }, requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-    MutationObserver: class { observe() {} disconnect() {} }, setTimeout, clearTimeout,
-    Map, Set, WeakMap, WeakSet, Array, Object, Math, Number, String, Boolean, Date, RegExp, JSON,
-  };
-  sb.window = sb; sb.globalThis = sb;
-  vm.runInNewContext(patchedSrc, sb);
-
-  const crlfMd = [
-    '第一段分析上下文。',
-    '',
-    '```js',
-    'const sample = "```foo should NOT close fence";',
-    'console.log(sample);',
-    '```',
-    '',
-    '- 列表项一',
-    '- 列表项二',
-    '',
-    '最后一段结论收尾。',
-  ].join('\r\n');
-
-  const blocks = sb.__agPrismThought.__benchSplit(crlfMd, false);
-  assert.equal(blocks.filter((b) => b.k === 'pre').length, 1, 'Inner ```foo line must not prematurely close code fence');
-  assert.ok(blocks.find((b) => b.k === 'pre').x.includes('console.log(sample);'));
-
-  const panel = fakeDoc.createElement('div');
-  const body = fakeDoc.createElement('div');
-  panel.appendChild(body);
-  for (let n = 8; n <= crlfMd.length; n += 13) {
-    sb.__agPrismThought.__benchRender(panel, body, crlfMd.slice(0, n), 1000 + n, false);
-  }
-  sb.__agPrismThought.__benchRender(panel, body, crlfMd, 2000, false);
-  assert.ok(body.textContent.includes('第一段分析上下文。'));
-  assert.ok(body.textContent.includes('console.log(sample);'));
-  assert.ok(body.textContent.includes('最后一段结论收尾。'));
-});
-
 test('perf guard 6: upstream-client unbind clears __cesAgBound so reused panel rebinds cleanly', () => {
   const up = fs.readFileSync(path.join(ROOT, 'vendor', 'effort-slider', 'upstream-client.js'), 'utf8');
   assert.ok(up.includes('panel.__cesAgBound = true;'));
@@ -392,53 +319,6 @@ test('perf guard 8: stream-choreography slices bulk syncWorkedForAutoUnfold clic
   ctl.cancelDeferredHydration();
   while (rafCbs.length) rafCbs.shift()();
   assert.equal(clicks.length, 4, 'cancelDeferredHydration must cancel remaining historical clicks');
-});
-
-test('perf guard 9: thought-client api.sync(cfg) is idempotent on repeated identical config calls', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'vendor', 'thought-translator', 'thought-client.js'), 'utf8');
-  let qsaCount = 0;
-  let timerCount = 0;
-  const fakeDoc = {
-    hidden: false,
-    documentElement: { getAttribute: () => null, setAttribute() {}, removeAttribute() {}, hasAttribute: () => false },
-    body: { addEventListener() {}, removeEventListener() {} },
-    querySelectorAll: () => {
-      qsaCount += 1;
-      return [];
-    },
-    querySelector: () => null,
-    getElementById: () => null,
-    addEventListener() {},
-    removeEventListener() {},
-  };
-  const sb = {
-    document: fakeDoc,
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    performance: { now: () => 1000 },
-    requestAnimationFrame: () => 0,
-    cancelAnimationFrame() {},
-    MutationObserver: class { observe() {} disconnect() {} },
-    setTimeout: (fn, ms) => {
-      timerCount += 1;
-      return setTimeout(fn, ms);
-    },
-    clearTimeout,
-    Map, Set, WeakMap, WeakSet, Array, Object, Math, Number, String, Boolean, Date, RegExp, JSON,
-  };
-  sb.window = sb;
-  sb.globalThis = sb;
-  vm.runInNewContext(src, sb);
-
-  const cfg = { thoughtTranslate: 'ai', thoughtTrigger: 'expand', thoughtView: 'immersive', language: 'zh-CN' };
-  sb.__agPrismThought.sync(cfg);
-  const qsaAfterFirst = qsaCount;
-  const timersAfterFirst = timerCount;
-
-  // Repeated identical sync calls (e.g. during streaming/tool-chain updates) must do 0 DOM scans and 0 reschedules
-  for (let i = 0; i < 10; i++) sb.__agPrismThought.sync(cfg);
-  assert.equal(qsaCount, qsaAfterFirst, 'Repeated identical sync() must perform 0 extra querySelectorAll scans');
-  assert.equal(timerCount, timersAfterFirst, 'Repeated identical sync() must not schedule extra scan timers');
-  sb.__agPrismThought.destroy();
 });
 
 test('perf guard 10: ui-runtime runGuardedMut drains MO records & default bundle stays under 690 KiB', () => {
@@ -612,15 +492,7 @@ test('perf guard 12: prism-rim-canvas skips canvas resize when inactive and stre
   assert.ok(resFresh[0].rect);
 });
 
-test('perf guard 13: thought-client skips checkVisibility on unchanged translated/streaming panels & upstream-client filters streaming/sidebar mutations', () => {
-  const thSrc = fs.readFileSync(path.join(ROOT, 'vendor/thought-translator/thought-client.js'), 'utf8');
-  // Verify scanNow checks cache hit & streaming pending BEFORE calling isHiddenByAncestor
-  const scanIdx = thSrc.indexOf('function scanNow()');
-  const scanSlice = thSrc.slice(scanIdx, scanIdx + 1600);
-  const idxReady = scanSlice.indexOf("ga(panel, A_RDY) === '1'");
-  const idxHidden = scanSlice.indexOf('isHiddenByAncestor(btn, panel)');
-  assert.ok(idxReady > 0 && idxHidden > 0 && idxReady < idxHidden, 'scanNow must short-circuit translated unchanged panels BEFORE isHiddenByAncestor (checkVisibility)');
-
+test('perf guard 13: upstream-client filters streaming/sidebar mutations', () => {
   // Verify upstream-client Antigravity MutationObserver ignores autoscroll-viewport & non-selector characterData
   const upSrc = fs.readFileSync(path.join(ROOT, 'vendor/effort-slider/upstream-client.js'), 'utf8');
   let moCb = null;
@@ -994,14 +866,13 @@ test('perf guard 17: pulse-dashboard keep-alive agent & includeMessages:false, b
     await new Promise((r) => srv.close(r));
   }
 
-  // 2) Verify tightened RAM / polling budgets across pulse-dashboard & thought-translator
+  // 2) Verify tightened RAM / polling budgets across pulse-dashboard & telemetry-service
   const readerSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/trajectory-reader.mjs'), 'utf8');
   const storeSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/store.mjs'), 'utf8');
   const delSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/delegated-usage.mjs'), 'utf8');
   const bgStatSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/background-statistics.mjs'), 'utf8');
   const bgWorkSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/background-worker.mjs'), 'utf8');
   const usageSrc = fs.readFileSync(path.join(ROOT, 'vendor/pulse-dashboard/sidecars/panel/usage.mjs'), 'utf8');
-  const thoughtSrc = fs.readFileSync(path.join(ROOT, 'vendor/thought-translator/translator-service.mjs'), 'utf8');
   const telemetrySrc = fs.readFileSync(path.join(ROOT, 'src/daemon/telemetry-service.mjs'), 'utf8');
 
   assert.ok(readerSrc.includes('budgetBytes=4*1024*1024') && readerSrc.includes('summaryAt>=6000') && readerSrc.includes('trajectoryVerbosity:2'), 'trajectory-reader must use 4 MiB budget, 6s summary TTL, and compact trajectoryVerbosity:2');
@@ -1010,7 +881,6 @@ test('perf guard 17: pulse-dashboard keep-alive agent & includeMessages:false, b
   assert.ok(bgStatSrc.includes('maxOldGenerationSizeMb:48'), 'background-statistics worker V8 cap must be 48 MB');
   assert.ok(bgWorkSrc.includes('++revisions>1') && bgWorkSrc.includes('sleep(8000)') && bgWorkSrc.includes('trajectoryVerbosity:2'), 'background-worker must cap active-session restarts to 1 with 8s backoff and verbosity 2');
   assert.ok(usageSrc.includes('maxOldGenerationSizeMb:32') && usageSrc.includes('livePollMs=3000') && usageSrc.includes('maxCandidates=10'), 'usage worker V8 cap must be 32 MB, live poll 3s, and maxCandidates 10');
-  assert.ok(thoughtSrc.includes('opts.maxCacheEntries || 400'), 'thought-translator in-memory cache default must be capped at 400');
   assert.equal((telemetrySrc.match(/includeMessages:\s*false/g) || []).length >= 2, true, 'telemetry-service.mjs generator metadata calls must pass includeMessages:false');
 
   // 2b) TrajectoryJson zero-allocation discard fast-path preserves strict JSON validation
@@ -1034,20 +904,9 @@ test('perf guard 17: pulse-dashboard keep-alive agent & includeMessages:false, b
     bad3.write('{"steps":[{"hugeDroppedBlob":"bad\\u123Z"}]}');
   }, 'discard fast-path must still reject invalid unicode escapes');
 
-  // 3) PrismDaemon skips compiling 284KB sidebar-client.js when sidebarStudio is off and releases idle telemetry
+  // 3) PrismDaemon releases idle telemetry after 120s inactivity
   const daemon = Object.create(PrismDaemon.prototype);
   daemon.rootDir = ROOT;
-  daemon._readCdpFileSig = () => null;
-  let sidebarBuildCalls = 0;
-  daemon.cdp = {
-    readConfig: () => ({ sidebarStudio: 'off', telemetryModule: 'off' }),
-    buildInjectExpression: () => 'main',
-    buildSidebarStudioExpression: () => { sidebarBuildCalls++; return 'sb'; },
-  };
-  daemon.rebuildBundle();
-  assert.equal(sidebarBuildCalls, 0, 'rebuildBundle must skip compiling sidebar-client.js when sidebarStudio is off');
-  assert.equal(daemon.sidebarExpr, '');
-
   let disposedCount = 0;
   daemon._lazyStore = { dispose() { disposedCount++; }, client: { dispose() { disposedCount++; } } };
   daemon._lazyUsage = { dispose() { disposedCount++; } };
@@ -1060,42 +919,6 @@ test('perf guard 17: pulse-dashboard keep-alive agent & includeMessages:false, b
   assert.equal(daemon._lazyUsage, null);
   assert.equal(daemon._lazyLsClient, null);
   assert.equal(daemon._backendSummariesCache, null);
-});
-
-test('perf guard 18: live-host-adapter bounds lastKnownById to <=2000 and sidebar-client parses host timestamps deterministically & skips no-op list rebuilds', async () => {
-  const { createLiveHostAdapter } = await import('../vendor/sidebar-studio/live-host-adapter.mjs');
-  const adapter = createLiveHostAdapter();
-  // Push 3 batches of 900 distinct conversations (2,700 total) and verify LRU cap <= 2000 while preserving active batch
-  for (let batch = 0; batch < 3; batch++) {
-    const items = [];
-    for (let i = 0; i < 900; i++) {
-      const id = `cid-${batch}-${i}`;
-      items.push({ cascadeId: id, title: `Chat ${id}`, status: 'idle', updatedAt: batch * 10000 + i + 1 });
-    }
-    adapter.syncFromRenderer({ catalog: { health: 'ready', items } });
-  }
-  const snap = adapter.getCatalog();
-  const keys = Object.keys(snap.lastKnownById);
-  assert.ok(keys.length <= 2000, `lastKnownById must be bounded to <=2000, got ${keys.length}`);
-  assert.ok(snap.lastKnownById['cid-2-899'], 'newest active batch items must always be retained');
-  assert.equal(snap.lastKnownById['cid-0-0'], undefined, 'oldest stale entries must be evicted beyond 2000 cap');
-
-  // Verify sidebar-client.js parseHostTsMs handles ISO strings, protobuf {seconds, nanos}, numbers, and missing values without Date.now()/NaN
-  const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor/sidebar-studio/sidebar-client.js'), 'utf8');
-  const parseMatch = sbSrc.match(/function parseHostTsMs\(raw\)[\s\S]*?\n    \}/);
-  assert.ok(parseMatch, 'parseHostTsMs helper must exist in sidebar-client.js');
-  const sbTs = { Number, Math, Date };
-  vm.runInNewContext(`${parseMatch[0]}; globalThis.parseHostTsMs = parseHostTsMs;`, sbTs);
-  assert.equal(sbTs.parseHostTsMs('2026-11-20T08:00:00Z'), Date.parse('2026-11-20T08:00:00Z'));
-  assert.equal(sbTs.parseHostTsMs({ seconds: 1700000000, nanos: 500000000 }), 1700000000500);
-  assert.equal(sbTs.parseHostTsMs(1700000000), 1700000000000);
-  assert.equal(sbTs.parseHostTsMs(1700000000123), 1700000000123);
-  assert.equal(sbTs.parseHostTsMs(undefined), 0, 'missing timestamp must return deterministic 0, never Date.now() or NaN');
-  assert.equal(sbTs.parseHostTsMs('not-a-date'), 0);
-
-  assert.ok(sbSrc.includes('document.hidden') && sbSrc.includes('? 60 : 280'), 'scheduleCatalogSync must skip hidden tabs and throttle steady-state sync to 280ms');
-  assert.ok(sbSrc.includes('cachedSidebarSlots') && sbSrc.includes('invalidateSidebarSlotsCache'), 'resolveNativeSidebarSlots must cache slot geometry');
-  assert.ok(sbSrc.includes('buildChatListRenderSig') && sbSrc.includes('renderSig === lastChatListRenderSig'), 'renderChatSidebarList must skip redundant DOM teardowns');
 });
 
 test('perf guard 19: conversation-archive safely moves finished subagent DB+WAL+SHM bundles, refuses while language_server runs, restores losslessly, and keeps default bundle < 670 KiB', async () => {
@@ -1210,12 +1033,10 @@ test('perf guard 20: Host Turbo alert.css dedup+restore, async img, hidden sidec
   const enhancerMod = require(path.join(ROOT, 'host-workbench-enhancer.js'));
   const rig = require(path.join(ROOT, 'dual-mascot-rig.js'));
 
-  // 1) Hard size budget: default bundle < 690 KiB (706,560 B) / <= 704,000 B & pulse-vial-bridge.js < 31,000 B
+  // 1) Hard size budget: default bundle < 690 KiB (706,560 B) / <= 704,000 B
   const defaultExpr = cdp.buildInjectExpression(cdp.DEFAULT_CONFIG);
   const bundleBytes = Buffer.byteLength(defaultExpr, 'utf8');
   assert.ok(bundleBytes < 690 * 1024, `Default bundle must stay < 690 KiB (706560 B), got ${bundleBytes} B`);
-  const pvBytes = fs.statSync(path.join(ROOT, 'pulse-vial-bridge.js')).size;
-  assert.ok(pvBytes < 31000, `pulse-vial-bridge.js must stay < 31000 B, got ${pvBytes} B`);
 
   // 2) CSS guards (T2/T3/T4/T5): hidden dot animation:none, valid blur pause (no pseudo-elements inside :is()), iframe contain:strict, safe pre/table contain
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');

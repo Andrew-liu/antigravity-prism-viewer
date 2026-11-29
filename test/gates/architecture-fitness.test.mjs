@@ -413,7 +413,6 @@ test('Law 12: Unique Channel SSOT (0 parallel channel tables; cache/stats/health
   const guardedFiles = [
     ...ALL_FILES.filter((f) => /^src\/daemon\/.+\.mjs$/.test(f)),
     'inject.js',
-    'scripts/build-common.mjs',
   ];
   const forbiddenPatterns = [
     { label: 'RUNTIME_CHANNEL_SPECS', re: /\bRUNTIME_CHANNEL_SPECS\b/ },

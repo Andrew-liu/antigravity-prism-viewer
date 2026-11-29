@@ -32,9 +32,9 @@ const {
 const teardown = require('./src/channels/teardown.cjs');
 const { createCoreChannelBuilders } = require('./src/channels/builders-core.cjs');
 const { createI18nChannelBuilders } = require('./src/channels/builders-i18n.cjs');
-const { createStudioChannelBuilders } = require('./src/channels/builders-studio.cjs');
 const { createAddonChannelBuilders } = require('./src/channels/builders-addons.cjs');
 const { createRuntimeChannelBuilders } = require('./src/channels/builders-runtime.cjs');
+const { createDashboardChannelBuilder } = require('./src/channels/builders-dashboard.cjs');
 const { createChannelRegistry } = require('./src/channels/registry.cjs');
 
 const PLUGIN_VERSION = fsSafe.readPkgVersionSafe(ROOT_DIR);
@@ -87,15 +87,11 @@ const i18nBuilders = createI18nChannelBuilders({
   detectSystemUiLocale: localeDialog.detectSystemUiLocale,
   bundleCache,
 });
-const studioBuilders = createStudioChannelBuilders({
-  rootDir: ROOT_DIR,
-  readConfig: configStore.readConfig,
-  bundleCache,
-});
 const addonBuilders = createAddonChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const runtimeBuilders = createRuntimeChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
+const dashboardBuilders = createDashboardChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const channelRegistry = createChannelRegistry({
-  builders: { ...coreBuilders, ...i18nBuilders, ...studioBuilders, ...addonBuilders, ...runtimeBuilders },
+  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders },
   readConfig: configStore.readConfig,
 });
 
@@ -104,7 +100,7 @@ const {
   TELEMETRY_REMOVE_EXPRESSION: _dropTelemetryRemove,
   EFFORT_SLIDER_REMOVE_EXPRESSION: _dropEffortRemove,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION: _dropWorkbenchRemove,
-  CONTEXT_MENU_REMOVE_EXPRESSION: _dropContextMenuRemove,
+  DASHBOARD_REMOVE_EXPRESSION: _dropDashboardRemove,
   getChannelTeardownExpression: _dropGetChannelTeardown,
   ...publicTeardown
 } = teardown;
@@ -121,10 +117,8 @@ module.exports = {
   SETTING_BINDING: schema.SETTING_BINDING,
   LEGACY_SETTING_BINDING: schema.LEGACY_SETTING_BINDING,
   OMNI_BINDING: schema.OMNI_BINDING,
-  SIDEBAR_BINDING: schema.SIDEBAR_BINDING,
   INLINE_DIFF_BINDING: schema.INLINE_DIFF_BINDING,
-  WALLPAPER_BINDING: schema.WALLPAPER_BINDING,
-  SUGGESTER_BINDING: schema.SUGGESTER_BINDING,
+  DASHBOARD_BINDING: schema.DASHBOARD_BINDING,
   PORT_FILE: fsSafe.PORT_FILE,
   PID_FILE,
   CONFIG_FILE: configStore.CONFIG_FILE,
@@ -227,8 +221,8 @@ module.exports = {
   ...publicBundleCache,
   ...coreBuilders,
   ...i18nBuilders,
-  ...studioBuilders,
   ...addonBuilders,
+  ...dashboardBuilders,
   readWindowsPreferredUiLanguage: localeDialog.readWindowsPreferredUiLanguage,
   detectSystemUiLocale: localeDialog.detectSystemUiLocale,
   resolveSystemLangNode: ch1Templates.resolveSystemLangNode,

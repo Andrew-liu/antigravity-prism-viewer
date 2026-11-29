@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { createRequire } from 'node:module';
 
 import {
   buildRendererRpcExpression,
@@ -17,10 +16,6 @@ import { TrajectoryJson } from '../vendor/pulse-dashboard/sidecars/panel/traject
 import { DiskStatistics } from '../vendor/pulse-dashboard/sidecars/panel/disk-statistics.mjs';
 import { AntigravityClient } from '../vendor/pulse-dashboard/sidecars/panel/client.mjs';
 import { MetricsStore } from '../vendor/pulse-dashboard/sidecars/panel/store.mjs';
-
-const require = createRequire(import.meta.url);
-const pulseVialBridge = require('../pulse-vial-bridge.js');
-const vialCore = require('../vial-core.js');
 
 const CID = '77777777-8888-4999-8aaa-bbbbbbbbbbbb';
 
@@ -611,7 +606,7 @@ test('Issue #36 Branch E: incremental SQLite DiskStatistics matches full traject
   }
 });
 
-test('Issue #36 E2E: PeekContextState invalidates settled proxy cache after /compact & refreshes MetricsStore + pulse-vial-bridge UI automatically', async () => {
+test('Issue #36 E2E: PeekContextState invalidates settled proxy cache after /compact & refreshes MetricsStore automatically', async () => {
   let nowMs = 5_000_000;
   let compacted = false;
   let trajCalls = 0;
@@ -703,100 +698,6 @@ test('Issue #36 E2E: PeekContextState invalidates settled proxy cache after /com
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-compact-e2e-'));
   const store = new MetricsStore(client, { dataDir: tmpDir });
 
-  // Minimal DOM mock for pulse-vial-bridge.js
-  function mkEl(tag, attrs = {}) {
-    const attrMap = new Map();
-    const styleProps = new Map();
-    const listeners = new Map();
-    const el = {
-      tagName: String(tag).toUpperCase(),
-      children: [],
-      parentNode: null,
-      parentElement: null,
-      shadowRoot: null,
-      isConnected: true,
-      hidden: false,
-      textContent: '',
-      get id() { return attrMap.get('id') || ''; },
-      set id(v) { attrMap.set('id', String(v)); },
-      get className() { return attrMap.get('class') || ''; },
-      set className(v) { attrMap.set('class', String(v)); },
-      get firstChild() { return el.children[0] || null; },
-      get nextSibling() {
-        if (!el.parentNode) return null;
-        const idx = el.parentNode.children.indexOf(el);
-        return idx >= 0 && idx + 1 < el.parentNode.children.length ? el.parentNode.children[idx + 1] : null;
-      },
-      style: new Proxy(
-        {
-          setProperty(k, v) { styleProps.set(k, String(v)); },
-          getPropertyValue(k) { return styleProps.get(k) || ''; },
-          removeProperty(k) { styleProps.delete(k); },
-        },
-        {
-          get(t, p) { return p in t ? t[p] : styleProps.get(String(p)) || ''; },
-          set(t, p, v) { if (v == null || v === '') styleProps.delete(String(p)); else styleProps.set(String(p), String(v)); return true; },
-        }
-      ),
-      setAttribute(k, v) { if (k === 'hidden') el.hidden = true; attrMap.set(k, String(v)); },
-      getAttribute(k) { return attrMap.has(k) ? attrMap.get(k) : null; },
-      hasAttribute(k) { return attrMap.has(k); },
-      removeAttribute(k) { if (k === 'hidden') el.hidden = false; attrMap.delete(k); },
-      appendChild(c) { if (c.parentNode) c.remove(); c.parentNode = el; c.parentElement = el.tagName === '#SHADOW-ROOT' ? null : el; el.children.push(c); return c; },
-      insertBefore(c, ref) {
-        if (!ref) return el.appendChild(c);
-        const i = el.children.indexOf(ref);
-        if (i < 0) return el.appendChild(c);
-        if (c.parentNode) c.remove();
-        c.parentNode = el;
-        c.parentElement = el.tagName === '#SHADOW-ROOT' ? null : el;
-        el.children.splice(i, 0, c);
-        return c;
-      },
-      removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) { el.children.splice(i, 1); c.parentNode = c.parentElement = null; } return c; },
-      remove() { if (el.parentNode) el.parentNode.removeChild(el); },
-      attachShadow({ mode }) { const sr = mkEl('#shadow-root'); sr.mode = mode; sr.host = el; el.shadowRoot = sr; return sr; },
-      matches(sel) {
-        return String(sel).split(',').some((tok) => {
-          const s = tok.trim();
-          if (!s) return false;
-          if (s.startsWith('#')) return el.id === s.slice(1);
-          if (s.startsWith('.')) return (el.className || '').split(/\s+/).includes(s.slice(1));
-          const am = s.match(/^\[([a-z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i);
-          if (am) return el.hasAttribute(am[1]) && (am[2] === undefined || el.getAttribute(am[1]) === am[2]);
-          return false;
-        });
-      },
-      closest(sel) { let p = el; while (p) { if (p.matches?.(sel)) return p; p = p.parentElement; } return null; },
-      getElementById(id) {
-        let hit = null;
-        const walk = (n) => { for (const c of n.children) { if (!hit && c.id === id) hit = c; walk(c); } };
-        walk(el);
-        return hit;
-      },
-      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
-      querySelectorAll(sel) {
-        const res = [];
-        const walk = (n) => { for (const c of n.children) { if (c.matches(sel)) res.push(c); walk(c); } };
-        walk(el);
-        return res;
-      },
-      addEventListener(t, fn) { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t).add(fn); },
-      removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
-      getContext(kind) {
-        if (kind !== '2d') return null;
-        return { save() {}, restore() {}, setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arcTo() {}, closePath() {}, fill() {}, stroke() {}, translate() {}, rotate() {}, ellipse() {}, fillRect() {}, fillText() {}, drawImage() {}, createLinearGradient: () => ({ addColorStop() {} }) };
-      },
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 96, height: 220 }),
-    };
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === 'text') el.textContent = String(v);
-      else el.setAttribute(k, v);
-    }
-    return el;
-  }
-
-  let bridge = null;
   try {
     // 1) Pre-compact snapshot at 90% critical occupancy
     const snapBefore = await store.snapshot({ conversationId: CID, force: true });
@@ -824,88 +725,7 @@ test('Issue #36 E2E: PeekContextState invalidates settled proxy cache after /com
     assert.equal(snapAfter.speed.context.usedTokens, 24500);
     assert.equal(snapAfter.speed.context.compacted, true);
     assert.ok(snapAfter.speed.context.usedFraction < 0.06);
-
-    // 4) Feed pre-compact then post-compact snapshots into pulse-vial-bridge.js and verify live UI refresh
-    const docRoot = mkEl('html');
-    const body = mkEl('body', { class: 'theme-dark' });
-    docRoot.appendChild(body);
-    const wrap = mkEl('div', { 'data-cascade-id': CID });
-    body.appendChild(wrap);
-    const barHost = mkEl('div', { id: 'ag-pulse-status-bar' });
-    const sr = barHost.attachShadow({ mode: 'open' });
-    const bar = mkEl('div', { class: 'bar' });
-    const ctxChip = mkEl('button', { class: 'chip', 'data-card': 'context' });
-    ctxChip.appendChild(mkEl('span', { class: 'context-ring', id: 'context-ring' }));
-    ctxChip.appendChild(mkEl('strong', { id: 'context-percent', text: '90%' }));
-    bar.appendChild(ctxChip);
-    sr.appendChild(bar);
-    const ctxCard = mkEl('section', { class: 'card', id: 'context-card' });
-    ctxCard.hidden = false;
-    ctxCard.appendChild(mkEl('div', { class: 'heading' }));
-    ctxCard.appendChild(mkEl('strong', { id: 'context-summary', text: '90% used · 10% left' }));
-    ctxCard.appendChild(mkEl('p', { id: 'context-tokens', text: '461K / 512K tok' }));
-    const track = mkEl('div', { class: 'track', id: 'context-track' });
-    const fill = mkEl('i', { id: 'context-fill' });
-    fill.style.width = '90%';
-    track.appendChild(fill);
-    ctxCard.appendChild(track);
-    ctxCard.appendChild(mkEl('dd', { id: 'context-model', text: 'Gemini 4 Carbon (High)' }));
-    sr.appendChild(ctxCard);
-    wrap.appendChild(barHost);
-
-    let currentSnap = snapBefore;
-    const mockDoc = {
-      hidden: false,
-      documentElement: docRoot,
-      body,
-      createElement: (tag) => mkEl(tag),
-      getElementById: (id) => docRoot.getElementById(id),
-      querySelector: (s) => docRoot.querySelector(s),
-      querySelectorAll: (s) => docRoot.querySelectorAll(s),
-      addEventListener() {},
-      removeEventListener() {},
-    };
-    const mockWin = {
-      document: mockDoc,
-      innerWidth: 1280,
-      location: { pathname: `/c/${CID}` },
-      __agVialCore: vialCore,
-      agPulseHost: { __prismFallback: true, getMetrics: async () => currentSnap },
-      requestAnimationFrame: () => 1,
-      cancelAnimationFrame() {},
-      addEventListener() {},
-      removeEventListener() {},
-    };
-
-    bridge = pulseVialBridge.mountPulseVialBridge({
-      win: mockWin,
-      doc: mockDoc,
-      vialCore,
-      autoPoll: false,
-      allowMultiple: true,
-    });
-    const d1 = await bridge.sync();
-    assert.equal(d1.critical, true);
-    assert.equal(d1.usedTokens, 460800);
-    assert.equal(barHost.getAttribute('data-pv-crit'), '1');
-    assert.equal(barHost.getAttribute('data-pv-warn'), '1');
-    const compactBtn = sr.querySelector('.pv-cmp');
-    assert.equal(compactBtn.hidden, false, '/compact shortcut must show at 90%');
-
-    // Switch snapshot to post-compact and sync (no user message sent!)
-    currentSnap = snapAfter;
-    const d2 = await bridge.sync();
-    assert.equal(d2.critical, false, 'Critical red alert must clear automatically after /compact');
-    assert.equal(d2.usedTokens, 24500, 'Vial bridge usedTokens must update automatically after /compact');
-    assert.ok(d2.usedFraction < 0.06, 'Vial fill fraction must drop immediately after /compact');
-    assert.equal(barHost.getAttribute('data-pv-crit'), '0');
-    assert.equal(barHost.getAttribute('data-pv-warn'), null, 'Warning attribute must clear after /compact');
-    assert.equal(barHost.style.getPropertyValue('--pv-pct'), '4.8%');
-    assert.equal(compactBtn.hidden, true, '/compact shortcut button must auto-hide after compaction drops below 80%');
-    assert.equal(sr.querySelector('[data-ag-pulse-vial-pct]').textContent, '5%');
-    assert.equal(sr.querySelector('[data-ag-pulse-capacity]').textContent, '24.5k / 512k');
   } finally {
-    bridge?.destroy?.();
     store.dispose();
     client.dispose();
     fs.rmSync(tmpDir, { recursive: true, force: true });

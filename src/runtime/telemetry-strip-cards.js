@@ -1,0 +1,476 @@
+// Antigravity Prism Viewer — 4-Icon Hover Detail Cards & Light/Dark Side-by-Side Color Customizer
+// Strictly 0 innerHTML / outerHTML / insertAdjacentHTML; pure DOM & SVG construction.
+(function (root, factory) {
+  const api = factory(root);
+  if (root) root.__agPrismTelemetryStripCards = api;
+  if (typeof window !== 'undefined' && window && window !== root) {
+    window.__agPrismTelemetryStripCards = api;
+  }
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (G) {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const ITEMS = Object.freeze(['token', 'cache', 'context', 'quota']);
+  const CAT_PALETTE = Object.freeze(['#60A5FA', '#34D399', '#C084FC', '#FBBF24', '#F472B6', '#38BDF8', '#FB923C', '#94A3B8']);
+
+  const LABELS = Object.freeze({
+    'zh-CN': {
+      token: 'Token',
+      cache: '缓存',
+      context: '上下文',
+      quota: '5h 额度',
+      tokenTitle: 'Token 与吞吐速率',
+      cacheTitle: '缓存命中与子代理分摊',
+      contextTitle: '上下文窗口构成',
+      quotaTitle: '五小时与周配额',
+      colorsTitle: '四项自由换色（浅/深色对照）',
+      lightMode: '浅色模式',
+      darkMode: '深色模式',
+      throughput: '当前吞吐',
+      latestRate: '最近速率',
+      ttft: '首字延迟',
+      totalTok: '本会话总计',
+      hitRate: '缓存命中率',
+      cacheRead: '缓存读取',
+      uncachedIn: '未缓存输入',
+      mainVsSub: '主会话 / 子代理',
+      ctxUsed: '上下文已用',
+      ctxFree: '剩余空间',
+      activeModel: '当前模型',
+      fiveHour: '5 小时额度',
+      weekly: '7 天周额度',
+      resetting: '即将刷新',
+      healthy: '充裕',
+      tight: '偏紧',
+      low: '偏低',
+      openDash: '全屏统计大盘',
+      openSide: '侧栏四视图',
+      openAnom: '缓存异常日志',
+      compactBtn: '填入 /compact',
+      resetColors: '恢复默认配色',
+      metricCol: '图标项',
+    },
+    'zh-TW': {
+      token: 'Token',
+      cache: '快取',
+      context: '上下文',
+      quota: '5h 額度',
+      tokenTitle: 'Token 與吞吐速率',
+      cacheTitle: '快取命中與子代理分攤',
+      contextTitle: '上下文視窗構成',
+      quotaTitle: '五小時與週配額',
+      colorsTitle: '四項自由換色（淺/深色對照）',
+      lightMode: '淺色模式',
+      darkMode: '深色模式',
+      throughput: '目前吞吐',
+      latestRate: '最近速率',
+      ttft: '首字延遲',
+      totalTok: '本工作階段總計',
+      hitRate: '快取命中率',
+      cacheRead: '快取讀取',
+      uncachedIn: '未快取輸入',
+      mainVsSub: '主會話 / 子代理',
+      ctxUsed: '上下文已用',
+      ctxFree: '剩餘空間',
+      activeModel: '目前模型',
+      fiveHour: '5 小時額度',
+      weekly: '7 天週額度',
+      resetting: '即將刷新',
+      healthy: '充裕',
+      tight: '偏緊',
+      low: '偏低',
+      openDash: '全螢幕統計大盤',
+      openSide: '側欄四視圖',
+      openAnom: '快取異常日誌',
+      compactBtn: '填入 /compact',
+      resetColors: '恢復預設配色',
+      metricCol: '圖示項',
+    },
+    en: {
+      token: 'Token',
+      cache: 'Cache',
+      context: 'Context',
+      quota: '5h Quota',
+      tokenTitle: 'Tokens & Throughput',
+      cacheTitle: 'Cache Hit & Subagent Split',
+      contextTitle: 'Context Window Breakdown',
+      quotaTitle: '5-Hour & Weekly Quota',
+      colorsTitle: '4-Icon Colors (Light vs Dark)',
+      lightMode: 'Light Mode',
+      darkMode: 'Dark Mode',
+      throughput: 'Throughput',
+      latestRate: 'Latest Rate',
+      ttft: 'TTFT',
+      totalTok: 'Session Total',
+      hitRate: 'Cache Hit Rate',
+      cacheRead: 'Cache Read',
+      uncachedIn: 'Uncached Input',
+      mainVsSub: 'Main / Subagents',
+      ctxUsed: 'Context Used',
+      ctxFree: 'Remaining',
+      activeModel: 'Active Model',
+      fiveHour: '5h Quota',
+      weekly: 'Weekly Quota',
+      resetting: 'Resetting',
+      healthy: 'Healthy',
+      tight: 'Tight',
+      low: 'Low',
+      openDash: 'Full Dashboard',
+      openSide: 'Sidebar Views',
+      openAnom: 'Cache Anomalies',
+      compactBtn: 'Insert /compact',
+      resetColors: 'Reset Defaults',
+      metricCol: 'Item',
+    },
+  });
+
+  function resolveLabels(lang) {
+    const raw = String(lang || '').toLowerCase();
+    if (raw.startsWith('zh-tw') || raw.startsWith('zh-hk') || raw.startsWith('zh-hant')) return LABELS['zh-TW'];
+    if (raw.startsWith('zh') || raw === 'yue') return LABELS['zh-CN'];
+    return LABELS.en;
+  }
+
+  function el(doc, tag, cls, txt) {
+    const node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (txt !== undefined && txt !== null) node.textContent = String(txt);
+    return node;
+  }
+
+  function svgIcon(doc, kind) {
+    const svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (t, attrs) => {
+      const n = doc.createElementNS(SVG_NS, t);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      svg.appendChild(n);
+    };
+    if (kind === 'token') {
+      add('path', { d: 'M9 1.8L3.6 9h4.1L7 14.2 12.4 7H8.3L9 1.8Z' });
+    } else if (kind === 'cache') {
+      add('ellipse', { cx: 8, cy: 4.1, rx: 5, ry: 2 });
+      add('path', { d: 'M3 4.1v7.8c0 1.4 10 1.4 10 0V4.1' });
+      add('path', { d: 'M3 8c0 1.4 10 1.4 10 0' });
+    } else if (kind === 'context') {
+      add('circle', { cx: 8, cy: 8, r: 5.5 });
+      add('path', { d: 'M8 2.5V8l4.4 2.6' });
+    } else if (kind === 'quota') {
+      add('circle', { cx: 8, cy: 8, r: 5.5 });
+      add('path', { d: 'M8 4.6v3.5l2.4 1.5' });
+    } else if (kind === 'dashboard') {
+      add('rect', { x: 2.2, y: 2.2, width: 4.8, height: 5.2, rx: 1.1 });
+      add('rect', { x: 9, y: 2.2, width: 4.8, height: 3.2, rx: 1.1 });
+      add('rect', { x: 9, y: 7.4, width: 4.8, height: 6.4, rx: 1.1 });
+      add('rect', { x: 2.2, y: 9.4, width: 4.8, height: 4.4, rx: 1.1 });
+    } else if (kind === 'colors') {
+      add('circle', { cx: 8, cy: 8, r: 5.6 });
+      add('circle', { cx: 6.1, cy: 6.4, r: 0.9 });
+      add('circle', { cx: 9.7, cy: 6.2, r: 0.9 });
+      add('circle', { cx: 6.3, cy: 9.8, r: 0.9 });
+    }
+    return svg;
+  }
+
+  function fmtTok(n) {
+    if (!Number.isFinite(n) || n < 0) return '—';
+    if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}k`;
+    return String(Math.round(n));
+  }
+
+  function fmtEta(ms, resettingTxt) {
+    if (!Number.isFinite(ms) || ms <= 0) return resettingTxt || '0m';
+    const secs = Math.max(1, Math.round(ms / 1000));
+    const d = Math.floor(secs / 86400);
+    const h = Math.floor((secs % 86400) / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    if (d > 0) return `${d}d${h}h`;
+    if (h > 0) return `${h}h${m}m`;
+    return `${Math.max(1, m)}m`;
+  }
+
+  function addKv(doc, grid, k, v) {
+    grid.appendChild(el(doc, 'span', 'ag-kv-k', k));
+    grid.appendChild(el(doc, 'span', 'ag-kv-v', v));
+  }
+
+  function mkActionBtn(doc, label, onClick, primary = false) {
+    const b = el(doc, 'button', 'ag-act-btn', label);
+    b.type = 'button';
+    if (primary) b.setAttribute('data-primary', '1');
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      onClick();
+    });
+    return b;
+  }
+
+  function renderDetailCard(doc, cardKind, state, actions) {
+    const L = resolveLabels(state.lang);
+    const card = el(doc, 'div', cardKind === 'colors' ? 'ag-card ag-card-colors' : 'ag-card');
+    card.setAttribute('data-card-kind', cardKind);
+
+    if (cardKind === 'token') {
+      const hd = el(doc, 'div', 'ag-card-hd');
+      const title = el(doc, 'span', 'ag-card-title');
+      title.appendChild(svgIcon(doc, 'token'));
+      title.appendChild(el(doc, 'span', '', L.tokenTitle));
+      const badge = el(doc, 'span', 'ag-card-badge', state.model || '—');
+      hd.appendChild(title);
+      hd.appendChild(badge);
+      card.appendChild(hd);
+
+      const grid = el(doc, 'div', 'ag-kv-grid');
+      addKv(doc, grid, L.throughput, Number.isFinite(state.tps) ? `${state.tps.toFixed(1)} tok/s` : '—');
+      addKv(doc, grid, L.latestRate, Number.isFinite(state.latestTps) ? `${state.latestTps.toFixed(1)} tok/s` : '—');
+      addKv(doc, grid, L.ttft, Number.isFinite(state.ttftSec) ? `${state.ttftSec.toFixed(2)}s` : '—');
+      addKv(doc, grid, L.totalTok, fmtTok(state.totalTokens));
+      card.appendChild(grid);
+
+      const foot = el(doc, 'div', 'ag-card-actions');
+      foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('overview'), true));
+      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('session')));
+      card.appendChild(foot);
+      return card;
+    }
+
+    if (cardKind === 'cache') {
+      const hd = el(doc, 'div', 'ag-card-hd');
+      const title = el(doc, 'span', 'ag-card-title');
+      title.appendChild(svgIcon(doc, 'cache'));
+      title.appendChild(el(doc, 'span', '', L.cacheTitle));
+      const hitStr = Number.isFinite(state.cacheHitPct) ? `${state.cacheHitPct.toFixed(1)}%` : '—';
+      const badge = el(doc, 'span', 'ag-card-badge', hitStr);
+      if (Number.isFinite(state.cacheHitPct)) {
+        badge.setAttribute('data-tone', state.cacheHitPct >= 60 ? 'ok' : state.cacheHitPct >= 25 ? 'warn' : 'err');
+      }
+      hd.appendChild(title);
+      hd.appendChild(badge);
+      card.appendChild(hd);
+
+      const track = el(doc, 'div', 'ag-bar-track');
+      const fill = el(doc, 'div', 'ag-bar-seg');
+      fill.style.width = `${Math.max(0, Math.min(100, Number(state.cacheHitPct) || 0))}%`;
+      fill.style.background = 'var(--ag-c-cache)';
+      track.appendChild(fill);
+      card.appendChild(track);
+
+      const grid = el(doc, 'div', 'ag-kv-grid');
+      addKv(doc, grid, L.hitRate, hitStr);
+      addKv(doc, grid, L.cacheRead, fmtTok(state.cacheReadTokens));
+      addKv(doc, grid, L.uncachedIn, fmtTok(state.inputTokens));
+      if (state.subagentCount > 0) {
+        addKv(doc, grid, L.mainVsSub, `${fmtTok(state.ownTokens)} / ${fmtTok(state.subagentTokens)} (${state.subagentCount})`);
+      }
+      card.appendChild(grid);
+
+      const foot = el(doc, 'div', 'ag-card-actions');
+      foot.appendChild(mkActionBtn(doc, L.openAnom, () => actions.openDashboard('requests'), true));
+      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('insights')));
+      card.appendChild(foot);
+      return card;
+    }
+
+    if (cardKind === 'context') {
+      const pct = Math.round(Math.max(0, Math.min(100, (state.usedFraction || 0) * 100)));
+      const hd = el(doc, 'div', 'ag-card-hd');
+      const title = el(doc, 'span', 'ag-card-title');
+      title.appendChild(svgIcon(doc, 'context'));
+      title.appendChild(el(doc, 'span', '', L.contextTitle));
+      const badge = el(doc, 'span', 'ag-card-badge', `${pct}%`);
+      if (pct >= 85) badge.setAttribute('data-tone', 'err');
+      else if (pct >= 70) badge.setAttribute('data-tone', 'warn');
+      else badge.setAttribute('data-tone', 'ok');
+      hd.appendChild(title);
+      hd.appendChild(badge);
+      card.appendChild(hd);
+
+      const cats = Array.isArray(state.categories) && state.categories.length > 0
+        ? state.categories.slice(0, 8)
+        : [{ label: L.ctxUsed, tokens: state.usedTokens || 0 }];
+      const maxTok = Math.max(1, state.maxTokens || 200000);
+
+      const track = el(doc, 'div', 'ag-bar-track');
+      cats.forEach((c, idx) => {
+        const seg = el(doc, 'div', 'ag-bar-seg');
+        const w = Math.max(0, Math.min(100, ((c.tokens || 0) / maxTok) * 100));
+        seg.style.width = `${w.toFixed(2)}%`;
+        seg.style.background = CAT_PALETTE[idx % CAT_PALETTE.length];
+        track.appendChild(seg);
+      });
+      card.appendChild(track);
+
+      const list = el(doc, 'div', 'ag-cat-list');
+      cats.forEach((c, idx) => {
+        const row = el(doc, 'div', 'ag-cat-row');
+        const left = el(doc, 'span', 'ag-cat-left');
+        const dot = el(doc, 'span', 'ag-cat-dot');
+        dot.style.background = CAT_PALETTE[idx % CAT_PALETTE.length];
+        left.appendChild(dot);
+        left.appendChild(el(doc, 'span', '', c.label || `Group ${idx + 1}`));
+        row.appendChild(left);
+        row.appendChild(el(doc, 'span', 'ag-kv-v', fmtTok(c.tokens)));
+        list.appendChild(row);
+      });
+      card.appendChild(list);
+
+      const grid = el(doc, 'div', 'ag-kv-grid');
+      addKv(doc, grid, L.ctxUsed, `${fmtTok(state.usedTokens)} / ${fmtTok(state.maxTokens)}`);
+      addKv(doc, grid, L.activeModel, state.model || '—');
+      card.appendChild(grid);
+
+      const foot = el(doc, 'div', 'ag-card-actions');
+      if (pct >= 80 && typeof actions.insertCompact === 'function') {
+        foot.appendChild(mkActionBtn(doc, L.compactBtn, () => actions.insertCompact(), true));
+      } else {
+        foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('session'), true));
+      }
+      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('session')));
+      card.appendChild(foot);
+      return card;
+    }
+
+    if (cardKind === 'quota') {
+      const hd = el(doc, 'div', 'ag-card-hd');
+      const title = el(doc, 'span', 'ag-card-title');
+      title.appendChild(svgIcon(doc, 'quota'));
+      title.appendChild(el(doc, 'span', '', L.quotaTitle));
+      const rem5 = Number.isFinite(state.fiveHourRemaining) ? state.fiveHourRemaining : null;
+      const tone = rem5 == null ? '' : rem5 <= 0.15 ? 'err' : rem5 <= 0.35 ? 'warn' : 'ok';
+      const badge = el(doc, 'span', 'ag-card-badge', rem5 == null ? '—' : rem5 <= 0.15 ? L.low : rem5 <= 0.35 ? L.tight : L.healthy);
+      if (tone) badge.setAttribute('data-tone', tone);
+      hd.appendChild(title);
+      hd.appendChild(badge);
+      card.appendChild(hd);
+
+      if (Array.isArray(state.quotaGroups) && state.quotaGroups.length > 1) {
+        const tabs = el(doc, 'div', 'ag-tabs');
+        for (const grp of state.quotaGroups) {
+          const gid = grp.id || grp.name || '';
+          const tb = el(doc, 'button', 'ag-tab-btn', grp.shortName || grp.name || gid);
+          tb.type = 'button';
+          tb.setAttribute('aria-pressed', String(gid === state.activeQuotaGroupId));
+          tb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            actions.selectQuotaGroup(gid);
+          });
+          tabs.appendChild(tb);
+        }
+        card.appendChild(tabs);
+      }
+
+      const addQuotaBar = (lbl, rem, resetMs) => {
+        const row = el(doc, 'div', 'ag-q-row');
+        const meta = el(doc, 'div', 'ag-q-meta');
+        meta.appendChild(el(doc, 'span', 'ag-kv-k', lbl));
+        const pctVal = rem == null ? '—' : `${Math.round(rem * 100)}%`;
+        const etaStr = resetMs > 0 ? ` · ${fmtEta(resetMs, L.resetting)}` : '';
+        meta.appendChild(el(doc, 'span', 'ag-kv-v', `${pctVal}${etaStr}`));
+        const trk = el(doc, 'div', 'ag-bar-track');
+        const seg = el(doc, 'div', 'ag-bar-seg');
+        seg.style.width = `${rem == null ? 0 : Math.round(rem * 100)}%`;
+        seg.style.background = rem != null && rem <= 0.15 ? '#EF4444' : rem != null && rem <= 0.35 ? '#F59E0B' : 'var(--ag-c-quota)';
+        trk.appendChild(seg);
+        row.appendChild(meta);
+        row.appendChild(trk);
+        card.appendChild(row);
+      };
+
+      addQuotaBar(L.fiveHour, state.fiveHourRemaining, state.fiveHourResetMs);
+      if (state.weeklyRemaining != null) {
+        addQuotaBar(L.weekly, state.weeklyRemaining, state.weeklyResetMs);
+      }
+
+      const foot = el(doc, 'div', 'ag-card-actions');
+      foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('overview'), true));
+      foot.appendChild(mkActionBtn(doc, L.openSide, () => actions.openSidebar('models')));
+      card.appendChild(foot);
+      return card;
+    }
+
+    // Light vs Dark side-by-side 4-icon color customizer card
+    const hd = el(doc, 'div', 'ag-card-hd');
+    const title = el(doc, 'span', 'ag-card-title');
+    title.appendChild(svgIcon(doc, 'colors'));
+    title.appendChild(el(doc, 'span', '', L.colorsTitle));
+    hd.appendChild(title);
+    card.appendChild(hd);
+
+    const compare = el(doc, 'div', 'ag-col-compare');
+    for (const mode of ['light', 'dark']) {
+      const box = el(doc, 'div', 'ag-col-preview');
+      box.setAttribute('data-mode', mode);
+      box.appendChild(el(doc, 'span', 'ag-col-preview-lbl', mode === 'light' ? L.lightMode : L.darkMode));
+      const row = el(doc, 'div', 'ag-col-preview-row');
+      for (const item of ITEMS) {
+        const chip = el(doc, 'span', 'ag-col-chip');
+        chip.setAttribute('data-preview', `${mode}-${item}`);
+        const hex = state.colors?.[mode]?.[item] || '#60A5FA';
+        chip.style.color = hex;
+        const ico = el(doc, 'span', 'ag-pill-ico');
+        ico.appendChild(svgIcon(doc, item));
+        chip.appendChild(ico);
+        chip.appendChild(el(doc, 'span', '', L[item]));
+        row.appendChild(chip);
+      }
+      box.appendChild(row);
+      compare.appendChild(box);
+    }
+    card.appendChild(compare);
+
+    const table = el(doc, 'div', 'ag-col-table');
+    table.appendChild(el(doc, 'span', 'ag-col-th', L.metricCol));
+    table.appendChild(el(doc, 'span', 'ag-col-th', L.lightMode));
+    table.appendChild(el(doc, 'span', 'ag-col-th', L.darkMode));
+
+    for (const item of ITEMS) {
+      table.appendChild(el(doc, 'span', 'ag-col-item', L[item]));
+      for (const mode of ['light', 'dark']) {
+        const wrap = el(doc, 'label', 'ag-col-pick');
+        const hex = state.colors?.[mode]?.[item] || '#60A5FA';
+        const inp = doc.createElement('input');
+        inp.type = 'color';
+        inp.value = hex;
+        inp.setAttribute('data-color-mode', mode);
+        inp.setAttribute('data-color-item', item);
+        const hexSpan = el(doc, 'span', 'ag-col-hex', hex.toUpperCase());
+        inp.addEventListener('input', (ev) => {
+          ev.stopPropagation();
+          const val = String(inp.value || '').toUpperCase();
+          hexSpan.textContent = val;
+          const prevChip = card.querySelector(`[data-preview="${mode}-${item}"]`);
+          if (prevChip) prevChip.style.color = val;
+          actions.updateColor(mode, item, val);
+        });
+        wrap.appendChild(inp);
+        wrap.appendChild(hexSpan);
+        table.appendChild(wrap);
+      }
+    }
+    card.appendChild(table);
+
+    const foot = el(doc, 'div', 'ag-card-actions');
+    const presetsWrap = el(doc, 'div', 'ag-presets-row');
+    const presets = (G?.__agPrismTelemetryStripCss?.COLOR_PRESETS || []);
+    for (const preset of presets) {
+      const pb = mkActionBtn(doc, preset.id.toUpperCase(), () => actions.applyColorPreset(preset));
+      presetsWrap.appendChild(pb);
+    }
+    foot.appendChild(presetsWrap);
+    foot.appendChild(mkActionBtn(doc, L.resetColors, () => actions.resetColors()));
+    card.appendChild(foot);
+    return card;
+  }
+
+  return {
+    ITEMS,
+    resolveLabels,
+    svgIcon,
+    fmtTok,
+    fmtEta,
+    renderDetailCard,
+  };
+});

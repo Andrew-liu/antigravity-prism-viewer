@@ -1,10 +1,10 @@
-// Obsidian Prism 窗口健康探针调度与显式 FSM 增量自愈（Per-Window AWAITING_DOM 护栏 + 表驱动 Per-Channel 熔断，无原型 Mixin）
+// Antigravity Prism Viewer 窗口健康探针调度与显式 FSM 增量自愈（Per-Window AWAITING_DOM 护栏 + 表驱动 Per-Channel 熔断，无原型 Mixin）
 import { OMNI_BINDING } from '../../vendor/omni-viewer/omni-server.mjs';
 import {
   METRICS_BINDING,
   REPO_BINDING,
-  THOUGHT_BINDING,
   USAGE_BINDING,
+  DASHBOARD_BINDING,
 } from './constants.mjs';
 import { normalizeUsageScopeKey } from './telemetry-scope.mjs';
 import {
@@ -22,7 +22,7 @@ import {
   healSecondaryChannels,
 } from './session-heal-channels.mjs';
 
-const EARLY_SYNC_EXCLUDED_IDS = new Set(['omni', 'sidebar', 'hostI18n', 'swarmI18n', 'settings']);
+const EARLY_SYNC_EXCLUDED_IDS = new Set(['omni', 'hostI18n', 'swarmI18n', 'settings']);
 
 function anyChannelNeedsEarlySync(orch, entry, cfg, now, force = false) {
   for (const spec of CHANNEL_STATIC_SPECS) {
@@ -32,14 +32,14 @@ function anyChannelNeedsEarlySync(orch, entry, cfg, now, force = false) {
     const exprNow = orch.getChannelExpr(spec.id);
     const available = spec.tracksSkippedNonHost
       ? Boolean(exprNow || orch.hasChannelFile(spec, { bypassCache: force }))
-      : orch.isChannelEnabled(spec, cfg) && (spec.id === 'thought' ? true : Boolean(exprNow || orch.hasChannelFile(spec, { bypassCache: force })));
+      : orch.isChannelEnabled(spec, cfg) && Boolean(exprNow || orch.hasChannelFile(spec, { bypassCache: force }));
     if (!available) {
       if (entry[f.scriptField] || entry[f.mountedField]) return true;
       continue;
     }
     if (spec.tracksSkippedNonHost && f.skippedField && entry[f.skippedField]) continue;
     if (!entry[f.scriptField] || !entry[f.mountedField]) return true;
-    if (spec.id !== 'thought' && !spec.tracksSkippedNonHost && exprNow && f.sigField && f.scriptSigField) {
+    if (!spec.tracksSkippedNonHost && exprNow && f.sigField && f.scriptSigField) {
       const expSig = orch.getChannelCfgSig(spec, cfg, exprNow);
       if (expSig && (entry[f.sigField] !== expSig || entry[f.scriptSigField] !== expSig)) {
         return true;
@@ -121,15 +121,12 @@ export async function verifyAndHealEntryUnlocked(orch, entry, force = false) {
 
     const plan = planChannelsForHeal(orch, entry, cfg, probe, now);
     const omniPlan = plan.items.find((i) => i.spec.id === 'omni');
-    const sidebarPlan = plan.items.find((i) => i.spec.id === 'sidebar');
     const omniEnabled = Boolean(omniPlan?.enabled);
-    const sidebarEnabled = Boolean(sidebarPlan?.enabled);
 
     const needsCh1Heal =
       (entry.sidebarHostVerified === false && probe.isHostDom) ||
       !probe.hasPrism ||
       !probe.hasRepoBridge ||
-      !probe.hasThoughtBridge ||
       !probe.hasUsageBridge ||
       probe.prismAttr !== cdp.PLUGIN_VERSION ||
       probe.hasLegacyCss ||
@@ -141,7 +138,6 @@ export async function verifyAndHealEntryUnlocked(orch, entry, force = false) {
       transitionEntryState(entry, ENTRY_FSM_STATES.HEALING, 'ch1-heal');
       healed = true;
       if (omniEnabled) await orch.ensureOmniServer().catch(() => null);
-      if (sidebarEnabled) await orch.ensureSidebarService().catch(() => null);
       const seenBind = new Set();
       const bindTask = (name) => {
         if (!name || seenBind.has(name)) return null;
@@ -153,14 +149,13 @@ export async function verifyAndHealEntryUnlocked(orch, entry, force = false) {
           bindTask(cdp.SETTING_BINDING),
           bindTask(METRICS_BINDING),
           bindTask(REPO_BINDING),
-          bindTask(THOUGHT_BINDING),
           bindTask(USAGE_BINDING),
+          bindTask(DASHBOARD_BINDING),
           orch.ensureBinding(entry, 'inlineDiff', 2600, true),
           omniEnabled ? bindTask(OMNI_BINDING) : null,
-          sidebarEnabled ? orch.ensureBinding(entry, 'sidebar', 2600, true) : null,
         ].filter(Boolean)
       );
-      entry.thoughtBindingAdded = true;
+      entry.dashboardBindingAdded = true;
       if (omniEnabled) entry.omniBindingAdded = true;
 
       const sidebarDocument = entry.sidebarDocument;
@@ -181,7 +176,7 @@ export async function verifyAndHealEntryUnlocked(orch, entry, force = false) {
         deferredThisPass = true;
       } else {
         healed = await healSecondaryChannels(orch, entry, cfg, probe, plan, { afterCh1Heal: true, now });
-        orch.log(`[↻] Hot-healed window to Obsidian Prism v${cdp.PLUGIN_VERSION}: ${orch.redact(entry.title)}`);
+        orch.log(`[↻] Hot-healed window to Antigravity Prism Viewer v${cdp.PLUGIN_VERSION}: ${orch.redact(entry.title)}`);
       }
     } else {
       healed = await healSecondaryChannels(orch, entry, cfg, probe, plan, { afterCh1Heal: false, now });

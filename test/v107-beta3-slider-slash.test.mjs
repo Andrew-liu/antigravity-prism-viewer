@@ -9,7 +9,6 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 globalThis.__agCodexEffortSliderDisableAutoBoot = true;
-const ctxMenuMod = require(path.join(ROOT, 'context-menu-btw.js'));
 const upstreamLib = require(path.join(ROOT, 'vendor', 'effort-slider', 'upstream-client.js'));
 const sliderCoexist = require(path.join(ROOT, 'vendor', 'effort-slider', 'slider-coexist.js'));
 const mgcMod = require(path.join(ROOT, 'model-glyph-crystal.js'));
@@ -357,122 +356,6 @@ function createDomEnv(opts = {}) {
     flushTimers,
   };
 }
-
-// ── Test 1: Lexical async execCommand('insertText') single-path guard ───────
-test('1. context-menu-btw: Lexical async execCommand("insertText") returning true writes /compact, /plan, /learn, /grill-me exactly once (zero double-write)', async () => {
-  const env = createDomEnv();
-  const box = env.makeEl('div', { attrs: { 'data-testid': 'agent-input-box' } });
-  const ed = env.makeEl('div', { attrs: { contenteditable: 'true' }, text: '' });
-  const sendBtn = env.makeEl('button', { attrs: { 'data-testid': 'input-send-button' } });
-  let sendClicks = 0;
-  sendBtn.addEventListener('click', () => { sendClicks += 1; });
-  box.appendChild(ed);
-  box.appendChild(sendBtn);
-  env.body.appendChild(box);
-
-  // Simulate real Lexical controlled contenteditable:
-  // execCommand('insertText', false, text) returns true immediately,
-  // while DOM textContent is asynchronously updated in a microtask!
-  env.setExecCommandHandler((cmd, val) => {
-    if (cmd !== 'insertText') return false;
-    queueMicrotask(() => {
-      ed.textContent = String(ed.textContent || '') + String(val);
-    });
-    return true;
-  });
-
-  const ctl = ctxMenuMod.createContextMenuController({
-    doc: env.doc, win: env.win, nav: env.win.navigator, loc: env.win.location, stepDelayMs: 5,
-  });
-
-  const cases = [
-    ['/compact', '', '/compact'],
-    ['/plan', 'Refactor OAuth token refresh', '/plan\nRefactor OAuth token refresh'],
-    ['/learn', 'Cache trackRect during drag', '/learn\nCache trackRect during drag'],
-    ['/grill-me', 'Choose storage layout', '/grill-me\nChoose storage layout'],
-  ];
-
-  for (const [cmd, sel, expected] of cases) {
-    ed.textContent = '';
-    ed._dispatched.length = 0;
-    const beforeClicks = sendClicks;
-    const res = await ctl.triggerSlashCommand(cmd, sel);
-    assert.equal(res.ok, true, `${cmd} must succeed`);
-    assert.equal(res.command, cmd);
-    assert.equal(ed.textContent, expected, `${cmd} must write once without doubling (got ${JSON.stringify(ed.textContent)})`);
-    assert.equal(
-      ed._dispatched.filter((e) => e.type === 'input').length,
-      0,
-      `${cmd} must NOT dispatch synthetic InputEvent when execCommand returned true`
-    );
-    assert.equal(sendClicks, beforeClicks + 1, `${cmd} must click send button once`);
-  }
-
-  // Fallback path when execCommand returns false or throws: still writes textContent + dispatches InputEvent
-  env.setExecCommandHandler(() => { throw new Error('execCommand blocked'); });
-  ed.textContent = '';
-  ed._dispatched.length = 0;
-  const fbRes = await ctl.triggerSlashCommand('/compact', '');
-  assert.equal(fbRes.ok, true);
-  assert.equal(ed.textContent, '/compact');
-  assert.equal(ed._dispatched.filter((e) => e.type === 'input').length, 1, 'fallback path must dispatch InputEvent');
-
-  ctl.destroy();
-});
-
-// ── Test 2: Pre-submit duplicate slash prefix guard ─────────────────────────
-test('2. context-menu-btw: pre-submit duplicate slash guard aborts /compact/compact & /plan /plan without sending, while allowing valid quoted multiline text', async () => {
-  const env = createDomEnv();
-  const box = env.makeEl('div', { attrs: { 'data-testid': 'agent-input-box' } });
-  const ed = env.makeEl('div', { attrs: { contenteditable: 'true' }, text: '' });
-  const sendBtn = env.makeEl('button', { attrs: { 'data-testid': 'input-send-button' } });
-  let sendClicks = 0;
-  sendBtn.addEventListener('click', () => { sendClicks += 1; });
-  box.appendChild(ed);
-  box.appendChild(sendBtn);
-  env.body.appendChild(box);
-
-  const ctl = ctxMenuMod.createContextMenuController({
-    doc: env.doc, win: env.win, nav: env.win.navigator, loc: env.win.location, stepDelayMs: 5,
-  });
-
-  // Simulate broken host duplicating the inserted command into /compact/compact
-  env.setExecCommandHandler((cmd, val) => {
-    if (cmd !== 'insertText') return false;
-    ed.textContent = String(ed.textContent || '') + String(val) + String(val);
-    return true;
-  });
-  const dup1 = await ctl.triggerSlashCommand('/compact', '');
-  assert.equal(dup1.ok, false);
-  assert.equal(dup1.reason, 'duplicate-command');
-  assert.equal(sendClicks, 0, 'duplicate /compact/compact must NEVER click send');
-  assert.equal(ed._dispatched.some((e) => e.type === 'keydown' && e.key === 'Enter'), false);
-
-  // Space-separated duplicate /plan /plan is also blocked
-  ed.textContent = '';
-  env.setExecCommandHandler((cmd, val) => {
-    if (cmd !== 'insertText') return false;
-    ed.textContent = val === '/plan' ? '/plan /plan' : ed.textContent + val;
-    return true;
-  });
-  const dup2 = await ctl.triggerSlashCommand('/plan', 'some quote');
-  assert.equal(dup2.ok, false);
-  assert.equal(dup2.reason, 'duplicate-command');
-  assert.equal(sendClicks, 0, 'duplicate /plan /plan must NEVER click send');
-
-  // Valid multiline quote starting with /plan on line 2 must NOT be falsely blocked
-  ed.textContent = '';
-  env.setExecCommandHandler((cmd, val) => {
-    if (cmd !== 'insertText') return false;
-    ed.textContent = String(ed.textContent || '') + String(val);
-    return true;
-  });
-  const validRes = await ctl.triggerSlashCommand('/plan', '/plan details on second line');
-  assert.equal(validRes.ok, true);
-  assert.equal(sendClicks, 1);
-
-  ctl.destroy();
-});
 
 // ── Test 3: Dragging zero reflow + single-rAF coalescing + compositor knob + zero offsetWidth ──
 test('3. upstream-client: drag caches trackRect (0 rect reads on move, invalidates on resize), coalesces pointermove into 1 rAF, uses knob transform, zero offsetWidth reflows, no container double-write', () => {
@@ -1036,8 +919,8 @@ test('7. upstream-client (P1-2): Orchestrator L2 planner switch triggers __agPri
   inst.stop();
 });
 
-// ── Test 8: P2-1 entry scale(.965) drag width + window blur cancel, P1-3 slider-coexist MDL_SEL, P1-5 ui-runtime title scan ──
-test('8. P2-1/P1-3/P1-5 regressions: drag translate3d uses trackEl.clientWidth under scale(.965) + cancels on window blur; slider-coexist accepts fallback trigger & context-menu-submenu-popup; ui-runtime triggers title scan on flags.s/g/o', () => {
+// ── Test 8: P2-1 entry scale(.965) drag width + window blur cancel, P1-3 slider-coexist MDL_SEL ──
+test('8. P2-1/P1-3 regressions: drag translate3d uses trackEl.clientWidth under scale(.965) + cancels on window blur; slider-coexist accepts fallback trigger & context-menu-submenu-popup', () => {
   // (a) P2-1: Entry animation scale(0.965) yields smaller boundingClientRect.width (212.3) than layout clientWidth (220)
   const env = createDomEnv();
   const container = env.makeEl('div', { className: 'ces-inline' });
@@ -1097,95 +980,6 @@ test('8. P2-1/P1-3/P1-5 regressions: drag translate3d uses trackEl.clientWidth u
   const subPopup = cEnv.makeEl('div', { attrs: { 'data-testid': 'context-menu-submenu-popup' } });
   mo.trigger([{ type: 'childList', target: cEnv.body, addedNodes: [subPopup], removedNodes: [] }]);
   assert.equal(ctl.getState().perfStats.executedScans, scansAfterPanel + 1, 'context-menu-submenu-popup without role="menu" must trigger immediate scan');
-  ctl.destroy();
-
-  // (c) P1-5: ui-runtime.js triggers W.__agPrismThought?.scan?.() on sidebar/history/overlay flags (flags.s || flags.g || flags.o) when getTranslateTitles() is active
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
-  assert.match(
-    uiSrc,
-    /\(\(flags\.s\s*\|\|\s*flags\.g\s*\|\|\s*flags\.o\)\s*&&\s*W\.__agPrismThought\?\.getTranslateTitles\?\.\(\)\)/,
-    'ui-runtime.js must trigger thought title scan incrementally on flags.s || flags.g || flags.o when getTranslateTitles() is enabled'
-  );
-});
-
-// ── Test 9: Antigravity v2.34 Lexical typeahead-item-* slash menu (no listbox, bare label, inner onClickCapture target) ──
-test('9. context-menu-btw: matches Antigravity v2.34 typeahead-item-* options with bare menu-option-label, skips category/planner, and clicks inner label/row', async () => {
-  const env = createDomEnv();
-  const box = env.makeEl('div', { attrs: { 'data-testid': 'agent-input-box' } });
-  const ed = env.makeEl('div', { attrs: { contenteditable: 'true' } });
-  const sendBtn = env.makeEl('button', { attrs: { 'data-testid': 'input-send-button' } });
-  let sendClicks = 0;
-  sendBtn.addEventListener('click', () => { sendClicks += 1; });
-  box.appendChild(ed);
-  box.appendChild(sendBtn);
-  env.body.appendChild(box);
-
-  // Portal container WITHOUT [role="listbox"] or [data-testid="slash-command-menu"] (exact v2.34 structure)
-  const portal = env.makeEl('div', { className: 'agy-overlay' });
-  env.body.appendChild(portal);
-
-  const selectedCommands = [];
-  const mountTypeaheadMenu = (items) => {
-    portal.children.length = 0;
-    items.forEach((it, idx) => {
-      const opt = env.makeEl('div', { attrs: { id: `typeahead-item-${idx}`, role: 'option', 'aria-selected': idx === 0 ? 'true' : 'false' } });
-      const row = env.makeEl('div', {
-        attrs: it.category ? { 'data-testid': 'menu-category-row', 'aria-disabled': 'true' } : {},
-        className: 'flex w-full cursor-pointer',
-      });
-      const lbl = env.makeEl('span', { attrs: { 'data-testid': 'menu-option-label' }, text: it.label });
-      const desc = env.makeEl('span', { attrs: { 'data-testid': 'menu-option-description' }, text: it.desc || '' });
-      // Host attaches React onClickCapture on inner row (clicking outer opt alone never hits it!)
-      lbl.addEventListener('click', () => {
-        if (!it.category) {
-          selectedCommands.push(it.label);
-          ed.textContent = `[SLASH_CHIP:${it.label}] `;
-          portal.children.length = 0;
-        }
-      });
-      row.appendChild(lbl);
-      row.appendChild(desc);
-      opt.appendChild(row);
-      portal.appendChild(opt);
-    });
-  };
-
-  env.setExecCommandHandler((cmd, val) => {
-    if (cmd !== 'insertText') return false;
-    Promise.resolve().then(() => {
-      ed.textContent = (ed.textContent || '') + String(val);
-      if (val === '/compact') {
-        mountTypeaheadMenu([
-          { label: 'Commands', category: true },
-          { label: 'compact', desc: 'Compact conversation context' },
-        ]);
-      } else if (val === '/plan') {
-        mountTypeaheadMenu([
-          { label: 'planner', desc: 'Distractor' },
-          { label: 'plan', desc: 'Create step-by-step plan' },
-        ]);
-      }
-    });
-    return true;
-  });
-
-  const ctl = ctxMenuMod.createContextMenuController({
-    doc: env.doc, win: env.win, nav: env.win.navigator, loc: env.win.location, stepDelayMs: 5,
-  });
-
-  const cRes = await ctl.triggerSlashCommand('/compact', '');
-  assert.deepEqual(cRes, { ok: true, command: '/compact', pickedFromMenu: true, hasQuote: false, submitMethod: 'click-send-button' });
-  assert.deepEqual(selectedCommands, ['compact']);
-  assert.equal(ed.textContent, '[SLASH_CHIP:compact] ');
-  assert.equal(sendClicks, 1);
-
-  ed.textContent = '';
-  const pRes = await ctl.triggerSlashCommand('/plan', 'Need architecture review');
-  assert.deepEqual(pRes, { ok: true, command: '/plan', pickedFromMenu: true, hasQuote: true, submitMethod: 'click-send-button' });
-  assert.deepEqual(selectedCommands, ['compact', 'plan']);
-  assert.equal(ed.textContent, '[SLASH_CHIP:plan] \nNeed architecture review');
-  assert.equal(sendClicks, 2);
-
   ctl.destroy();
 });
 

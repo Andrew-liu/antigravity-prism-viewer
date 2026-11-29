@@ -36,7 +36,6 @@ test('workbench server serves HTML, styles, shared core scripts, and safely vali
       '/shared/motion-engine.js',
       '/shared/animated-icons.js',
       '/shared/dual-mascot-rig.js',
-      '/shared/vial-core.js',
       '/shared/crystal-prism-core.js',
       '/shared/effort-slider-client.js',
     ]) {
@@ -222,7 +221,6 @@ test('workbench & host runtime enforce GPU compositor optimization, 32% aura hei
   const hostCssSrc = fs.readFileSync(hostCssPath, 'utf8');
   const extractedParts = [
     'conv-aura.js',
-    'home-studio-panel.js',
     'home-ripple-host.js',
     'model-glyph-crystal.js',
     'stream-choreography.js',

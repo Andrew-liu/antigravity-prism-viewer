@@ -949,55 +949,99 @@ test('7) ui-runtime: silences 7 duplicate alert.css <style> tags (empty textCont
   }
 });
 
-// ── 8: periodic-picker-stub 接 dom-bus（精确 filter），0 游离 doc.body MO，<2048 B ──
-test('8) periodic-picker-stub: stays <2048 B, subscribes via dom-bus with precise filter (0 stray doc.body MO & 0 streaming qsa), and paints badge when trigger arrives', () => {
-  const stubPath = path.join(ROOT, 'vendor', 'periodic-picker', 'periodic-picker-stub.js');
-  const stubSrc = fs.readFileSync(stubPath, 'utf8');
-  const stubBytes = Buffer.byteLength(stubSrc, 'utf8');
-  assert.ok(stubBytes < 2048, `periodic-picker-stub.js must stay strictly < 2048 B (got ${stubBytes} B)`);
-  assert.equal(/[^\x00-\x7f]/.test(stubSrc), false, 'periodic-picker-stub.js must be pure ASCII');
-  assert.equal(stubSrc.includes('innerHTML'), false, 'periodic-picker-stub.js must have 0 innerHTML');
+// ── 8: prism-rim-canvas DPR 1.5 上限、0.5px 防抖与 win-blur 0fps 停绘（自已退役 vial-core.test.mjs 保留） ──
+test('8) prism-rim-canvas: caps DPR at 1.5, skips <0.5px micro-jitter, honors minFrameGapMs, and skips rAF under data-ag-cs-win-blur="1"', () => {
+  const prismRimMod = require(path.join(ROOT, 'prism-rim-canvas.js'));
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevPerf = globalThis.performance;
+  const prevRaf = globalThis.requestAnimationFrame;
+  let nowT = 2000;
+  let rimRaf = null;
+  let rimGradCalls = 0;
+  const rimHtmlAttrs = new Map();
+  const fakeCv = {
+    width: 0,
+    height: 0,
+    isConnected: true,
+    classList: { contains: (c) => c === 'ag-cs-prism-rim-cv' },
+    getContext: () => ({
+      globalAlpha: 1,
+      clearRect() {},
+      beginPath() {},
+      roundRect() {},
+      stroke() {},
+      createRadialGradient() {
+        rimGradCalls += 1;
+        return { addColorStop() {} };
+      },
+    }),
+    setAttribute() {},
+    remove() {},
+  };
+  const fakeBox = {
+    isConnected: true,
+    firstElementChild: fakeCv,
+    getAttribute: (k) => (k === 'data-ag-cs-prism-box' ? '1' : null),
+    getBoundingClientRect: () => ({ left: 100, top: 100, right: 300, bottom: 180, width: 200, height: 80 }),
+    appendChild() {},
+    style: { setProperty() {} },
+  };
+  fakeCv.parentElement = fakeBox;
 
-  const env = createMiniDom();
-  const domBusSrc = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'dom-bus.js'), 'utf8');
-  vm.runInNewContext(domBusSrc, env.win);
-  env.win.__agDomBus.attach(env.doc, env.win);
+  globalThis.window = { devicePixelRatio: 3 };
+  globalThis.performance = { now: () => nowT };
+  globalThis.requestAnimationFrame = (cb) => { rimRaf = cb; return 1; };
+  globalThis.document = {
+    hidden: false,
+    documentElement: { getAttribute: (k) => (rimHtmlAttrs.has(k) ? rimHtmlAttrs.get(k) : null) },
+    querySelectorAll: (s) => (s.includes('data-ag-cs-prism-box') ? [fakeBox] : []),
+  };
+  try {
+    const rimCtl = prismRimMod.createPrismRimCanvasController({
+      isDestroyed: () => false,
+      isDarkTheme: () => true,
+      motionReduced: () => false,
+      getMinFrameGapMs: () => 4.8,
+      getAmbientIntensity: () => 1,
+      getAccentTone: () => 'follow',
+      canMountRealCanvas: () => true,
+      setAttrIfChanged() {},
+      runGuardedMut: (fn) => fn(),
+    });
+    rimCtl.onPointerMove({ clientX: 150, clientY: 130 });
+    rimRaf(2000);
+    assert.equal(fakeCv.width, Math.round((200 + 2) * 1.5), 'Prism rim DPR must cap at 1.5 even on 3x Retina displays');
+    assert.equal(rimGradCalls, 1);
 
-  const stubMod = require(stubPath);
-  const stub = stubMod.mountPeriodicPickerStub({ root: env.win, doc: env.doc });
+    rimCtl.onPointerMove({ clientX: 180, clientY: 140 });
+    nowT = 2003;
+    rimRaf(2003);
+    assert.equal(rimGradCalls, 1, 'flushPrismPointer must honor 4.8ms gap and skip +3ms tick');
 
-  // 绝不能额外挂游离 MO 到 doc.body（仅有 dom-bus 统一挂在 html 上的 1 个根 MO）
-  const bodyMos = env.mos.filter((m) => m.active && m.target === env.body);
-  assert.equal(bodyMos.length, 0, 'periodic-picker-stub must NOT attach any stray MutationObserver to doc.body when dom-bus exists');
-  const busMo = env.mos.find((m) => m.active && m.target === env.html);
-  assert.ok(busMo, 'dom-bus unified root MO must be active');
+    nowT = 2006;
+    rimRaf(2006);
+    assert.equal(rimGradCalls, 2, 'flushPrismPointer must render 180Hz +6ms tick once gap >= 4.8ms');
 
-  // 流式爆发 30 条无关正文字段 mutation：精确 filter 拦截，0 qsa、0 timer
-  let qsaCount = 0;
-  const origQsa = env.doc.querySelectorAll.bind(env.doc);
-  env.doc.querySelectorAll = (sel) => { qsaCount += 1; return origQsa(sel); };
-  for (let i = 0; i < 30; i += 1) {
-    const sp = env.makeEl('span', { text: 'token-' + i });
-    env.body.appendChild(sp);
-    busMo.emit([{ type: 'childList', target: env.body, addedNodes: [sp], removedNodes: [] }]);
+    rimCtl.onPointerMove({ clientX: 180.3, clientY: 140.2 });
+    nowT = 2020;
+    rimRaf(2020);
+    assert.equal(rimGradCalls, 2, '<0.5px pointer micro-jitter with unchanged signature must skip redraw');
+
+    rimCtl.onPointerMove({ clientX: 181.3, clientY: 140.2 });
+    nowT = 2040;
+    rimRaf(2040);
+    assert.equal(rimGradCalls, 3, '1.0px fine pointer move must redraw smoothly without 1.5px sticky deadzone');
+
+    rimRaf = null;
+    rimHtmlAttrs.set('data-ag-cs-win-blur', '1');
+    rimCtl.onPointerMove({ clientX: 190, clientY: 150 });
+    assert.equal(rimRaf, null, 'onPointerMove must early-exit without scheduling rAF when data-ag-cs-win-blur="1"');
+    rimCtl.teardown();
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    globalThis.performance = prevPerf;
+    globalThis.requestAnimationFrame = prevRaf;
   }
-  assert.equal(env.timers.size, 0, 'Streaming non-trigger mutations must schedule 0 stub timers');
-  assert.equal(qsaCount, 0, 'Streaming non-trigger mutations must execute 0 querySelectorAll scans');
-
-  // 插入包含 model-selector-trigger 的新 composer -> filter 放行并绘制 [6C] 键帽
-  const composer = env.makeEl('div', { className: 'surface-composer-card' });
-  const trig = env.makeEl('button', { attrs: { 'data-testid': 'model-selector-trigger' }, text: 'Gemini 4 Carbon (High)' });
-  composer.appendChild(trig);
-  env.body.appendChild(composer);
-  busMo.emit([{ type: 'childList', target: env.body, addedNodes: [composer], removedNodes: [] }]);
-  assert.equal(env.timers.size, 1, 'Trigger insertion must schedule 1 coalesced badge timer');
-  env.advance(110);
-  const badge = trig.querySelector('.ag-pp-mini-keycap');
-  assert.ok(badge, 'Stub must paint .ag-pp-mini-keycap after trigger arrives via dom-bus');
-  assert.equal(badge.getAttribute('data-z'), '6');
-  assert.equal(badge.getAttribute('data-symbol'), 'C');
-
-  stub.destroy();
-  assert.equal(trig.querySelector('.ag-pp-mini-keycap'), null, 'destroy() must remove stub badge');
-  assert.equal(env.mos.filter((m) => m.active).length, 0, 'Unsubscribing last dom-bus consumer must disconnect root MO cleanly');
 });

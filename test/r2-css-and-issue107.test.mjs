@@ -12,9 +12,6 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const cssFlatten = require(path.join(ROOT, 'src', 'compiler', 'css-flatten.cjs'));
 const cssPack = require(path.join(ROOT, 'src', 'compiler', 'css-pack.cjs'));
-const wallpaperClientMod = require(path.join(ROOT, 'vendor', 'wallpaper', 'wallpaper-client.js'));
-const homeStudioMod = require(path.join(ROOT, 'home-studio-panel.js'));
-const usageCoreMod = require(path.join(ROOT, 'usage-core.js'));
 const effortSliderMod = require(path.join(ROOT, 'vendor', 'effort-slider', 'upstream-client.js'));
 
 function makeMiniEl(tag, opts = {}) {
@@ -356,7 +353,7 @@ test('3. window.__agPrismCssMgr: single-block adoptedStyleSheets mount, 0 extra 
   assert.equal(fbDoc.getElementById('ag-prism-css'), null);
 });
 
-test('4. @property (inherits:false) & variable sinking: wallpaper-client, upstream-client, and style.css pseudo-element safety redline', () => {
+test('4. @property (inherits:false) & variable sinking: upstream-client and style.css pseudo-element safety redline', () => {
   // 4a) style.css registers safe local tokens as inherits:false and NEVER sets inherits:false on pseudo-element vars (unused --_fa @property purged)
   const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.equal(/@property\s+--_fa\b/.test(styleCss), false, 'style.css must remove uninterpolated @property --_fa after GPU transform/opacity migration');
@@ -385,133 +382,10 @@ test('4. @property (inherits:false) & variable sinking: wallpaper-client, upstre
   }
   assert.equal(/@property\s+--ces-glow-color\b/.test(effortSrc), false, '--ces-glow-color must keep inheritance for ::before/::after');
   assert.ok(effortSliderMod && typeof effortSliderMod.mountCodexEffortSlider === 'function');
-
-  // 4c) wallpaper-client sinks 6 --ag-prism-wp-* vars onto #ag-prism-wallpaper-root (0 writes to html.style) + adoptedStyleSheets
-  const wpCss = wallpaperClientMod.WALLPAPER_CSS;
-  for (const v of ['--ag-prism-wp-opacity', '--ag-prism-wp-blur', '--ag-prism-wp-filter', '--ag-prism-wp-blur-pad', '--ag-prism-wp-dim', '--ag-prism-wp-fit']) {
-    assert.ok(new RegExp(`@property\\s+${v}\\{[^}]*inherits:false`).test(wpCss), `WALLPAPER_CSS must declare @property ${v} inherits:false`);
-  }
-
-  class MockSheet { constructor() { this.text = ''; } replaceSync(t) { this.text = String(t); } }
-  const hostSheet = new MockSheet();
-  const html = makeMiniEl('html');
-  const head = makeMiniEl('head');
-  const body = makeMiniEl('body');
-  html.appendChild(head);
-  html.appendChild(body);
-  const doc = {
-    documentElement: html, head, body, hidden: false,
-    adoptedStyleSheets: [hostSheet],
-    createElement: (t) => makeMiniEl(t),
-    getElementById: (id) => html.querySelector('#' + id),
-    querySelector: (s) => html.querySelector(s),
-    querySelectorAll: (s) => html.querySelectorAll(s),
-    addEventListener() {}, removeEventListener() {},
-  };
-  const win = { document: doc, CSSStyleSheet: MockSheet, addEventListener() {}, removeEventListener() {} };
-  const wp = wallpaperClientMod.createWallpaperClient({ window: win, document: doc });
-  wp.applyConfig({
-    enabled: true, mediaPath: 'C:/wp.png', mediaType: 'image',
-    mediaUrl: 'http://127.0.0.1:45555/wp/1', opacity: 0.42, blurPx: 6, dimOverlay: 0.35, fit: 'contain', rev: 1,
-  });
-
-  assert.equal(doc.adoptedStyleSheets.length, 2, 'Wallpaper client must mount its CSS via adoptedStyleSheets when supported');
-  assert.equal(doc.adoptedStyleSheets[0], hostSheet);
-  const wpRoot = doc.getElementById('ag-prism-wallpaper-root');
-  assert.ok(wpRoot);
-  assert.equal(html.style.getPropertyValue('--ag-prism-wp-opacity'), '', 'html.style must NEVER be written with --ag-prism-wp-*');
-  assert.equal(html.style.getPropertyValue('--ag-prism-wp-filter'), '', 'html.style must NEVER be written with --ag-prism-wp-filter');
-  assert.equal(wpRoot.style.getPropertyValue('--ag-prism-wp-opacity'), '0.42');
-  assert.equal(wpRoot.style.getPropertyValue('--ag-prism-wp-filter'), 'blur(6px)');
-  assert.equal(wpRoot.style.getPropertyValue('--ag-prism-wp-dim'), '0.35');
-  assert.equal(wpRoot.style.getPropertyValue('--ag-prism-wp-fit'), 'contain');
-
-  wp.destroy();
-  assert.deepEqual(doc.adoptedStyleSheets, [hostSheet], 'Wallpaper destroy() must remove only its own adoptedStyleSheet');
 });
 
-test('5. Chrome 152 native CSS Anchor Positioning (0 Forced Reflow), scroll-driven top fade, thought containment & GPU blur/will-change purge', () => {
-  // 5a) home-studio-panel heatmap tooltip uses popover + anchor-name with 0 layout reads when CSS.supports('anchor-name', '--a')
-  const html = makeMiniEl('html');
-  const head = makeMiniEl('head');
-  const body = makeMiniEl('body');
-  const home = makeMiniEl('div', { className: 'agy-home' });
-  const greeting = makeMiniEl('div', { attrs: { 'data-testid': 'home-greeting' } });
-  home.appendChild(greeting);
-  body.appendChild(home);
-  html.appendChild(head);
-  html.appendChild(body);
-  const doc = {
-    documentElement: html, head, body,
-    createElement: (t) => makeMiniEl(t),
-    getElementById: (id) => html.querySelector('#' + id),
-    querySelector: (s) => html.querySelector(s),
-    querySelectorAll: (s) => html.querySelectorAll(s),
-  };
-  const prevDoc = globalThis.document;
-  const prevWin = globalThis.window;
-  const prevCss = globalThis.CSS;
-  const prevRaf = globalThis.requestAnimationFrame;
-  const win = {
-    document: doc,
-    CSS: { supports: (p, v) => p === 'anchor-name' && Boolean(v) },
-    requestAnimationFrame: (fn) => { fn(); return 1; },
-    cancelAnimationFrame() {},
-  };
-  globalThis.document = doc;
-  globalThis.window = win;
-  globalThis.CSS = win.CSS;
-  globalThis.requestAnimationFrame = win.requestAnimationFrame;
-  try {
-    const ctl = homeStudioMod.createHomeStudioPanelController({
-      usageCore: usageCoreMod,
-      isDestroyed: () => false,
-      getHomeLayout: () => 'studio',
-      getLang: () => 'en',
-      uiText: () => ({}),
-      getDisplayName: () => '',
-      ensureHooks: () => ({}),
-      canMountRealCanvas: () => false,
-      setAttrIfChanged: (el, k, v) => el.setAttribute(k, v),
-      runGuardedMut: (fn) => fn(),
-    });
-    ctl.renderHomePanel(true);
-    const heat = home.querySelector('.ag-cs-home-heat');
-    const cell = home.querySelector('.ag-cs-home-heat-cell');
-    const hint = home.querySelector('.ag-cs-home-heat-hint');
-    assert.ok(heat && cell && hint);
-    cell.setAttribute('data-tip', 'Nov 26 — 12K tokens');
-    heat._layoutReads = 0;
-    cell._layoutReads = 0;
-    heat.dispatch('mouseover', { target: cell });
-    assert.equal(heat._layoutReads, 0, 'Anchor Positioning heatmap tooltip must perform 0 clientWidth/clientHeight reads');
-    assert.equal(cell._layoutReads, 0, 'Anchor Positioning heatmap tooltip must perform 0 offsetLeft/offsetTop reads');
-    assert.equal(cell.style.getPropertyValue('anchor-name'), '--ag-heat-cell');
-    assert.equal(hint.getAttribute('popover'), 'manual');
-    assert.equal(hint.getAttribute('data-ag-anchor'), '1');
-    assert.equal(hint._showPopoverCalls, 1);
-    ctl.dispose();
-  } finally {
-    globalThis.document = prevDoc;
-    globalThis.window = prevWin;
-    if (prevCss === undefined) delete globalThis.CSS; else globalThis.CSS = prevCss;
-    if (prevRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prevRaf;
-  }
-
-  // 5b) sidebar-client: Anchor Positioning 0-reflow path + GPU blur & static will-change purge
-  const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'sidebar-studio', 'sidebar-client.js'), 'utf8');
-  assert.ok(sbSrc.includes('@supports (anchor-name:--a){.ag-prism-sidebar-popover[data-ag-anchor="1"]'), 'sidebar-client must declare CSS Anchor Positioning rule');
-  assert.ok(sbSrc.includes("anchorEl.style.setProperty('anchor-name', '--ag-sb-pop-anchor')") && sbSrc.includes("pop.setAttribute('popover', 'manual')"));
-  assert.equal(sbSrc.includes('filter:blur(24px)'), false, '.ag-prism-aura-orb must remove GPU filter:blur(24px)');
-  assert.equal(sbSrc.includes('backdrop-filter:blur(6px)'), false, '.ag-prism-modal-backdrop must remove fullscreen backdrop-filter:blur(6px)');
-  const vesselLine = sbSrc.split('\n').find((l) => l.includes("'.ag-prism-vessel{")) || '';
-  assert.ok(vesselLine.includes('93%') && !vesselLine.includes('backdrop-filter'), '.ag-prism-vessel must use ~93% opacity with 0 backdrop-filter');
-  const sbSliderLine = sbSrc.split('\n').find((l) => l.includes("'.ag-prism-sb-slider{")) || '';
-  const subSliderLine = sbSrc.split('\n').find((l) => l.includes("'.ag-prism-subslider{")) || '';
-  assert.equal(sbSliderLine.includes('will-change'), false, '.ag-prism-sb-slider must not set static will-change');
-  assert.equal(subSliderLine.includes('will-change'), false, '.ag-prism-subslider must not set static will-change');
-
-  // 5c) style.css: scroll-driven top fade, expanded thought contain:layout style (no paint), static will-change & drop-shadow purge
+test('5. style.css scroll-driven top fade, thought containment & GPU blur/will-change purge', () => {
+  // style.css: scroll-driven top fade, expanded thought contain:layout style (no paint), static will-change & drop-shadow purge
   const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.ok(
     styleCss.includes('@supports (animation-timeline:scroll()){html[data-ag-cs-style] [data-testid="conversation-view"]::before{opacity:0;animation:ag-cs-top-fade linear both;animation-timeline:scroll(nearest block);animation-range:0px 28px}}'),

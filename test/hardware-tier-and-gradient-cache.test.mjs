@@ -628,9 +628,7 @@ test('prism-rim-canvas 2D 渐变按尺寸/主题缓存复用、切换失效重�
   }
 });
 
-test('原生 C# / Swift 注入器对齐 N8 __pmAuto & resolveAutoBootPerfMode、configRefresh G.__agDomBus 兜底与代码签名口径一致', () => {
-  const csSrc = fs.readFileSync(path.join(ROOT, 'installer', 'common', 'CdpClient.cs'), 'utf8');
-  const swiftSrc = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Common', 'CdpClient.swift'), 'utf8');
+test('ch1-templates configRefresh G.__agDomBus 兜底与代码签名口径一致', () => {
   const ch1TplSrc = fs.readFileSync(path.join(ROOT, 'src', 'compiler', 'ch1-templates.cjs'), 'utf8');
   const signDoc = fs.readFileSync(path.join(ROOT, 'docs', 'CODE_SIGNING_POLICY.md'), 'utf8');
 
@@ -659,23 +657,10 @@ test('原生 C# / Swift 注入器对齐 N8 __pmAuto & resolveAutoBootPerfMode、
     sb.__agPrism.destroy();
   }
 
-  // 2) C# CdpClient.cs 与 Swift CdpClient.swift 均完整实现 __pmAuto 判定与首次注入/热刷新 resolveAutoBootPerfMode 调用
-  assert.ok(csSrc.includes('public static int ResolvePerfModeAutoTag(string baseDir)'));
-  assert.ok(csSrc.includes('nextCfg["__pmAuto"] = pmAuto;'));
-  assert.ok(csSrc.includes('initCfg["__pmAuto"] = pmAuto;'));
-  assert.ok(csSrc.includes('(window.__agDomBus || globalThis.__agDomBus)?.resolveAutoBootPerfMode?.(nextCfg, window)'));
-  assert.ok(csSrc.includes('(window.__agDomBus || globalThis.__agDomBus)?.resolveAutoBootPerfMode?.(bootCfg, window)'));
-
-  assert.ok(swiftSrc.includes('static func resolvePerfModeAutoTag(baseDir: String) -> Int'));
-  assert.ok(swiftSrc.includes('nextCfg["__pmAuto"] = .int(Int64(pmAuto))'));
-  assert.ok(swiftSrc.includes('initCfg["__pmAuto"] = .int(Int64(pmAuto))'));
-  assert.ok(swiftSrc.includes('(window.__agDomBus || globalThis.__agDomBus)?.resolveAutoBootPerfMode?.(nextCfg, window)'));
-  assert.ok(swiftSrc.includes('(window.__agDomBus || globalThis.__agDomBus)?.resolveAutoBootPerfMode?.(bootCfg, window)'));
-
-  // 3) docs/CODE_SIGNING_POLICY.md 英文声明与中文及 README 口径 100% 统一
+  // 2) docs/CODE_SIGNING_POLICY.md aligns with ADR-008 zero-binary script distribution & SHA256SUMS.txt verification
   assert.ok(
-    signDoc.includes('is planned to be provided by [SignPath.io]'),
-    'CODE_SIGNING_POLICY.md English notice must state "is planned to be provided by [SignPath.io]"'
+    signDoc.includes('ADR-008') && signDoc.includes('GPL-3.0-only') && signDoc.includes('SHA256SUMS.txt'),
+    'CODE_SIGNING_POLICY.md must declare ADR-008 zero-binary distribution, GPL-3.0-only, and SHA256SUMS.txt'
   );
   assert.equal(
     /Free code signing for official Windows release binaries of \*\*Obsidian Prism\*\* is provided by/.test(signDoc),

@@ -27,11 +27,7 @@ const DEFERRED_ROOT_MODULES = [
   'dual-mascot-rig.js',
   'settings-panel.js',
   'usage-core.js',
-  'home-studio-panel.js',
-  'vial-core.js',
-  'pulse-vial-bridge.js',
   'host-workbench-enhancer.js',
-  'context-menu-btw.js',
 ];
 
 const RUNTIME_PARTS = [

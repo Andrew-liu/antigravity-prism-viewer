@@ -825,8 +825,6 @@ test('Scenario 5 (多触发器分屏 + 自定义模型 + 双 Observer 防互激 
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes < 690 * 1024, `Default bundle must be strictly < 706,560 B (690 KiB), got ${bytes}`);
   assert.ok(bytes <= 704000, `Default bundle must stay <= 704,000 B, got ${bytes}`);
-  const pulseBytes = fs.statSync(path.join(ROOT, 'pulse-vial-bridge.js')).size;
-  assert.ok(pulseBytes < 31000, `pulse-vial-bridge.js must stay < 31,000 B, got ${pulseBytes}`);
   assert.ok(cdp.REMOVE_EXPRESSION.includes("'data-ces-slider-ready'"));
 
   ctl.destroy();
@@ -1048,71 +1046,6 @@ test('Scenario 7 (R1~R5 防风控加固): 拖动松手单次提交 + 零原型�
     if (prevEl === undefined) delete globalThis.Element; else globalThis.Element = prevEl;
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
   }
-
-  // R3: sidebar-client.js 缓存 startCascade 命中 stage，二次新建会话仅 1 次 RPC（0 次试探报错）
-  const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'sidebar-studio', 'sidebar-client.js'), 'utf8');
-  assert.ok(sbSrc.includes('cachedStartCascadeStage'), 'R3: sidebar-client.js must cache winning startCascade stage');
-  let startStageCalls = 0;
-  const sbEnv = createSimEnv();
-  const fakeLs = {
-    async startCascade(arg) {
-      startStageCalls += 1;
-      // 拒绝 stage1 (含 workspace)，只接受 stage2 (无 workspace)
-      if (arg.customAgentSpec && 'workspace' in arg.customAgentSpec) {
-        throw new Error('unsupported workspace field');
-      }
-      return { cascadeId: `cid-${startStageCalls}` };
-    },
-    async sendUserCascadeMessage() { return {}; },
-  };
-  const rootEl = sbEnv.makeEl('div', { attrs: { id: 'root' } });
-  rootEl.__reactFiber$r3 = {
-    tag: 10,
-    memoizedProps: { value: { store: { getState: () => ({ trajectorySummaries: { summaries: {} } }), subscribe: () => () => {} } } },
-    sibling: {
-      tag: 10,
-      memoizedProps: { value: { sendUserCascadeMessage: async () => ({}) } },
-      sibling: {
-        tag: 10,
-        memoizedProps: { value: { navigate: () => {}, subscribe: () => () => {} } },
-        sibling: {
-          tag: 10,
-          memoizedProps: { value: { core: { projectManagementService: { projectsStateProvider: { getState: () => [] }, lsClient: fakeLs } } } },
-        },
-      },
-    },
-  };
-  sbEnv.body.appendChild(rootEl);
-  const sbCtx = {
-    window: null,
-    globalThis: null,
-    document: sbEnv.doc,
-    localStorage: sbEnv.localStorage,
-    MutationObserver: sbEnv.win.MutationObserver,
-    ResizeObserver: class { observe() {} disconnect() {} },
-    requestAnimationFrame: sbEnv.win.requestAnimationFrame,
-    cancelAnimationFrame: sbEnv.win.cancelAnimationFrame,
-    getComputedStyle: sbEnv.win.getComputedStyle,
-    performance: sbEnv.win.performance,
-    setTimeout,
-    clearTimeout,
-    Map, Set, Array, Object, Math, Number, String, Boolean, Date, RegExp, JSON, Promise, Error, URL,
-    __agPrismSidebarResolve: undefined,
-    __agPrismSidebarMeta: { baseUrl: 'http://127.0.0.1:0' },
-  };
-  sbCtx.window = sbCtx;
-  sbCtx.globalThis = sbCtx;
-  vm.runInNewContext(sbSrc, sbCtx);
-  sbCtx.__agPrismSidebar.sync({ sidebarStudio: 'on' });
-  await new Promise((r) => setTimeout(r, 15));
-  const ops = sbCtx.__agPrismSidebarHostOps;
-  const r1 = await ops.reserveSession({ idempotencyKey: 'r3-1', scopeRef: 's1', kind: 'knowledge', title: 'T1', dirPath: '' });
-  assert.equal(r1.ok, true);
-  assert.equal(startStageCalls, 2, 'First reserveSession probes stage1 -> falls back to stage2 (2 calls)');
-  const r2 = await ops.reserveSession({ idempotencyKey: 'r3-2', scopeRef: 's1', kind: 'knowledge', title: 'T2', dirPath: '' });
-  assert.equal(r2.ok, true);
-  assert.equal(startStageCalls, 3, 'R3: second reserveSession must hit cached stage2 directly in 1 call (0 failing probes)');
-  sbCtx.__agPrismSidebar.destroy();
 
   // R4: cdp.js 主编译包零 translate.googleapis.com 直连，Daemon 离线直接提示 offline
   const expr = cdp.buildInjectExpression(cdp.DEFAULT_CONFIG);

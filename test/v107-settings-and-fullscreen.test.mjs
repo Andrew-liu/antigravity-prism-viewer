@@ -468,10 +468,10 @@ test('#3 motionLevel=subtle restores injected host animated icons immediately', 
   ctx.api.destroy();
 });
 
-test('#5 legacy aliases normalize claude->warm & dual->crab, #7b thoughtView omits attr when off, #8b palette=host light avoids alabaster split-brain', () => {
+test('#5 legacy aliases normalize claude->warm & dual->crab, #8b palette=host light avoids alabaster split-brain', () => {
   let capturedSpectrumFn = null;
   const ctx = bootUiRuntime(
-    { palette: 'claude', mascot: 'dual', thoughtTranslate: 'off', thoughtView: 'immersive', lightPreset: 'alabaster' },
+    { palette: 'claude', mascot: 'dual', lightPreset: 'alabaster' },
     {
       extraGlobals: {
         __agPrismConvAura: {
@@ -504,15 +504,6 @@ test('#5 legacy aliases normalize claude->warm & dual->crab, #7b thoughtView omi
   const lastCall = ctx.settingCalls[ctx.settingCalls.length - 1];
   assert.equal(lastCall?.entries?.palette, 'warm');
   assert.equal(lastCall?.entries?.mascot, 'crab');
-
-  // #7b: thoughtTranslate=off must NOT write data-ag-prism-thought-view
-  assert.equal(ctx.html.hasAttribute('data-ag-prism-thought-view'), false, 'thoughtTranslate=off must omit data-ag-prism-thought-view');
-  ctx.api.saveSettingsBatch({ thoughtView: 'bilingual' });
-  assert.equal(ctx.html.hasAttribute('data-ag-prism-thought-view'), false, 'changing thoughtView while thoughtTranslate=off must still omit attr');
-  ctx.api.saveSettingsBatch({ thoughtTranslate: 'machine' });
-  assert.equal(ctx.html.getAttribute('data-ag-prism-thought-view'), 'bilingual', 'enabling thoughtTranslate must stamp data-ag-prism-thought-view');
-  ctx.api.saveSettingsBatch({ thoughtTranslate: 'off' });
-  assert.equal(ctx.html.hasAttribute('data-ag-prism-thought-view'), false, 'disabling thoughtTranslate must remove data-ag-prism-thought-view');
 
   // #8b: light mode + lightPreset=alabaster only applies warm spectrum to obsidian (NOT host)
   ctx.body.classList.add('theme-light');
@@ -636,7 +627,7 @@ test('2-2A homeRipple=false decouples from convAura (stays active while ambient>
   ctx.api.destroy();
 });
 
-test('#6 updateChannel sends { version, channel } immediately without 40ms race & #8a dims all 5 parent-child setting pairs', async () => {
+test('#8a dims active parent-child setting pairs & renders 4-tier convRipple segmented control', async () => {
   const settingsPanel = require(path.join(ROOT, 'settings-panel.js'));
   const i18nCore = require(path.join(ROOT, 'i18n-core.js'));
   const i18nLocales = require(path.join(ROOT, 'i18n-locales.js'));
@@ -754,29 +745,6 @@ test('#6 updateChannel sends { version, channel } immediately without 40ms race 
     const btnOf = (k, v) =>
       sec.querySelectorAll(`button[data-ag-cs-key="${k}"]`).find((b) => b.getAttribute('data-ag-cs-val') === JSON.stringify(v));
 
-    // #6: clicking updateChannel=beta immediately invokes update-status with { version: '1.0.6', channel: 'beta' } (0ms delay!)
-    const callsBefore = repoCalls.length;
-    btnOf('updateChannel', 'beta').click();
-    assert.equal(repoCalls.length, callsBefore + 1, 'updateChannel click must invoke update-status synchronously without 40ms setTimeout');
-    assert.equal(repoCalls[repoCalls.length - 1].action, 'update-status');
-    assert.equal(repoCalls[repoCalls.length - 1].channel, 'beta');
-    assert.equal(repoCalls[repoCalls.length - 1].version, '1.0.6');
-    await Promise.resolve();
-    await Promise.resolve();
-    const badge = sec.querySelector('[data-ag-cs-update-badge]');
-    assert.equal(badge.hidden, false, 'Beta update response must immediately light up update badge');
-
-    // #8a: initial state has thoughtTranslate='off' -> thoughtTrigger & thoughtView already dimmed
-    for (const k of ['thoughtTrigger', 'thoughtView']) {
-      assert.equal(rowOf(k).style.opacity, '0.55', `${k} must dim when thoughtTranslate=off`);
-      assert.equal(rowOf(k).getAttribute('data-ag-cs-dimmed'), '1');
-    }
-    btnOf('thoughtTranslate', 'machine').click();
-    for (const k of ['thoughtTrigger', 'thoughtView']) {
-      assert.equal(rowOf(k).style.opacity, '', `${k} must restore when thoughtTranslate=machine`);
-      assert.equal(rowOf(k).hasAttribute('data-ag-cs-dimmed'), false);
-    }
-
     // composerRestyle=false -> placeholderStyle dims
     btnOf('composerRestyle', false).click();
     assert.equal(rowOf('placeholderStyle').style.opacity, '0.55');
@@ -792,16 +760,6 @@ test('#6 updateChannel sends { version, channel } immediately without 40ms race 
     btnOf('sidebarRestyle', true).click();
     assert.equal(rowOf('sidebarCompact').style.opacity, '');
     assert.equal(rowOf('sidebarCompact').hasAttribute('data-ag-cs-dimmed'), false);
-
-    // homeLayout=off -> homeRipple dims, while convRipple stays active (not dimmed)
-    btnOf('homeLayout', 'off').click();
-    assert.equal(rowOf('homeRipple').style.opacity, '0.55');
-    assert.equal(rowOf('homeRipple').getAttribute('data-ag-cs-dimmed'), '1');
-    assert.equal(rowOf('convRipple').style.opacity, '');
-    assert.equal(rowOf('convRipple').hasAttribute('data-ag-cs-dimmed'), false);
-    btnOf('homeLayout', 'studio').click();
-    assert.equal(rowOf('homeRipple').style.opacity, '');
-    assert.equal(rowOf('homeRipple').hasAttribute('data-ag-cs-dimmed'), false);
 
     // motionLevel=off -> both homeRipple and convRipple dim together; restoring motionLevel restores both
     btnOf('motionLevel', 'off').click();
@@ -846,7 +804,7 @@ test('#6 updateChannel sends { version, channel } immediately without 40ms race 
   }
 });
 
-test('CSS hygiene, dual-split :not([data-split-overlaid]), dead brand SVG CSS removal, 8-locale setTargetFpsDesc & Channel 1 < 550,000 B', () => {
+test('CSS hygiene, dual-split :not([data-split-overlaid]), dead brand SVG CSS removal, 3-locale setTargetFpsDesc & Channel 1 < 550,000 B', () => {
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.equal(/:has\(/.test(css), false, 'style.css must have 0 :has() selectors');
   assert.equal(/[^\x00-\x7F]/.test(css), false, 'style.css must have 0 non-ASCII characters');
@@ -864,10 +822,10 @@ test('CSS hygiene, dual-split :not([data-split-overlaid]), dead brand SVG CSS re
     'accentTone=mono must apply grayscale(1) to settings brand SVG'
   );
 
-  // 2-1A i18n-locales.js 8-locale setTargetFpsDesc check + yue->zh-CN migration
+  // 2-1A i18n-locales.js 3-locale setTargetFpsDesc check + yue->zh-CN migration
   const i18nCore = require(path.join(ROOT, 'i18n-core.js'));
   const locales = require(path.join(ROOT, 'i18n-locales.js'));
-  for (const lang of ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de']) {
+  for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const desc = locales.getUiStrings(lang).setTargetFpsDesc;
     assert.ok(typeof desc === 'string' && desc.length >= 20, `${lang} setTargetFpsDesc must be non-empty`);
   }
@@ -877,11 +835,6 @@ test('CSS hygiene, dual-split :not([data-split-overlaid]), dead brand SVG CSS re
   assert.equal(locales.getRuntimeUiSlice('yue').lang, 'zh-CN');
   assert.ok(locales.getUiStrings(i18nCore.normalizeLanguage('yue')).setTargetFpsDesc.includes('水晶条/药水瓶'));
   assert.ok(/crystal bar.*vial/i.test(locales.getUiStrings('en').setTargetFpsDesc));
-  assert.ok(locales.getUiStrings('ja').setTargetFpsDesc.includes('クリスタル/バイアル'));
-  assert.ok(locales.getUiStrings('ko').setTargetFpsDesc.includes('바이알'));
-  assert.ok(locales.getUiStrings('es').setTargetFpsDesc.includes('barra de cristal'));
-  assert.ok(locales.getUiStrings('fr').setTargetFpsDesc.includes('barre cristal'));
-  assert.ok(locales.getUiStrings('de').setTargetFpsDesc.includes('Phiole'));
 
   // Channel 1 budget check (< 550,000 B after Ch9/Ch10 split)
   const cdp = require(path.join(ROOT, 'cdp.js'));

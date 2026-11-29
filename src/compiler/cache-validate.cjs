@@ -17,14 +17,8 @@ const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const CODE_HASH_RE = /^[0-9a-z]{1,16}$/;
 const BUNDLE_CACHE_ROOT_MEM_TTL_MS = 500;
 
-// 通道附属分片槽位（如 Ch8 轻桩），不污染 CHANNEL_CACHE_NAMES 唯一 16 通道清单
-const CHANNEL_SUB_SLOTS = Object.freeze({
-  periodicPickerStub: Object.freeze({
-    parentChannel: 'periodicPicker',
-    format: 'minRuntime',
-    shardFile: 'ch-periodicPicker-stub.json',
-  }),
-});
+// 通道附属分片槽位
+const CHANNEL_SUB_SLOTS = Object.freeze({});
 
 function isShardedCachePath(cachePath, opts = null) {
   if (!cachePath || typeof cachePath !== 'string') return false;

@@ -2,22 +2,40 @@
 
 > **Non-Affiliation & Trademark Disclaimer**
 >
-> **Obsidian Prism is an independent open-source project and is not affiliated with or endorsed by Google LLC.**
+> **Antigravity Prism Viewer (forked from Obsidian Prism) is an independent open-source project and is not affiliated with or endorsed by Google LLC.**
 > "Antigravity" and "Google" are trademarks or product names of Google LLC, referenced solely for descriptive compatibility purposes ("Optical UI & Motion Suite for Antigravity").
 
 ---
 
 ## 0. Project License & Downstream Attribution Summary
 
-**Obsidian Prism** (`https://github.com/RMvdesi/obsidian-prism`, Copyright (C) 2026 RMvdesi) as a combined work and all original modules authored for this repository are licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**, subject to the attribution preservation and non-endorsement conditions in [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE).
+**Antigravity Prism Viewer** (`https://github.com/Andrew-liu/antigravity-prism-viewer`) is a fork and major UI/analytics evolution (modified 2026-11-29) of **Obsidian Prism** (`https://github.com/RMvdesi/obsidian-prism`, Copyright (C) 2026 RMvdesi). As a combined work, this repository remains licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**, subject to the attribution preservation and non-endorsement conditions in [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE).
 
-Any derivative work or modified redistribution MUST remain open-source under **GPL-3.0** and preserve full attribution to **RMvdesi / Obsidian Prism** as well as the upstream notices below.
+Any derivative work or modified redistribution MUST remain open-source under **GPL-3.0** and preserve full attribution to **RMvdesi / Obsidian Prism**, **Antigravity Prism Viewer**, and all upstream MIT notices below.
 
 ---
 
 ## 1. Absorbed & Unified Core Upstream Projects (MIT License — GPL-3.0 Compatible)
 
-**Obsidian Prism** unifies, refactors, and builds upon components from the following MIT-licensed open-source repositories. Under the terms of the MIT License (which is upward-compatible with GPL-3.0), their original copyright notices and permission statements are preserved in full below:
+**Antigravity Prism Viewer** unifies, refactors, and builds upon components from the following MIT-licensed open-source repositories. Under the terms of the MIT License (which is upward-compatible with GPL-3.0), their original copyright notices and permission statements are preserved in full below:
+
+### 1.0a `wycocoyu/agy-context-dashboard`
+- **Repository**: <https://github.com/wycocoyu/agy-context-dashboard>
+- **Copyright**: `Copyright (c) 2026 wycocoyu`
+- **Original License**: MIT License (compatible with `GPL-3.0-only`)
+- **Scope in Antigravity Prism Viewer**: 4-icon bottom telemetry capsule strip (`Token → Cache → Context → 5h Quota`) with adaptive density & hover breakdown cards, lightweight right-sidebar 4 views (Current Session / Global Insights / Daily·Weekly Activity / Model Usage), and `agy` CLI statusline (`cli/`).
+
+### 1.0b `WhiteBr1ck/agy-powertools`
+- **Repository**: <https://github.com/WhiteBr1ck/agy-powertools>
+- **Copyright**: `Copyright (c) 2026 WhiteBr1ck`
+- **Original License**: MIT License (compatible with `GPL-3.0-only`)
+- **Scope in Antigravity Prism Viewer**: Strictly read-only `conversations/*.db` SQLite + protobuf wire parser (`src/daemon/trajectory-sqlite-reader.mjs`, `src/daemon/protobuf-lite.mjs`), per-request speed & cache-anomaly diagnostics (`cleared`/`dropped`/`missed`/`compaction` in `src/daemon/cache-anomaly-analyzer.mjs`), and cross-platform one-click script installer architecture (`install.ps1`, `install.sh`).
+
+### 1.0c `superzzz123/agy-prism-suite`
+- **Repository**: <https://github.com/superzzz123/agy-prism-suite>
+- **Copyright**: `Copyright (c) 2026 superzzz123`
+- **Original License**: MIT License (compatible with `GPL-3.0-only`)
+- **Scope in Antigravity Prism Viewer**: Fullscreen single-page optical usage dashboard visual layout (5h/7d shared quota pool cards, 5-slot KPI bar, interactive 5-dimension stacked bar/line trend chart, model speed diagnostic table, and 53-week gapless heatmap) cleanly re-implemented with zero MCP/harness hooks in `Ch17 dashboard`.
 
 ### 1.1 `0DNANCY/agy-claude-style`
 - **Repository**: <https://github.com/0DNANCY/agy-claude-style>
@@ -80,6 +98,9 @@ Obsidian Prism acknowledges the UI/UX concepts and interaction patterns establis
 ```text
 MIT License
 
+Copyright (c) 2026 wycocoyu (agy-context-dashboard)
+Copyright (c) 2026 WhiteBr1ck (agy-powertools)
+Copyright (c) 2026 superzzz123 (agy-prism-suite)
 Copyright (c) 2026 0DNANCY (agy-claude-style)
 Copyright (c) 2026 AG Pulse contributors (antigrative-dashboard)
 Copyright (c) 2026 月上寒 / LLYSH-HANNARI (antigravity-Codex-Claude-effort-slider)

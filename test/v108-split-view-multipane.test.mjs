@@ -326,166 +326,12 @@ test('Issue #62 CSS & Budget Gate: tiling-splitter transparent hitbox + ::before
   assert.equal(css.includes('-webkit-mask:var(--_m0)'), false, '0 Chromium CSSOM -webkit-mask:var(--_m0) trap');
   assert.equal(css.includes('background:var(--_x0)'), false, '0 Chromium CSSOM background:var(--_x0) trap');
 
-  // pulse-vial-bridge.js strict < 31,000 B & 0 innerHTML
-  const pvbPath = path.join(ROOT, 'pulse-vial-bridge.js');
-  const pvbBuf = fs.readFileSync(pvbPath);
-  const pvbTxt = pvbBuf.toString('utf8');
-  assert.ok(pvbBuf.length < 31000, `pulse-vial-bridge.js must stay < 31,000 B, got ${pvbBuf.length}`);
-  assert.equal(pvbTxt.includes('\r'), false);
-  assert.equal(/innerHTML|outerHTML|insertAdjacentHTML/.test(pvbTxt), false);
-
-  // Channel 1 9-lang budget < 549,500 B
-  for (const lang of ['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de']) {
+  // Channel 1 4-lang budget < 549,500 B
+  for (const lang of ['auto', 'zh-CN', 'zh-TW', 'en']) {
     const expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: lang }, { bundleCachePath: '' });
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes < 549500, `Channel 1 (${lang}) must stay < 549,500 B, got ${bytes}`);
   }
-});
-
-test('Issue #62 Multi-Pane Telemetry & Single-Vial Follow: independent bars/RO/cascade-id, unique #ag-prism-pulse-bar ID, 0-leak teardown & 1 active vial', async () => {
-  const env = createMockDom();
-  const CID1 = '11111111-1111-1111-1111-111111111111';
-  const CID2 = '22222222-2222-2222-2222-222222222222';
-  const p1 = makeSplitPane(env.mkEl, env.body, { cid: CID1, modelLabel: 'Gemini 4 Carbon (High)', running: true, footerWidth: 820, paneIdx: 1 });
-  const p2 = makeSplitPane(env.mkEl, env.body, { cid: CID2, modelLabel: 'Claude Sonnet 5.5', running: false, footerWidth: 350, paneIdx: 2 });
-
-  const roList = [];
-  const requestedCids = [];
-  const sb = {
-    document: env.doc,
-    location: { pathname: '/c/' + CID1 },
-    innerWidth: 1440,
-    performance: { now: () => Date.now() },
-    requestAnimationFrame: () => 0,
-    cancelAnimationFrame() {},
-    setTimeout, clearTimeout, setInterval, clearInterval,
-    ResizeObserver: class {
-      constructor(cb) { this.cb = cb; this.targets = []; this.disconnected = false; roList.push(this); }
-      observe(el) { this.targets.push(el); }
-      disconnect() { this.disconnected = true; }
-    },
-    MutationObserver: class { observe() {} disconnect() {} },
-    addEventListener: env.addWinListener,
-    removeEventListener: env.remWinListener,
-    __agPrismMetricsCall(payloadStr) {
-      const { id, input } = JSON.parse(payloadStr);
-      requestedCids.push(input.conversationId);
-      const isP2 = input.conversationId === CID2;
-      sb.__agPrismMetricsResolve(id, {
-        connection: 'connected',
-        groups: [{ id: 'g1', name: 'Gemini', windows: { '5h': { remaining: 0.78 } } }],
-        speed: {
-          tps: isP2 ? 78 : 31,
-          context: {
-            usedFraction: isP2 ? 0.36 : 0.84,
-            maxTokens: 512000,
-            model: isP2 ? 'Claude Sonnet 5.5' : 'Gemini 4 Carbon (High)',
-          },
-        },
-      });
-    },
-    Map, Set, WeakMap, WeakSet, Array, Object, Math, Number, String, Boolean, Date, Promise, RegExp, JSON,
-  };
-  sb.window = sb;
-  sb.globalThis = sb;
-
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'vendor', 'pulse-dashboard', 'inline-fallback.js'), 'utf8'), sb);
-  const tel = sb.__agPrismTelemetry;
-  tel.sync({ telemetryModule: 'on', language: 'zh-CN' });
-  await new Promise((r) => setTimeout(r, 30));
-
-  const bars = tel.getBars();
-  assert.equal(bars.length, 2, '2 visible split panes must mount 2 independent telemetry bars');
-  assert.equal(tel.getState().mountedCount, 2);
-  assert.equal(bars.filter((b) => b.id === 'ag-prism-pulse-bar').length, 1, 'Exactly ONE primary bar may hold #ag-prism-pulse-bar');
-  assert.ok(bars.every((b) => b.getAttribute('data-ag-prism-pulse-bar') === 'true' && b.getAttribute('data-ag-prism-fallback') === '1'));
-  // Symmetric bar appearance: both bars carry identical SHADOW_CSS compact rules & dot guards
-  const bar1Css = bars[0].shadowRoot.querySelector('style')?.textContent || '';
-  const bar2Css = bars[1].shadowRoot.querySelector('style')?.textContent || '';
-  assert.equal(bar1Css, bar2Css, 'Both split telemetry bars must share identical SHADOW_CSS for 100% symmetric styling');
-  assert.ok(bar1Css.includes('.rounds'), 'SHADOW_CSS must uniformly hide secondary .rounds across all panes');
-  assert.ok(bar1Css.includes('.bar>[data-card="cache"]::before'), 'TIER_CSS must suppress dangling separator dot when cache chip folds');
-  assert.equal(tel.getBarForView(p1.cv), bars[0]);
-  assert.equal(tel.getBarForView(p2.cv), bars[1]);
-  assert.ok(requestedCids.includes(CID1) && requestedCids.includes(CID2), 'Each pane must request metrics for its own cascade-id');
-  assert.equal(bars[0].shadowRoot.getElementById('context-percent').textContent, '84%');
-  assert.equal(bars[1].shadowRoot.getElementById('context-percent').textContent, '36%');
-
-  // Subagent badge must NOT prepend redundant leading dot (no double-dot gap)
-  sb.__agPrismMetricsCall = (payloadStr) => {
-    const { id } = JSON.parse(payloadStr);
-    sb.__agPrismMetricsResolve(id, {
-      connection: 'connected',
-      groups: [{ id: 'g1', name: 'Gemini', windows: { '5h': { remaining: 0.78 } } }],
-      speed: { tps: 50, taskUsage: { subagents: 2 }, context: { usedFraction: 0.4, maxTokens: 512000, model: 'Gemini 4 Carbon' } },
-    });
-  };
-  await tel.refresh();
-  const subBadgeTxt = bars[0].shadowRoot.getElementById('subagent-badge').textContent;
-  assert.equal(subBadgeTxt.startsWith('·'), false, `subagent-badge must not have leading dot (got ${JSON.stringify(subBadgeTxt)})`);
-  assert.equal(subBadgeTxt, '2代理');
-
-  // Independent ResizeObserver folding with 0 getBoundingClientRect calls
-  p1.footer._rectReads = 0;
-  p2.footer._rectReads = 0;
-  for (const ro of roList) {
-    for (const target of ro.targets) {
-      ro.cb([{ target, contentRect: { width: target === p1.footer ? 820 : 350 } }]);
-    }
-  }
-  assert.equal(p1.footer._rectReads, 0, 'RO callback with contentRect.width must perform 0 sync rect reads');
-  assert.equal(p2.footer._rectReads, 0);
-  assert.notEqual(bars[0].getAttribute('data-t'), bars[1].getAttribute('data-t'), 'Each split pane bar must fold independently');
-
-  // Single vial bridge dynamically follows active/open-card pane with at most 1 GPU vial active
-  let vialMounts = 0;
-  let vialDisposes = 0;
-  const pvbMod = require(path.join(ROOT, 'pulse-vial-bridge.js'));
-  const pvb = pvbMod.mountPulseVialBridge({
-    win: sb,
-    doc: env.doc,
-    autoPoll: false,
-    vialCore: {
-      mountPhysicalWaterVial() {
-        vialMounts += 1;
-        return {
-          step() {}, impulse() {}, wake() {},
-          isSettled: () => true,
-          getDebugState: () => ({ waveEnergy: 0, fallingCount: 0 }),
-          dispose() { vialDisposes += 1; },
-        };
-      },
-    },
-  });
-  await pvb.sync();
-  assert.equal(pvb.getActiveHost(), bars[0]);
-
-  const card2 = bars[1].shadowRoot.getElementById('context-card');
-  card2.hidden = false;
-  pvb.setActiveHost(p2.cv);
-  await pvb.sync();
-  assert.equal(pvb.getActiveHost(), bars[1], 'Vial bridge must dynamically re-attach to Pane 2 bar');
-  assert.equal(vialMounts - vialDisposes, 1, 'Exactly 1 active vial resource after re-attach');
-
-  // Switch open card back to Pane 1 -> old vial disposed, still strictly 1 active
-  card2.hidden = true;
-  const card1 = bars[0].shadowRoot.getElementById('context-card');
-  card1.hidden = false;
-  pvb.setActiveHost(bars[0]);
-  await pvb.sync();
-  assert.equal(pvb.getActiveHost(), bars[0]);
-  assert.equal(vialMounts - vialDisposes, 1, 'Never allocate >1 concurrent vial WebGL/2D instance');
-
-  pvb.destroy();
-  assert.equal(vialMounts - vialDisposes, 0, 'destroy() must release all vial resources');
-
-  // Remove Pane 2 -> bar 2 & its RO cleanly torn down
-  p2.pane.remove();
-  tel.sync({ telemetryModule: 'on', language: 'zh-CN' });
-  assert.equal(tel.getBars().length, 1);
-  assert.ok(roList.some((r) => r.disconnected), 'Removed pane ResizeObserver must be disconnected');
-  tel.destroy();
-  assert.equal(tel.getBars().length, 0);
 });
 
 test('Issue #62 ui-runtime Multi-Pane Wiring: all visible prism-box, single mascot/aura/vial follow, per-card lastModel isolation & pane-close fallback', () => {
@@ -701,15 +547,8 @@ test('Issue #62 Multi-Pane Aura, Choreography & Selectors Isolation: single WebG
   p1.cv.appendChild(think1);
   p2.cv.appendChild(think2);
 
-  // 1) host-bridge & upstream-client pane-scoped lock + active trigger resolution
-  const hb = require(path.join(ROOT, 'vendor', 'periodic-picker', 'host-bridge.js'));
-  assert.equal(hb.isModelTriggerLocked(p1.trig, env.doc), true, 'Running Pane 1 trigger must be locked');
-  assert.equal(hb.isModelTriggerLocked(p2.trig, env.doc), false, 'Idle Pane 2 trigger must NOT be locked by Pane 1');
-
+  // 1) upstream-client active trigger resolution across split panes
   env.doc.activeElement = p2.editor;
-  assert.equal(hb.findFallbackModelTrigger(env.doc), p2.trig, 'host-bridge resolves focused Pane 2 trigger');
-  assert.equal(hb.findFallbackModelTrigger(env.doc, p1.cv), p1.trig, 'host-bridge honors explicit Pane 1 hint');
-
   const uc = require(path.join(ROOT, 'vendor', 'effort-slider', 'upstream-client.js'));
   assert.equal(uc.findAntigravityTrigger(env.doc), p2.trig, 'effort-slider resolves focused Pane 2 trigger');
   assert.equal(uc.findAntigravityTrigger(env.doc, p1.cv), p1.trig, 'effort-slider honors explicit Pane 1 hint');

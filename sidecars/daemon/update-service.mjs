@@ -1,4 +1,4 @@
-// Obsidian Prism Auto-Update Service (sidecars/daemon/update-service.mjs)
+// Antigravity Prism Viewer Auto-Update Service (sidecars/daemon/update-service.mjs)
 // Pure Node >= 22 built-ins; all network traffic stays in the sidecar daemon.
 
 import fs from 'node:fs';
@@ -7,13 +7,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 
-export const GITHUB_REPO = 'RMvdesi/obsidian-prism';
+export const GITHUB_REPO = 'Andrew-liu/antigravity-prism-viewer';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 export const RELEASES_LIST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases`;
 
-export function normalizeUpdateChannel(raw) {
-  return raw === 'beta' ? 'beta' : 'stable';
+export function normalizeUpdateChannel() {
+  return 'stable';
 }
 
 export const CHECK_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -200,7 +200,7 @@ async function readResponseBufferWithLimit(res, maxBytes) {
   throw new Error('unsupported_response_body');
 }
 
-function readPackageVersion(fallback = '1.0.8-beta.5') {
+function readPackageVersion(fallback = '2.0.0') {
   try {
     const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim();

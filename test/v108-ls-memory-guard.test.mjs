@@ -33,12 +33,11 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const usageCore = require(path.join(ROOT, 'usage-core.js'));
-const homeStudioPanel = require(path.join(ROOT, 'home-studio-panel.js'));
 const settingsPanel = require(path.join(ROOT, 'settings-panel.js'));
 const i18nCore = require(path.join(ROOT, 'i18n-core.js'));
 const i18nLocales = require(path.join(ROOT, 'i18n-locales.js'));
 
-const SUPPORTED_8 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de'];
+const SUPPORTED_3 = ['zh-CN', 'zh-TW', 'en'];
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
 function mkTmp(prefix) {
@@ -324,8 +323,8 @@ test('Defense 1A: fixes v2.34+ stepCount=0 disk cache miss, ignores .db-shm mtim
   }
 });
 
-test('Defense 1B & PR #41 (Issue #40): preserves persisted token usage after conversation deletion/archiving across backend & frontend with strict scope isolation', async () => {
-  // 1) Backend hasRealUsageRecord & frontend hasPersistedTokens parity
+test('Defense 1B & PR #41 (Issue #40): preserves persisted token usage after conversation deletion/archiving in backend with strict scope isolation', async () => {
+  // 1) Backend hasRealUsageRecord check
   const realRec = makeUsageRec(makeGuid(10), { total: 12000, calls: 2 });
   const zeroRec = makeUsageRec(makeGuid(11), { total: 0, calls: 0 });
   const bigIntRec = { calls: 0n, days: { '2026-11-24': { total: 500n, calls: 1n } } };
@@ -337,13 +336,9 @@ test('Defense 1B & PR #41 (Issue #40): preserves persisted token usage after con
     [{}, false],
   ]) {
     assert.equal(hasRealUsageRecord(sample), expected);
-    assert.equal(homeStudioPanel.hasPersistedTokens(sample), expected);
   }
 
   const tmpDir = mkTmp('prism-pr41-');
-  const prevWin = globalThis.window;
-  const prevDoc = globalThis.document;
-  const prevStorage = globalThis.localStorage;
   try {
     const cacheFile = path.join(tmpDir, 'usage-pr41.json');
     const liveMainId = makeGuid(20);
@@ -386,67 +381,19 @@ test('Defense 1B & PR #41 (Issue #40): preserves persisted token usage after con
     assert.equal(listRes.records.some((r) => r.id === deletedZeroId), false, '0-token deleted placeholder must NOT be returned as archived');
     assert.equal(listRes.records.some((r) => r.id === sshDeletedId), false, 'SSH scope records must NEVER leak into local scope');
 
-    // Frontend home-studio-panel preserves deleted/archived records with real tokens during canPrune while pruning 0-token placeholders
-    const storeMem = new Map();
-    storeMem.set(
-      'test:pr41:cache',
-      JSON.stringify({
-        [liveMainId]: makeUsageRec(liveMainId, { total: 30000, calls: 3, stepCount: 10, lastModifiedSec: baseSec }),
-        [deletedSubId]: makeUsageRec(deletedSubId, { total: 70000, calls: 5, stepCount: 15, lastModifiedSec: baseSec - 300, subagent: true }),
-        [deletedZeroId]: { ...makeUsageRec(deletedZeroId, { total: 0, calls: 0, stepCount: 1, lastModifiedSec: baseSec - 400 }), _do: 1 },
-      })
+    const agg = usageCore.aggregateUsageRollup(
+      [
+        makeUsageRec(liveMainId, { total: 30000, calls: 3, stepCount: 10, lastModifiedSec: baseSec }),
+        archivedLocal.record,
+      ],
+      'all',
+      0,
+      'en',
+      new Date((baseSec + 100) * 1000)
     );
-    globalThis.localStorage = {
-      getItem: (k) => (storeMem.has(k) ? storeMem.get(k) : null),
-      setItem: (k, v) => storeMem.set(k, String(v)),
-    };
-    globalThis.document = { title: 'obsidian-prism - Antigravity', body: {}, querySelector: () => null };
-    let fetchBatchCalls = 0;
-    globalThis.window = {
-      __agPrismUsageBridge: {
-        isOnline: () => true,
-        listSummaries: async () => listRes,
-        fetchBatch: async () => { fetchBatchCalls += 1; return { ok: true, records: [] }; },
-      },
-    };
-
-    const ctl = homeStudioPanel.createHomeStudioPanelController({
-      usageCore,
-      storageUsageCacheKey: 'test:pr41:cache',
-      isDestroyed: () => false,
-      getHomeLayout: () => 'studio',
-      getLang: () => 'en',
-      uiText: () => ({}),
-      getDisplayName: () => 'Dev',
-      ensureHooks: () => ({
-        store: {
-          getState: () => ({
-            trajectorySummaries: {
-              summaries: { [liveMainId]: { stepCount: 10, lastModifiedTime: { seconds: baseSec } } },
-            },
-          }),
-        },
-        svc: {},
-      }),
-      canMountRealCanvas: () => false,
-      setAttrIfChanged: () => {},
-      runGuardedMut: (fn) => fn(),
-    });
-
-    await ctl.refreshUsageRollup(true);
-    assert.equal(fetchBatchCalls, 0, 'Unchanged live + archived records must not trigger redundant fetchBatch');
-    assert.equal(ctl.getUsageRecordsCount(), 2, 'Must preserve liveMainId + deletedSubId (real tokens) and prune deletedZeroId (0-token)');
-    ctl.flushUsageCacheNow();
-    const persisted = JSON.parse(storeMem.get('test:pr41:cache') || '{}');
-    assert.ok(persisted[deletedSubId], 'Archived/deleted subagent tokens must stay persisted in localStorage');
-    assert.equal(persisted[deletedZeroId], undefined, '0-token deferred placeholder must be pruned');
-    const agg = usageCore.aggregateUsageRollup(Object.values(persisted), 'all', 0, 'en', new Date((baseSec + 100) * 1000));
     assert.equal(agg.tokens, 100000, 'Total tokens must stay 100% intact (30,000 + 70,000) after archiving/deletion');
     await daemon.stop(false);
   } finally {
-    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
-    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
-    if (prevStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevStorage;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
@@ -1146,8 +1093,8 @@ test('Defense 3: optional Go native GOMEMLIMIT enforces strict preset allowlist,
   }
 });
 
-test('Settings panel 8-locale Memory/DB Guard + GOMEMLIMIT controls and engineering gates (Ch1 < 550KB, configRefresh < 4KB, 0 CJK leak, 0 BOM/CRLF, 0 top-level :has)', async () => {
-  // 1) All 8 locales have complete non-empty strings & 0 CJK leak in en/es/fr/de
+test('Settings panel 3-locale Memory/DB Guard + GOMEMLIMIT controls and engineering gates (Ch1 < 550KB, configRefresh < 4KB, 0 CJK leak, 0 BOM/CRLF, 0 top-level :has)', async () => {
+  // 1) All 3 locales have complete non-empty strings & 0 CJK leak in en
   const newKeys = [
     'storageGuardTitle', 'storageGuardSummaryTpl', 'storageGuardEnableAutoExitBtn', 'storageGuardSnooze24hBtn',
     'storageGuardBusyMsg', 'storageAutoExitTitle', 'storageAutoExitDesc', 'storageAutoExitOff', 'storageAutoExitOn',
@@ -1160,10 +1107,8 @@ test('Settings panel 8-locale Memory/DB Guard + GOMEMLIMIT controls and engineer
   ];
   for (const k of newKeys) {
     const row = i18nLocales.UI_TABLE[k];
-    assert.ok(Array.isArray(row) && row.length === 9, `Missing 9-locale row for ${k}`);
-    for (const idx of [2, 5, 6, 7, 8]) {
-      assert.equal(CJK_RE.test(row[idx]), false, `CJK leak in ${k}[${idx}]: ${row[idx]}`);
-    }
+    assert.ok(Array.isArray(row) && row.length === 3, `Missing 3-locale row for ${k}`);
+    assert.equal(CJK_RE.test(row[2]), false, `CJK leak in ${k}[2]: ${row[2]}`);
   }
 
   // 2) Settings panel UI interaction test
@@ -1249,8 +1194,8 @@ test('Settings panel 8-locale Memory/DB Guard + GOMEMLIMIT controls and engineer
     if (prevStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevStorage;
   }
 
-  // 3) Engineering gates: Channel 1 < 550,000 B across all 9 modes, configRefresh < 4096 B, 0 BOM, 0 CRLF
-  for (const lang of ['auto', ...SUPPORTED_8]) {
+  // 3) Engineering gates: Channel 1 < 550,000 B across all 4 modes, configRefresh < 4096 B, 0 BOM, 0 CRLF
+  for (const lang of ['auto', ...SUPPORTED_3]) {
     const expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: lang });
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes < 550_000, `Ch1 (${lang}) exceeded 550,000 B: ${bytes}`);
@@ -1261,15 +1206,10 @@ test('Settings panel 8-locale Memory/DB Guard + GOMEMLIMIT controls and engineer
   const touchedFiles = [
     'cdp.js',
     'config.example.json',
-    'home-studio-panel.js',
     'i18n-locales.js',
     'settings-panel.js',
     'ui-runtime.js',
     'tools/install-plugin.cjs',
-    'installer/setup/Program.cs',
-    'installer/watcher/Program.cs',
-    'installer/macos/Setup/main.swift',
-    'installer/macos/Watcher/main.swift',
     'vendor/pulse-dashboard/sidecars/panel/client.mjs',
     'vendor/pulse-dashboard/sidecars/panel/delegated-usage.mjs',
     'vendor/pulse-dashboard/sidecars/panel/local-conversations.mjs',
@@ -1420,58 +1360,6 @@ test('Adversarial review regressions: stop/auto-exit Map.size flush, v2.34 searc
     assert.equal(mixedSum.dbSize, 8192);
 
     // Frontend: even when reduxSums ALREADY contains mixedCid with stepCount:0 & no dbMtimeSec, 0 fetchBatch must occur
-    const storeMem = new Map();
-    storeMem.set(
-      'test:adv:cache',
-      JSON.stringify({
-        [mixedCid]: makeUsageRec(mixedCid, { total: 64000, calls: 6, stepCount: 45, lastModifiedSec: rpcSec, dbMtimeSec: dbSec, dbSize: 8192 }),
-      })
-    );
-    globalThis.localStorage = { getItem: (k) => (storeMem.has(k) ? storeMem.get(k) : null), setItem: (k, v) => storeMem.set(k, String(v)) };
-    globalThis.document = { title: 'obsidian-prism - Antigravity', body: {}, querySelector: () => null };
-    let advFetchCalls = 0;
-    globalThis.window = {
-      __agPrismUsageBridge: {
-        isOnline: () => true,
-        listSummaries: async () => mixedList,
-        fetchBatch: async () => { advFetchCalls += 1; return { ok: true, records: [] }; },
-      },
-    };
-    const ctl = homeStudioPanel.createHomeStudioPanelController({
-      usageCore,
-      storageUsageCacheKey: 'test:adv:cache',
-      isDestroyed: () => false,
-      getHomeLayout: () => 'studio',
-      getLang: () => 'en',
-      uiText: () => ({}),
-      getDisplayName: () => 'Dev',
-      ensureHooks: () => ({
-        store: {
-          getState: () => ({
-            trajectorySummaries: {
-              summaries: { [mixedCid]: { stepCount: 0, lastModifiedTime: { seconds: rpcSec } } },
-            },
-          }),
-        },
-        svc: {},
-      }),
-      canMountRealCanvas: () => false,
-      setAttrIfChanged: () => {},
-      runGuardedMut: (fn) => fn(),
-    });
-    await ctl.refreshUsageRollup(true);
-    assert.equal(advFetchCalls, 0, 'Frontend must merge backend diskUnchanged/stepCount into existing reduxSums entry and make 0 fetchBatch RPCs');
-
-    // Pure Redux stepCount=0 without dbMtimeSec (e.g. offline/remote) where cached.dbMtimeSec differs by 3s from cached.lastModifiedSec
-    globalThis.window.__agPrismUsageBridge.listSummaries = async () => ({
-      ok: true,
-      scopeKey: 'local',
-      records: [],
-      summaries: [{ id: mixedCid, stepCount: 0, lastModifiedSec: rpcSec }],
-    });
-    await ctl.refreshUsageRollup(true);
-    assert.equal(advFetchCalls, 0, 'Pure RPC stepCount=0 must compare cached.lastModifiedSec (not cached.dbMtimeSec) and avoid cache miss');
-
     // 4) Bug 3: resolveArchiveNodeRuntime fallback when global node is missing + parseWindowsTasklistCsv selfPid exclusion
     const fakeElectronExe = path.join(tmpRoot, 'Antigravity.exe');
     const fakeNodeExe = path.join(tmpRoot, 'node.exe');
@@ -1723,8 +1611,8 @@ test('Adversarial review regressions: stop/auto-exit Map.size flush, v2.34 searc
     assert.ok(statusChip && statusChip.textContent.length > 0);
     assert.equal(CJK_RE.test(statusChip.textContent), false, `EN restore HOST_BUSY must not leak Chinese: ${statusChip.textContent}`);
 
-    // Three-platform installer --purge-data alignment for obsidian-prism-storage-guard-state.json
-    for (const rel of ['tools/install-plugin.cjs', 'installer/setup/Program.cs', 'installer/macos/Setup/main.swift']) {
+    // Script installer & install-manifest --purge-data alignment for obsidian-prism-storage-guard-state.json
+    for (const rel of ['tools/install-plugin.cjs', 'src/platform/install-manifest.cjs']) {
       const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(txt.includes('obsidian-prism-storage-guard-state.json'), `${rel} must include obsidian-prism-storage-guard-state.json in --purge-data`);
     }
@@ -1800,31 +1688,31 @@ test('Follow-up 1: language="auto" resolves live target page data-ag-cs-lang (an
     assert.equal(zhMount.mounted, true);
     assert.equal(zhDoc.querySelector('.ag-sg-title').textContent, zhExpectedTitle, 'language="auto" + zh-CN host page MUST render Simplified Chinese title');
 
-    // Case B: language='auto' + Japanese host page (data-ag-cs-lang="ja") -> Japanese banner copy
+    // Case B: language='auto' + Traditional Chinese host page (data-ag-cs-lang="zh-TW") -> zh-TW banner copy
     lastBannerExpr = '';
     daemon.sessions.set('ws://local-zh', {
       ...zhPageEntry,
       session: {
         closed: false,
         send: async (_m, p) => {
-          if (p.expression.includes('data-ag-cs-lang')) return { result: { value: 'ja' } };
+          if (p.expression.includes('data-ag-cs-lang')) return { result: { value: 'zh-TW' } };
           lastBannerExpr = p.expression;
           return { result: { value: { mounted: true } } };
         },
       },
     });
-    const jaRes = await daemon._checkStorageGuardAndNotify({
+    const twPageRes = await daemon._checkStorageGuardAndNotify({
       convDir,
       archiveDir,
       lsMemoryMb: 4800,
       checkIdle: async () => ({ idle: true }),
       now: now + 1000,
     });
-    assert.equal(jaRes.shown, true);
-    assert.equal(jaRes.lang, 'ja');
-    const { doc: jaDoc } = createMiniDom();
-    vm.runInNewContext(lastBannerExpr, { document: jaDoc, window: {} });
-    assert.equal(jaDoc.querySelector('.ag-sg-title').textContent, i18nLocales.getUiStrings('ja').storageGuardTitle);
+    assert.equal(twPageRes.shown, true);
+    assert.equal(twPageRes.lang, 'zh-TW');
+    const { doc: twPageDoc } = createMiniDom();
+    vm.runInNewContext(lastBannerExpr, { document: twPageDoc, window: {} });
+    assert.equal(twPageDoc.querySelector('.ag-sg-title').textContent, i18nLocales.getUiStrings('zh-TW').storageGuardTitle);
 
     // Case C: language='auto' + blank page lang attribute -> falls back to systemLocale ('zh-TW'), NOT hardcoded English
     lastBannerExpr = '';
@@ -1938,54 +1826,11 @@ test('Follow-up 2: main.mjs statically imports conversation-archive.mjs, stop() 
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
-
-  // 3) Windows C# & macOS Swift Watcher autoArchiveOnExit fallback contracts
-  const winWatcherSrc = fs.readFileSync(path.join(ROOT, 'installer/watcher/Program.cs'), 'utf8');
-  for (const needle of [
-    'hadLiveHost',
-    'IsAutoArchiveOnExitAllowed',
-    'IsAutoArchiveOnExitEnabled',
-    'autoArchiveOnExit',
-    'IsAntigravityOrLanguageServerRunning',
-    'language_server',
-    'HasActiveArchiveLockOrRecentRestore',
-    '.archive.lock',
-    'WaitExitSafe(exitEvent, 4000)',
-    'conversation-archive.mjs',
-    '--archive --subagent-hours=2',
-    'IsUnsafeReparsePoint',
-  ]) {
-    assert.ok(winWatcherSrc.includes(needle), `Windows Watcher Program.cs must include ${needle}`);
-  }
-  assert.equal(/app\.asar/i.test(winWatcherSrc), false, 'Windows Watcher must never touch app.asar');
-  const winFallbackBlock = winWatcherSrc.slice(winWatcherSrc.indexOf('RunAutoArchiveOnExitFallbackAsync'));
-  assert.equal(/\.Kill\s*\(|taskkill/i.test(winFallbackBlock), false, 'Windows Watcher auto-archive fallback must NEVER force-kill host');
-
-  const macWatcherSrc = fs.readFileSync(path.join(ROOT, 'installer/macos/Watcher/main.swift'), 'utf8');
-  for (const needle of [
-    'hadLiveHost',
-    'isAutoArchiveOnExitAllowed',
-    'isAutoArchiveOnExitEnabled',
-    'autoArchiveOnExit',
-    'isAntigravityOrLanguageServerRunning',
-    'language_server',
-    'hasActiveArchiveLockOrRecentRestore',
-    '.archive.lock',
-    'sleepInterruptible(seconds: 4.0',
-    'conversation-archive.mjs',
-    '"--archive", "--subagent-hours=2"',
-    'isSymbolicLinkOrUnsafePath',
-  ]) {
-    assert.ok(macWatcherSrc.includes(needle), `macOS Watcher main.swift must include ${needle}`);
-  }
-  assert.equal(/app\.asar/i.test(macWatcherSrc), false, 'macOS Watcher must never touch app.asar');
-  const macFallbackBlock = macWatcherSrc.slice(macWatcherSrc.indexOf('runAutoArchiveOnExitFallback'));
-  assert.equal(/SIGKILL|killall|pkill/i.test(macFallbackBlock), false, 'macOS Watcher auto-archive fallback must NEVER force-kill host');
 });
 
-test('Follow-up 3 & 4: Channel 1 stays strictly < 550,000 B across all 9 languages (with columnar __uiSlice) and cold v2.34+ storage-health refreshes catalog index with zero dormant .db wakeups', async () => {
-  // 1) Channel 1 strict < 550,000 B across all 9 modes
-  for (const lang of ['auto', ...SUPPORTED_8]) {
+test('Follow-up 3 & 4: Channel 1 stays strictly < 550,000 B across all 4 language modes (with columnar __uiSlice) and cold v2.34+ storage-health refreshes catalog index with zero dormant .db wakeups', async () => {
+  // 1) Channel 1 strict < 550,000 B across all 4 modes
+  for (const lang of ['auto', ...SUPPORTED_3]) {
     const expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: lang });
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes < 550_000, `Channel 1 (${lang}) must stay < 550,000 B, got ${bytes} B`);
@@ -2188,7 +2033,7 @@ test('Adversarial follow-up fixes: langProbe auto/html[lang] precedence, collaps
     for (const [label, domAttr, htmlLang, navLang, expectedLang] of [
       ['data-ag-cs-lang=auto falls through to navigator.language', 'auto', 'en', 'zh-CN', 'zh-CN'],
       ['missing data-ag-cs-lang prefers navigator.language over host html[lang=en]', null, 'en', 'zh-CN', 'zh-CN'],
-      ['missing navigator falls back to html[lang=ja]', null, 'ja', '', 'ja'],
+      ['missing navigator falls back to html[lang=zh-TW]', null, 'zh-TW', '', 'zh-TW'],
     ]) {
       let lastBannerExpr = '';
       daemon._storageGuardBannerShownAt = 0;
@@ -2368,140 +2213,6 @@ test('Adversarial follow-up fixes: langProbe auto/html[lang] precedence, collaps
     assert.equal(fs.existsSync(activePath), false, '.archive-task-active.json must be cleaned up after completion');
     const lastRes = arch.readLastArchiveResult(archiveDir);
     assert.equal(typeof lastRes?.recordedAt, 'string', '.last-archive-result.json uses recordedAt timestamp');
-
-    // Static cross-platform Watcher contract checks for recordedAt + .archive-task-active.json + fail-closed symlinks
-    const winWatcherSrc = fs.readFileSync(path.join(ROOT, 'installer/watcher/Program.cs'), 'utf8');
-    const macWatcherSrc = fs.readFileSync(path.join(ROOT, 'installer/macos/Watcher/main.swift'), 'utf8');
-    for (const needle of ['"recordedAt"', '.archive-task-active.json', 'IsProcessIdAlive']) {
-      assert.ok(winWatcherSrc.includes(needle), `Windows Watcher Program.cs must include ${needle}`);
-    }
-    for (const needle of ['"recordedAt"', '.archive-task-active.json', 'isProcessIdAlive']) {
-      assert.ok(macWatcherSrc.includes(needle), `macOS Watcher main.swift must include ${needle}`);
-    }
-
-    // 5) Real compiled Windows C# Watcher execution test (csc /warnaserror + reflection invoke on sandboxed USERPROFILE)
-    if (process.platform === 'win32') {
-      const cscPath = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-      if (fs.existsSync(cscPath)) {
-        const csDir = path.join(tmpRoot, 'cs-watcher-test');
-        fs.mkdirSync(csDir, { recursive: true });
-        const watcherDll = path.join(csDir, 'WatcherLib.dll');
-        const harnessCs = path.join(csDir, 'Harness.cs');
-        const harnessExe = path.join(csDir, 'Harness.exe');
-        execFileSync(
-          cscPath,
-          [
-            '/nologo',
-            '/warnaserror',
-            '/target:library',
-            '/r:System.dll',
-            '/r:System.Core.dll',
-            '/r:System.Net.Http.dll',
-            '/r:System.Windows.Forms.dll',
-            '/r:System.Drawing.dll',
-            `/out:${watcherDll}`,
-            path.join(ROOT, 'installer/common/MiniJson.cs'),
-            path.join(ROOT, 'installer/common/CdpClient.cs'),
-            path.join(ROOT, 'installer/common/RuntimeChannels.cs'),
-            path.join(ROOT, 'installer/watcher/Program.cs'),
-            path.join(ROOT, 'installer/watcher/FilePicker.cs'),
-          ],
-          { windowsHide: true, stdio: 'pipe' }
-        );
-        fs.writeFileSync(
-          harnessCs,
-          [
-            'using System;',
-            'using System.Reflection;',
-            'public static class Harness {',
-            '  public static int Main(string[] args) {',
-            '    Assembly asm = Assembly.LoadFrom(args[0]);',
-            '    Type t = asm.GetType("AgyClaudeStyle.Watcher.Program");',
-            '    if (args[1] == "has-lock") {',
-            '      MethodInfo m = t.GetMethod("HasActiveArchiveLockOrRecentRestore", BindingFlags.NonPublic | BindingFlags.Static);',
-            '      Console.WriteLine((bool)m.Invoke(null, null) ? "TRUE" : "FALSE");',
-            '    } else if (args[1] == "enabled") {',
-            '      FieldInfo fp = t.GetField("_pluginDir", BindingFlags.NonPublic | BindingFlags.Static);',
-            '      FieldInfo fb = t.GetField("_baseDir", BindingFlags.NonPublic | BindingFlags.Static);',
-            '      fp.SetValue(null, args[2]);',
-            '      fb.SetValue(null, args[3]);',
-            '      MethodInfo m = t.GetMethod("IsAutoArchiveOnExitEnabled", BindingFlags.NonPublic | BindingFlags.Static);',
-            '      Console.WriteLine((bool)m.Invoke(null, null) ? "TRUE" : "FALSE");',
-            '    }',
-            '    return 0;',
-            '  }',
-            '}',
-          ].join('\n'),
-          'utf8'
-        );
-        execFileSync(cscPath, ['/nologo', '/warnaserror', '/target:exe', `/out:${harnessExe}`, harnessCs], {
-          windowsHide: true,
-          stdio: 'pipe',
-        });
-
-        const fakeHome = path.join(csDir, 'fake-home');
-        const fakeArchive = path.join(fakeHome, '.gemini', 'antigravity', 'conversations_archive');
-        fs.mkdirSync(fakeArchive, { recursive: true });
-        const runHasLock = () =>
-          execFileSync(harnessExe, [watcherDll, 'has-lock'], {
-            encoding: 'utf8',
-            windowsHide: true,
-            env: { ...process.env, USERPROFILE: fakeHome },
-          }).trim();
-
-        // Empty archiveDir -> FALSE (allowed)
-        assert.equal(runHasLock(), 'FALSE', 'C# Watcher: empty archiveDir should allow archive');
-
-        // Real writeLastArchiveResult(restore-and-restart) with recordedAt -> TRUE (90s restore guard works!)
-        arch.writeLastArchiveResult(fakeArchive, { ok: true, action: 'restore-and-restart', restoredCount: 2, relaunched: true });
-        assert.equal(runHasLock(), 'TRUE', 'C# Watcher MUST respect recordedAt in .last-archive-result.json for recent restore-and-restart');
-
-        // Stale (>90s) restore-and-restart -> FALSE
-        const resFile = path.join(fakeArchive, '.last-archive-result.json');
-        const oldIso = new Date(Date.now() - 180000).toISOString();
-        fs.writeFileSync(resFile, JSON.stringify({ schema: 1, recordedAt: oldIso, action: 'restore-and-restart', ok: true }), 'utf8');
-        assert.equal(runHasLock(), 'FALSE', 'C# Watcher: >90s old restore result should no longer block exit archive');
-
-        // Recent successful auto-exit-archive -> TRUE (idempotent dedup)
-        arch.writeLastArchiveResult(fakeArchive, { ok: true, action: 'auto-exit-archive', movedCount: 3, relaunched: false });
-        assert.equal(runHasLock(), 'TRUE', 'C# Watcher: recent successful auto-exit-archive must suppress duplicate run');
-        fs.unlinkSync(resFile);
-
-        // Active detached task with LIVE pid (current Node pid) -> TRUE (no 4s vs 5.5s race!)
-        arch.writeActiveArchiveTask(fakeArchive, { action: 'auto-exit-archive', pid: process.pid });
-        assert.equal(runHasLock(), 'TRUE', 'C# Watcher must yield while detached archive task PID is alive');
-
-        // Active detached auto-exit-archive with DEAD pid (killed with host Job Object) -> FALSE (Watcher takes over!)
-        arch.writeActiveArchiveTask(fakeArchive, { action: 'auto-exit-archive', pid: 99999999 });
-        assert.equal(runHasLock(), 'FALSE', 'C# Watcher must take over fallback if detached auto-exit-archive PID died');
-
-        // Active restore-and-restart within 30s -> TRUE (conservative protection even during handoff)
-        arch.writeActiveArchiveTask(fakeArchive, { action: 'restore-and-restart', pid: 99999999 });
-        assert.equal(runHasLock(), 'TRUE', 'C# Watcher must conservatively yield during active restore-and-restart handoff');
-        fs.unlinkSync(path.join(fakeArchive, '.archive-task-active.json'));
-
-        // IsAutoArchiveOnExitEnabled supports boolean true, string "on", and honors false
-        const pDir = path.join(csDir, 'plug');
-        const bDir = path.join(csDir, 'base');
-        fs.mkdirSync(pDir, { recursive: true });
-        fs.mkdirSync(bDir, { recursive: true });
-        fs.writeFileSync(path.join(pDir, 'config.json'), JSON.stringify({ autoArchiveOnExit: true }), 'utf8');
-        assert.equal(
-          execFileSync(harnessExe, [watcherDll, 'enabled', pDir, bDir], { encoding: 'utf8', windowsHide: true }).trim(),
-          'TRUE'
-        );
-        fs.writeFileSync(path.join(pDir, 'config.json'), JSON.stringify({ autoArchiveOnExit: 'on' }), 'utf8');
-        assert.equal(
-          execFileSync(harnessExe, [watcherDll, 'enabled', pDir, bDir], { encoding: 'utf8', windowsHide: true }).trim(),
-          'TRUE'
-        );
-        fs.writeFileSync(path.join(pDir, 'config.json'), JSON.stringify({ autoArchiveOnExit: false }), 'utf8');
-        assert.equal(
-          execFileSync(harnessExe, [watcherDll, 'enabled', pDir, bDir], { encoding: 'utf8', windowsHide: true }).trim(),
-          'FALSE'
-        );
-      }
-    }
 
     await daemon.stop(false, { skipAutoArchive: true });
   } finally {
@@ -3147,150 +2858,6 @@ test('Wave 5 P0: Watcher handoff (.archive-task-pending.json) escapes Job Object
     );
     assert.equal(yieldRes2.ok, true);
     assert.deepEqual(signals2, [{ pid: 4002, sig: 'SIGTERM' }], 'Must yield daemon PID read from pluginDir/.daemon.pid via SIGTERM');
-
-    // 4) Real Windows C# Program.cs compilation (/warnaserror) + reflection verification of HasPendingArchiveTask & ShouldSuppressNativeDaemonRespawn
-    const macWatcherSrc = fs.readFileSync(path.join(ROOT, 'installer/macos/Watcher/main.swift'), 'utf8');
-    for (const needle of [
-      'hasPendingArchiveTask',
-      'shouldSuppressNativeDaemonRespawn',
-      'tryClaimPendingArchiveTask',
-      'runClaimedArchiveTask',
-      '.archive-task-pending.json',
-      '--run-task=',
-    ]) {
-      assert.ok(macWatcherSrc.includes(needle), `macOS Watcher main.swift must include ${needle}`);
-    }
-
-    if (process.platform === 'win32') {
-      const cscPath = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-      if (fs.existsSync(cscPath)) {
-        const csDir = path.join(tmpRoot, 'cs-w5-watcher');
-        fs.mkdirSync(csDir, { recursive: true });
-        const watcherDll = path.join(csDir, 'WatcherW5.dll');
-        const harnessCs = path.join(csDir, 'HarnessW5.cs');
-        const harnessExe = path.join(csDir, 'HarnessW5.exe');
-        execFileSync(
-          cscPath,
-          [
-            '/nologo',
-            '/warnaserror',
-            '/target:library',
-            '/r:System.dll',
-            '/r:System.Core.dll',
-            '/r:System.Net.Http.dll',
-            '/r:System.Windows.Forms.dll',
-            '/r:System.Drawing.dll',
-            `/out:${watcherDll}`,
-            path.join(ROOT, 'installer/common/MiniJson.cs'),
-            path.join(ROOT, 'installer/common/CdpClient.cs'),
-            path.join(ROOT, 'installer/common/RuntimeChannels.cs'),
-            path.join(ROOT, 'installer/watcher/Program.cs'),
-            path.join(ROOT, 'installer/watcher/FilePicker.cs'),
-          ],
-          { windowsHide: true, stdio: 'pipe' }
-        );
-        fs.writeFileSync(
-          harnessCs,
-          [
-            'using System;',
-            'using System.Reflection;',
-            'using System.Threading;',
-            'public static class HarnessW5 {',
-            '  public static int Main(string[] args) {',
-            '    Assembly asm = Assembly.LoadFrom(args[0]);',
-            '    Type t = asm.GetType("AgyClaudeStyle.Watcher.Program");',
-            '    BindingFlags bf = BindingFlags.NonPublic | BindingFlags.Static;',
-            '    if (args[1] == "has-pending") {',
-            '      Console.WriteLine((bool)t.GetMethod("HasPendingArchiveTask", bf).Invoke(null, null) ? "TRUE" : "FALSE");',
-            '    } else if (args[1] == "suppress") {',
-            '      int inFlight = args.Length > 2 ? int.Parse(args[2]) : 0;',
-            '      t.GetField("_manualArchiveInFlight", bf).SetValue(null, inFlight);',
-            '      Console.WriteLine((bool)t.GetMethod("ShouldSuppressNativeDaemonRespawn", bf).Invoke(null, null) ? "TRUE" : "FALSE");',
-            '    } else if (args[1] == "claim") {',
-            '      t.GetField("_pluginDir", bf).SetValue(null, args[2]);',
-            '      t.GetField("_baseDir", bf).SetValue(null, args[2]);',
-            '      t.GetField("_manualArchiveInFlight", bf).SetValue(null, 0);',
-            '      using (ManualResetEventSlim ev = new ManualResetEventSlim(false)) {',
-            '        t.GetMethod("TryClaimAndStartPendingArchiveTask", bf).Invoke(null, new object[] { ev });',
-            '        DateTime dl = DateTime.UtcNow.AddSeconds(15);',
-            '        while (DateTime.UtcNow < dl) {',
-            '          int cur = (int)t.GetField("_manualArchiveInFlight", bf).GetValue(null);',
-            '          if (cur == 0) break;',
-            '          Thread.Sleep(50);',
-            '        }',
-            '        int finalState = (int)t.GetField("_manualArchiveInFlight", bf).GetValue(null);',
-            '        Console.WriteLine("INFLIGHT=" + finalState);',
-            '      }',
-            '    }',
-            '    return 0;',
-            '  }',
-            '}',
-          ].join('\n'),
-          'utf8'
-        );
-        execFileSync(cscPath, ['/nologo', '/warnaserror', '/target:exe', `/out:${harnessExe}`, harnessCs], {
-          windowsHide: true,
-          stdio: 'pipe',
-        });
-
-        const fakeHome = path.join(csDir, 'home');
-        const fakeArch = path.join(fakeHome, '.gemini', 'antigravity', 'conversations_archive');
-        fs.mkdirSync(fakeArch, { recursive: true });
-        const runProbe = (cmd, extra = []) =>
-          execFileSync(harnessExe, [watcherDll, cmd, ...extra], {
-            encoding: 'utf8',
-            windowsHide: true,
-            env: { ...process.env, USERPROFILE: fakeHome },
-          }).trim();
-
-        // 1) Empty -> FALSE / FALSE
-        assert.equal(runProbe('has-pending'), 'FALSE');
-        assert.equal(runProbe('suppress', ['0']), 'FALSE');
-
-        // 2) _manualArchiveInFlight == 1 -> suppress TRUE even without pending file
-        assert.equal(runProbe('suppress', ['1']), 'TRUE', 'In-flight manual archive must suppress EnsureNativeDaemonRunning');
-
-        // 3) Fresh .archive-task-pending.json -> has-pending TRUE & suppress TRUE
-        arch.writePendingArchiveTask(fakeArch, { action: 'archive-and-restart', convDir, archiveDir: fakeArch });
-        assert.equal(runProbe('has-pending'), 'TRUE', 'Fresh .archive-task-pending.json must be detected');
-        assert.equal(runProbe('suppress', ['0']), 'TRUE', 'Pending archive handoff must suppress EnsureNativeDaemonRunning');
-
-        // 4) Stale (>120s) .archive-task-pending.json -> has-pending FALSE, suppress FALSE, and claim auto-cleans stale file
-        const staleIso = new Date(Date.now() - 180000).toISOString();
-        const fakePendingPath = path.join(fakeArch, '.archive-task-pending.json');
-        fs.writeFileSync(fakePendingPath, JSON.stringify({ schema: 1, id: 'stale-1', requestedAt: staleIso }), 'utf8');
-        assert.equal(runProbe('has-pending'), 'FALSE', 'Stale (>120s) pending handoff must expire');
-        assert.equal(runProbe('suppress', ['0']), 'FALSE');
-        assert.equal(runProbe('claim', [ROOT]), 'INFLIGHT=0');
-        assert.equal(fs.existsSync(fakePendingPath), false, 'Watcher claim path must clean stale >120s pending file');
-
-        // 5) Fresh handoff .archive-task-active.json (pid=0, handoff=true, <30s) -> suppress TRUE
-        arch.writeActiveArchiveTask(fakeArch, { action: 'archive-and-restart', pid: 0, handoff: true });
-        assert.equal(runProbe('suppress', ['0']), 'TRUE', 'Active handoff lock (<30s) must suppress EnsureNativeDaemonRunning');
-        fs.unlinkSync(path.join(fakeArch, '.archive-task-active.json'));
-
-        // 6) Real end-to-end Watcher claim -> rename .archive-task-claimed-*.json -> Process.Start conversation-archive.mjs --run-task= -> trace written & lock released
-        const isoConv = path.join(csDir, 'empty-conv');
-        fs.mkdirSync(isoConv, { recursive: true });
-        arch.writePendingArchiveTask(fakeArch, {
-          action: 'archive-and-restart',
-          convDir: isoConv,
-          archiveDir: fakeArch,
-          gracefulQuit: false,
-          relaunch: false,
-          waitExitTimeoutMs: 500,
-          pollMs: 50,
-          settleMs: 0,
-        });
-        assert.equal(runProbe('claim', [ROOT]), 'INFLIGHT=0', 'Watcher must claim, execute conversation-archive.mjs --run-task=, and release _manualArchiveInFlight');
-        assert.equal(fs.existsSync(fakePendingPath), false, 'Claimed pending file must be moved/consumed');
-        const leftoverClaimed = fs.readdirSync(fakeArch).filter((f) => f.startsWith('.archive-task-claimed-'));
-        assert.deepEqual(leftoverClaimed, [], 'No leftover .archive-task-claimed-*.json files may remain');
-        const csTracePath = path.join(fakeArch, 'archive-trace.log');
-        assert.equal(fs.existsSync(csTracePath), true, 'Watcher-spawned conversation-archive.mjs --run-task= must execute and emit archive-trace.log');
-        assert.ok(fs.readFileSync(csTracePath, 'utf8').includes('TASK_START'), 'archive-trace.log must confirm real TASK_START execution');
-      }
-    }
 
     await daemon.stop(false, { skipAutoArchive: true });
   } finally {

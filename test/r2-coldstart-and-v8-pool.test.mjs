@@ -14,13 +14,6 @@ import { putUsageDiskCache, flushUsageDiskCache } from '../src/daemon/telemetry-
 import { resolveSafeWatchDir } from '../src/daemon/daemon-loop.mjs';
 import { handleStorageAction } from '../src/daemon/storage-guard-actions.mjs';
 import { HOST_FSM_STATES, ENTRY_FSM_STATES } from '../src/daemon/session-fsm.mjs';
-import { PAGE_HEALTH_PROBE_EXPRESSION } from '../src/daemon/session-heal-channels.mjs';
-import {
-  collectOptionalOmniTopEntries,
-  collectNativePluginEntries,
-  createInstallManifestPayload,
-} from '../scripts/build-common.mjs';
-import { collectLinuxPortableEntries } from '../scripts/build-linux.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -81,174 +74,14 @@ test('R2 Task 1: allowMemberProps=false preserves native V8 .prop IC while keepi
   assert.ok(omniExpr.includes('.addEventListener('), 'Delayed channel omni must preserve .addEventListener native IC');
 
   const report = cdp.getChannelBudgetReport(
-    { ...cdp.DEFAULT_CONFIG, omniModule: 'on', sidebarStudio: 'on', hostLocalization: 'on', thoughtTranslate: 'ai' },
+    { ...cdp.DEFAULT_CONFIG, omniModule: 'on', hostLocalization: 'on' },
     { noDiskCache: true }
   );
   assert.equal(report.ok, true, `Over-budget channels: ${report.overBudgetChannels.join(', ')}`);
 });
 
-test('R2 Task 2: Ch8 periodicPicker <2KB stub prewarms/intercepts, upgrades via on-demand RPC, 0-injects on off, and ships in all 3 platforms', async () => {
-  const stubPath = path.join(ROOT, 'vendor', 'periodic-picker', 'periodic-picker-stub.js');
-  assert.equal(fs.existsSync(stubPath), true, 'periodic-picker-stub.js must exist');
-  const stubSrc = fs.readFileSync(stubPath, 'utf8');
-  const stubBytes = Buffer.byteLength(stubSrc, 'utf8');
-  assert.ok(stubBytes < 2048, `periodic-picker-stub.js must be < 2 KB, got ${stubBytes} B`);
-  assert.equal(/[^\x00-\x7f]/.test(stubSrc), false, 'periodic-picker-stub.js must be pure ASCII');
-  assert.equal(/innerHTML|outerHTML|insertAdjacentHTML/.test(stubSrc), false, 'periodic-picker-stub.js must have 0 innerHTML');
-
-  // off / false 时连桩也不注入（0 内存 0 监听）
-  assert.equal(cdp.buildPeriodicPickerStubExpression({ ...cdp.DEFAULT_CONFIG, periodicModelPicker: 'off' }), '');
-  assert.equal(cdp.buildPeriodicPickerStubExpression({ ...cdp.DEFAULT_CONFIG, periodicModelPicker: false }), '');
-
-  const stubExpr = cdp.buildPeriodicPickerStubExpression(cdp.DEFAULT_CONFIG, { noDiskCache: true });
-  const fullExpr = cdp.buildPeriodicPickerExpression(cdp.DEFAULT_CONFIG, { noDiskCache: true });
-  assert.ok(stubExpr.length > 0 && stubExpr.length < 10000, `Stub wrapper expr should be lightweight (got ${stubExpr.length})`);
-  assert.ok(fullExpr.length > stubExpr.length * 50, 'Full Ch8 bundle must remain offloaded from boot stub');
-
-  // VM 沙盒验证：mouseenter 预热 -> pointerdown 记录 pendingOpen 并发 RPC -> 完整 Ch8 自动接管与自清理
-  const listeners = new Map();
-  const sentBindingPayloads = [];
-  const triggerBtn = {
-    getAttribute: (k) => (k === 'data-testid' ? 'model-selector-trigger' : null),
-    closest: (sel) => (sel === '[data-testid="model-selector-trigger"]' ? triggerBtn : null),
-  };
-  const doc = {
-    readyState: 'complete',
-    title: 'Antigravity',
-    documentElement: {
-      getAttribute: () => null,
-      setAttribute() {},
-      removeAttribute() {},
-    },
-    body: { classList: { contains: () => true } },
-    getElementById: () => null,
-    querySelector: (sel) => (sel.includes('model-selector-trigger') ? triggerBtn : null),
-    querySelectorAll: () => [],
-    addEventListener(type, fn, cap) {
-      const k = `${type}:${Boolean(cap)}`;
-      if (!listeners.has(k)) listeners.set(k, new Set());
-      listeners.get(k).add(fn);
-    },
-    removeEventListener(type, fn, cap) {
-      listeners.get(`${type}:${Boolean(cap)}`)?.delete(fn);
-    },
-  };
-  const win = {
-    document: doc,
-    location: { href: 'vscode-file://vscode-app/workbench.html', protocol: 'vscode-file:' },
-    __agPrismSetting: (payload) => sentBindingPayloads.push(JSON.parse(payload)),
-    Date,
-    JSON,
-    String,
-    Number,
-    Boolean,
-    Object,
-    Array,
-    Math,
-    Error,
-    setTimeout,
-    clearTimeout,
-  };
-  win.window = win;
-  win.globalThis = win;
-  win.self = win;
-  win.top = win;
-
-  const stubMountRes = vm.runInNewContext(stubExpr, win);
-  assert.equal(stubMountRes.ok, true);
-  assert.equal(stubMountRes.status, 'stub');
-  assert.ok(win.__agPrismPeriodicStub, 'Stub instance must be mounted');
-  assert.equal(win.__agPrismPeriodicPicker, undefined, 'Full Ch8 must NOT be loaded initially');
-
-  // 探针识别 stub 健康且 codeHash 匹配
-  const probeStub = vm.runInNewContext(PAGE_HEALTH_PROBE_EXPRESSION, win);
-  assert.equal(probeStub.hasPeriodicPicker, true);
-  assert.equal(probeStub.periodicPickerCodeHash, stubMountRes.codeHash);
-
-  // 触发 mouseenter（预热）与 pointerdown（拦截并记录 __agPeriodicPendingOpen）
-  for (const fn of listeners.get('mouseenter:true') || []) fn({ target: triggerBtn });
-  assert.equal(sentBindingPayloads.length, 1);
-  assert.deepEqual(sentBindingPayloads[0], { action: 'request-periodic-picker', reason: 'prewarm' });
-
-  for (const fn of listeners.get('pointerdown:true') || []) fn({ target: triggerBtn, button: 0 });
-  assert.equal(sentBindingPayloads.length, 2);
-  assert.deepEqual(sentBindingPayloads[1], { action: 'request-periodic-picker', reason: 'pointerdown' });
-  assert.equal(win.__agPeriodicPendingOpen?.trigger, triggerBtn);
-  assert.equal(win.__agPeriodicPendingOpen?.autoOpen, true);
-  assert.ok(Number.isFinite(win.__agPeriodicPendingOpen?.pointerDownAt));
-
-  // 通过真实 PrismDaemon + RpcDispatcher 测试 request-periodic-picker 按需下发闭环
-  const openedTriggers = [];
-  const evalReceived = [];
-  const fakeEntry = {
-    wsUrl: 'ws://127.0.0.1:9222/page/1',
-    mainFrameId: 'F1',
-    hasFrameTree: true,
-    sidebarHostVerified: true,
-    sidebarVerifiedDocument: 0,
-    sidebarDocument: 0,
-    sidebarHostContextId: 7,
-    contextFrames: new Map([[7, { frameId: 'F1', isDefault: true, type: 'default', docGen: 0 }]]),
-    periodicPickerMounted: false,
-    session: {
-      closed: false,
-      async send(method, params) {
-        if (method === 'Runtime.evaluate') {
-          evalReceived.push(params);
-          // 模拟完整 Ch8 接管结果（销毁 stub、置位 fullLoaded、消费 pendingOpen 并自动 open）
-          win.__agPrismPeriodicStub?.destroy?.();
-          delete win.__agPrismPeriodicStub;
-          win.__agPeriodicFullLoaded = true;
-          const pending = win.__agPeriodicPendingOpen;
-          delete win.__agPeriodicPendingOpen;
-          win.__agPrismPeriodicPicker = {
-            __prismCodeHash: 'fullHash1',
-            getStatus: () => ({ status: 'active', mode: 'on' }),
-            open: (trig) => openedTriggers.push(trig),
-          };
-          if (pending?.autoOpen) win.__agPrismPeriodicPicker.open(pending.trigger);
-          return { result: { value: { ok: true, status: 'active' } } };
-        }
-        return {};
-      },
-    },
-  };
-  const daemon = new PrismDaemon({ rootDir: ROOT, bundleCachePath: false, silent: true, enableAutoUpdateTimer: false, enableStorageGuardTimer: false });
-  daemon.periodicPickerExpr = stubExpr;
-  await daemon.handleBindingCall(fakeEntry, {
-    name: cdp.SETTING_BINDING,
-    payload: JSON.stringify({ action: 'request-periodic-picker', reason: 'pointerdown' }),
-    executionContextId: 7,
-  });
-
-  assert.equal(evalReceived.length, 1, 'RPC request-periodic-picker must dispatch full Ch8 Runtime.evaluate');
-  assert.ok(evalReceived[0].expression.includes('__agPeriodicFullLoaded'), 'Full Ch8 expression must set __agPeriodicFullLoaded');
-  assert.equal(evalReceived[0].contextId, 7);
-  assert.equal(fakeEntry.periodicPickerFullDelivered, true);
-  assert.equal(win.__agPeriodicFullLoaded, true);
-  assert.equal(win.__agPrismPeriodicStub, undefined, 'Stub must be destroyed and removed after upgrade');
-  assert.equal((listeners.get('mouseenter:true')?.size || 0) + (listeners.get('pointerdown:true')?.size || 0), 0, 'Stub listeners must be cleaned');
-  assert.deepEqual(openedTriggers, [triggerBtn], 'Pending open must auto-open on trigger after upgrade');
-
-  // 升级后探针仍上报 stubHash，防 session-heal 误判 hashMismatch 回退覆盖为 stub
-  const probeFull = vm.runInNewContext(PAGE_HEALTH_PROBE_EXPRESSION, win);
-  assert.equal(probeFull.hasPeriodicPicker, true);
-  assert.equal(probeFull.periodicPickerCodeHash, stubMountRes.codeHash);
-
-  // 三端打包清单与安装保护清单校验
-  const topNames = new Set(collectOptionalOmniTopEntries().map((e) => e.name));
-  assert.equal(topNames.has('vendor/periodic-picker/periodic-picker-stub.js'), true, 'Win/macOS top entries must include periodic-picker-stub.js');
-  const nativeEntries = collectNativePluginEntries();
-  const nativeNames = new Set(nativeEntries.map((e) => e.name));
-  assert.equal(nativeNames.has('native-plugin/vendor/periodic-picker/periodic-picker-stub.js'), true);
-  const linuxNames = new Set(collectLinuxPortableEntries().map((e) => e.name));
-  assert.equal(linuxNames.has('obsidian-prism-linux/native-plugin/vendor/periodic-picker/periodic-picker-stub.js'), true);
-  const { manifest } = createInstallManifestPayload({ pluginEntries: nativeEntries });
-  assert.ok(manifest.files.some((f) => f.path === 'vendor/periodic-picker/periodic-picker-stub.js'));
-  assert.ok(PROTECTED_USER_PATHS.includes('.bundle-cache/'));
-});
-
 test('R2 Task 3: compile cache hook, sharded .bundle-cache/ + legacy cleanup, fast stat hit (<15ms), and 1-byte same-mtime tamper fallback', async () => {
+  assert.ok(PROTECTED_USER_PATHS.includes('.bundle-cache/'));
   const mainSrc = fs.readFileSync(path.join(ROOT, 'sidecars', 'daemon', 'main.mjs'), 'utf8');
   assert.ok(mainSrc.includes('module.enableCompileCache'), 'sidecars/daemon/main.mjs must enable Node 24 compile cache');
   assert.ok(mainSrc.includes('compile-cache'), 'Compile cache must live under sidecar_data/obsidian-prism/compile-cache');
@@ -277,10 +110,8 @@ test('R2 Task 3: compile cache hook, sharded .bundle-cache/ + legacy cleanup, fa
     });
     const coldExpr = dCold.rebuildBundle();
     assert.equal(fs.existsSync(path.join(shardDir, 'ch1.json')), true, 'Sharded cache must create ch1.json');
-    assert.equal(fs.existsSync(path.join(shardDir, 'ch-periodicPicker-stub.json')), true, 'Sharded cache must create ch-periodicPicker-stub.json');
     assert.equal(fs.existsSync(path.join(shardDir, 'ch-omni.json')), true, 'Sharded cache must create per-channel shard files');
     assert.equal(fs.existsSync(legacyFile), false, 'Writing sharded cache must clean up legacy .bundle-cache.json');
-    assert.equal(fs.existsSync(path.join(shardDir, 'ch-periodicPicker.json')), false, 'Full Ch8 must not be precompiled on boot');
 
     // 模拟冷启热命中：连续 3 次刷新 require.cache 冷模块加载，验证 fast stat 通道命中、0 次子进程派生且中位数 < 15ms
     const cpMod = require('child_process');
@@ -437,17 +268,15 @@ test('R2 Task 4: fs.watch port wake (<30ms target + realpathSync.native), parall
     });
     pipeDaemon._cdp = {
       ...pipeDaemon._cdp,
-      readConfig: () => ({ ...cdp.DEFAULT_CONFIG, omniModule: 'on', thoughtTranslate: 'ai' }),
+      readConfig: () => ({ ...cdp.DEFAULT_CONFIG, omniModule: 'on' }),
       CdpSession: { connect: async () => mockSession },
     };
     pipeDaemon.channelOrchestrator.injectExpr = 'CH1_EXPR';
     pipeDaemon.channelOrchestrator.ensureOmniServer = async () => ({ running: true, getServerInfo: () => ({ baseUrl: 'http://127.0.0.1:1', token: 't' }) });
     pipeDaemon.channelOrchestrator.setChannelExpr('omni', 'OMNI_EXPR');
-    pipeDaemon.channelOrchestrator.setChannelExpr('thought', 'THOUGHT_EXPR');
     pipeDaemon.channelOrchestrator.setChannelExpr('inlineDiff', 'DIFF_EXPR');
     pipeDaemon.channelOrchestrator.setChannelExpr('telemetry', 'TEL_EXPR');
-    pipeDaemon.channelOrchestrator.setChannelExpr('homeStudio', 'HOME_EXPR');
-    pipeDaemon.channelOrchestrator.setChannelExpr('periodicPicker', 'PP_STUB_EXPR');
+    pipeDaemon.channelOrchestrator.setChannelExpr('effortSlider', 'EFFORT_EXPR');
 
     const entry = await pipeDaemon.attachTarget({
       id: 'p1',
@@ -631,19 +460,4 @@ test('R2 Task 5: 24h zero-footprint residency (telemetry dirty-diff, poll backof
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-});
-
-test('R2 Task 6: C#/Swift Watchers lazy-load fallback scripts, wait 1.5s when spawning Daemon, and drop redundant 2s Swift directory scan', () => {
-  const csSrc = fs.readFileSync(path.join(ROOT, 'installer', 'watcher', 'Program.cs'), 'utf8');
-  const swiftSrc = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Watcher', 'main.swift'), 'utf8');
-
-  assert.ok(csSrc.includes('bool fallbackScriptsLoaded = false;'), 'Program.cs must lazy-load fallback scripts');
-  assert.ok(csSrc.includes('ensureFallbackScriptsLoaded'), 'Program.cs must expose ensureFallbackScriptsLoaded helper');
-  assert.ok(csSrc.includes('exitEvent.Wait(150)'), 'Program.cs must provide 1.5s yield window when spawning native daemon');
-  assert.ok(csSrc.includes('skipStandbyReload'), 'Program.cs FileSystemWatcher must skip reload while in standby');
-
-  assert.ok(swiftSrc.includes('var fallbackScriptsLoaded = false'), 'main.swift must lazy-load fallback scripts');
-  assert.ok(swiftSrc.includes('ensureFallbackScriptsLoaded'), 'main.swift must expose ensureFallbackScriptsLoaded helper');
-  assert.ok(swiftSrc.includes('.milliseconds(150)'), 'main.swift must provide 1.5s yield window when spawning native daemon');
-  assert.ok(swiftSrc.includes('if dirSource == nil && fallbackScriptsLoaded'), 'main.swift must not run unconditional 2s directory scan when DispatchSource is active');
 });

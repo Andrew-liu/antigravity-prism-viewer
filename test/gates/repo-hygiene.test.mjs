@@ -22,17 +22,17 @@ const ALLOWED_ROOT_FILES = new Set([
   'README.en.md',
   'THIRD_PARTY_NOTICES.md',
   'config.example.json',
+  'install.ps1',
+  'install.sh',
   'package.json',
   'plugin.json',
   // Legacy runtime modules pending Phase 2 src/ consolidation
   'animated-icons.js',
   'cdp.js',
-  'context-menu-btw.js',
   'conv-aura.js',
   'crystal-prism-core.js',
   'dual-mascot-rig.js',
   'home-ripple-host.js',
-  'home-studio-panel.js',
   'host-workbench-enhancer.js',
   'i18n-core.js',
   'i18n-locales.js',
@@ -40,7 +40,6 @@ const ALLOWED_ROOT_FILES = new Set([
   'model-glyph-crystal.js',
   'motion-engine.js',
   'prism-rim-canvas.js',
-  'pulse-vial-bridge.js',
   'remove.js',
   'ripple-core.js',
   'settings-panel.js',
@@ -49,7 +48,6 @@ const ALLOWED_ROOT_FILES = new Set([
   'style.css',
   'ui-runtime.js',
   'usage-core.js',
-  'vial-core.js',
 ]);
 
 // Existing legacy version-stamped test files grandfathered until Phase 3 consolidation.
@@ -102,7 +100,7 @@ function listTrackedRootFiles() {
     return out
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l && !l.includes('/'));
+      .filter((l) => l && !l.includes('/') && fs.existsSync(path.join(ROOT, l)));
   } catch {
     const ignored = new Set(['config.json', '.bundle-cache.json', '.DS_Store', 'package-lock.json']);
     return fs
@@ -120,6 +118,8 @@ const ADR_FILES = [
   'docs/adr/ADR-004-ch1-budget-and-single-channel-registry.md',
   'docs/adr/ADR-005-explicit-fsm-and-composition.md',
   'docs/adr/ADR-006-zero-innerhtml-and-cssom-hygiene.md',
+  'docs/adr/ADR-007-readonly-trajectory-sqlite.md',
+  'docs/adr/ADR-008-trilingual-and-script-installer.md',
 ];
 
 test('Phase 1 directory hygiene: community docs live in .github/, multilingual docs in docs/, Windows bat scripts in scripts/win/, and root stays within allowlist', () => {
@@ -197,6 +197,7 @@ test('Phase 1 documentation relative links and image assets resolve to real file
     'README.md',
     'README.en.md',
     'docs/CONTRIBUTORS.md',
+    'docs/INSTALL_AGENT.md',
     ...ADR_FILES,
     'CHANGELOG.md',
     '.github/ARCHITECTURE.md',

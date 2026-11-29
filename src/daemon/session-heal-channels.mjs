@@ -1,10 +1,9 @@
-// Obsidian Prism 窗口健康探针（由 CHANNEL_REGISTRY 自动派生）与全表驱动次级通道自愈引擎（无原型 Mixin）
+// antigravity-prism-viewer 窗口健康探针（由 CHANNEL_REGISTRY 自动派生）与全表驱动次级通道自愈引擎
 import { createRequire } from 'node:module';
 import {
   isChannelInCooldown,
   recordChannelSuccess,
   recordChannelSkipped,
-  recordChannelOff,
 } from './session-fsm.mjs';
 import { evalChannelExpressionSafe, recordChannelEvalFailure } from './channel-sync-engine.mjs';
 import { CHANNEL_STATIC_SPECS, extractTargetCodeHash } from './channel-coordinator.mjs';
@@ -12,17 +11,13 @@ import { CHANNEL_STATIC_SPECS, extractTargetCodeHash } from './channel-coordinat
 const require = createRequire(import.meta.url);
 const { buildPageHealthProbeExpression } = require('../channels/registry.cjs');
 
-// 整页健康探针完全从唯一真相源 CHANNEL_REGISTRY 自动拼装生成（零手工平行字段）
 export const PAGE_HEALTH_PROBE_EXPRESSION = buildPageHealthProbeExpression();
 
 function isProbeChannelHealthy(spec, probe) {
   if (!probe || !spec?.probeKey) return true;
-  if (spec.id === 'suggester') {
-    return probe.hasSuggester !== false && probe.hasSuggesterUi !== false;
-  }
   if (!probe[spec.probeKey]) return false;
   for (const extraKey of spec.probeExtraKeys || []) {
-    if (extraKey === 'needsSettingsChannel' || extraKey === 'needsHomeStudioChannel') continue;
+    if (extraKey === 'needsSettingsChannel') continue;
     if (!probe[extraKey]) return false;
   }
   return true;
@@ -32,8 +27,8 @@ function hasProbeChannelResidue(spec, probe) {
   if (!probe || !spec?.probeKey) return false;
   if (probe[spec.probeKey]) return true;
   for (const extraKey of spec.probeExtraKeys || []) {
-    if (extraKey === 'hasOmniBridge' || extraKey === 'hasOmniServerMeta' || extraKey === 'hasSidebarBridge') continue;
-    if (extraKey === 'needsSettingsChannel' || extraKey === 'needsHomeStudioChannel') continue;
+    if (extraKey === 'hasOmniBridge' || extraKey === 'hasOmniServerMeta' || extraKey === 'hasDashboardBridge') continue;
+    if (extraKey === 'needsSettingsChannel') continue;
     if (probe[extraKey]) return true;
   }
   return false;
@@ -42,13 +37,15 @@ function hasProbeChannelResidue(spec, probe) {
 export function planChannelsForHeal(orch, entry, cfg, probe, now) {
   const items = [];
   let hostI18nMeta = null;
+  const activeSpecs = Array.isArray(orch?.getCdp?.()?.CHANNEL_REGISTRY) && orch.getCdp().CHANNEL_REGISTRY.length > 0
+    ? orch.getCdp().CHANNEL_REGISTRY
+    : CHANNEL_STATIC_SPECS;
 
-  for (const spec of CHANNEL_STATIC_SPECS) {
+  for (const spec of activeSpecs) {
     if (spec.injectMode === 'oopif-swarm') continue;
     const f = spec.fields;
     const id = spec.id;
 
-    // On-demand RPC 通道（Ch9 settings）
     if (spec.injectMode === 'on-demand-rpc') {
       const shouldCheck = Boolean(probe.needsSettingsChannel || probe.hasSettingsPanel || probe.settingsCodeHash);
       const expectedHash = shouldCheck ? orch.getChannelExprHash(spec, orch.ensureSettingsExpr()) : '';
@@ -64,7 +61,6 @@ export function planChannelsForHeal(orch, entry, cfg, probe, now) {
       continue;
     }
 
-    // Ch2 Omni（结合实时页面 omniMode）
     if (id === 'omni') {
       const enabled = orch.isChannelEnabled(spec, cfg) && probe.omniMode !== 'off';
       const hasClientOnDisk = enabled && orch.hasChannelFile(spec);
@@ -77,21 +73,6 @@ export function planChannelsForHeal(orch, entry, cfg, probe, now) {
       continue;
     }
 
-    // Ch3 Sidebar Studio（结合 v2 安全校验）
-    if (id === 'sidebar') {
-      const enabled = orch.isChannelEnabled(spec, cfg);
-      const hasSafeOnDisk = enabled && orch.hasChannelFile(spec);
-      const needsHeal =
-        enabled &&
-        !isChannelInCooldown(entry, 'sidebar', now) &&
-        (!probe.hasSidebarBridge || (hasSafeOnDisk && !probe.hasSidebar));
-      const needsCleanup =
-        !enabled && Boolean(probe.hasSidebar || entry.sidebarScriptId || entry.sidebarMounted || entry.sidebarBindingAdded);
-      items.push({ spec, enabled, hasOnDisk: hasSafeOnDisk, needsHeal, needsCleanup, hashMismatch: false });
-      continue;
-    }
-
-    // Ch4 Host I18n（含隔离世界扩展静音协同）
     if (id === 'hostI18n') {
       const enabled = orch.isChannelEnabled(spec, cfg);
       const expectedMode = cfg?.hostLocalization === 'on' ? 'on' : cfg?.hostLocalization === 'off' ? 'off' : 'auto';
@@ -119,14 +100,10 @@ export function planChannelsForHeal(orch, entry, cfg, probe, now) {
       continue;
     }
 
-    // 通用表驱动通道：Ch5 thought / Ch6 inlineDiff / Ch7 wallpaper / Ch8 periodicPicker /
-    // Ch10 mascot / Ch11 suggester / Ch12 homeStudio / Ch13~Ch16 runtime
     const cfgEnabled = orch.isChannelEnabled(spec, cfg);
     const hasFile = orch.hasChannelFile(spec);
     const exprNow = orch.getChannelExpr(id);
-    const available = spec.tracksSkippedNonHost
-      ? Boolean(exprNow || hasFile)
-      : cfgEnabled && (id === 'thought' ? true : hasFile);
+    const available = spec.tracksSkippedNonHost ? Boolean(exprNow || hasFile) : cfgEnabled && hasFile;
     const skipped = Boolean(spec.tracksSkippedNonHost && f.skippedField && entry[f.skippedField]);
 
     if (available && !skipped && !exprNow && spec.probeHashKey) {
@@ -138,23 +115,19 @@ export function planChannelsForHeal(orch, entry, cfg, probe, now) {
 
     let hashMismatch = false;
     if (spec.probeHashKey && expectedHash) {
-      hashMismatch =
-        id === 'wallpaper'
-          ? Boolean(probe[spec.probeHashKey] && probe[spec.probeHashKey] !== expectedHash)
-          : probe[spec.probeHashKey] !== expectedHash;
+      hashMismatch = probe[spec.probeHashKey] !== expectedHash;
     }
 
     const scriptStale = Boolean(
       !entry[f.scriptField] ||
-        (expectedSig && !spec.tracksSkippedNonHost && id !== 'thought' && f.scriptSigField && entry[f.scriptSigField] !== expectedSig)
+        (expectedSig && !spec.tracksSkippedNonHost && f.scriptSigField && entry[f.scriptSigField] !== expectedSig)
     );
-    const missingMount = !isProbeChannelHealthy(spec, probe) || (spec.tracksSkippedNonHost || id === 'thought' ? !entry[f.mountedField] : false);
-    const extraNeed = id === 'homeStudio' && Boolean(probe.needsHomeStudioChannel);
+    const missingMount = !isProbeChannelHealthy(spec, probe) || (spec.tracksSkippedNonHost ? !entry[f.mountedField] : false);
     const needsHeal =
       available &&
       !skipped &&
       !isChannelInCooldown(entry, id, now) &&
-      (missingMount || hashMismatch || scriptStale || extraNeed);
+      (missingMount || hashMismatch || scriptStale);
     const needsCleanup =
       !available &&
       Boolean(hasProbeChannelResidue(spec, probe) || entry[f.scriptField] || entry[f.mountedField]);
@@ -166,7 +139,7 @@ export function planChannelsForHeal(orch, entry, cfg, probe, now) {
       needsHeal,
       needsCleanup,
       hashMismatch,
-      forceEval: extraNeed,
+      forceEval: false,
     });
   }
 
@@ -179,9 +152,7 @@ export async function healSecondaryChannels(orch, entry, cfg, probe, plan, { aft
   for (const item of plan.items || []) {
     const { spec } = item;
     const id = spec.id;
-    const f = spec.fields;
 
-    // 1) On-demand RPC 通道（Ch9 settings）
     if (spec.injectMode === 'on-demand-rpc') {
       if (item.needsHeal && !isChannelInCooldown(entry, id, now)) {
         if (!afterCh1Heal) healed = true;
@@ -190,7 +161,6 @@ export async function healSecondaryChannels(orch, entry, cfg, probe, plan, { aft
       continue;
     }
 
-    // 2) Ch4 Host I18n（含隔离世界扩展协同钩子）
     if (id === 'hostI18n') {
       const hm = item.hostI18nMeta || {};
       const runHeal = afterCh1Heal ? item.enabled && !hm.skippedSameSig : item.needsHeal || hm.needsIsoSync;
@@ -249,9 +219,8 @@ export async function healSecondaryChannels(orch, entry, cfg, probe, plan, { aft
       continue;
     }
 
-    // 3) 全部其余 13 条标准持久通道（Ch2/3/5/6/7/8/10/11/12/13/14/15/16）统一表驱动自愈与卸载！
     const shouldMount = afterCh1Heal
-      ? item.enabled && item.hasOnDisk && (spec.tier === 'runtime' || id === 'omni' || id === 'sidebar' || id === 'thought' || spec.tracksSkippedNonHost || item.needsHeal)
+      ? item.enabled && item.hasOnDisk && (spec.tier === 'runtime' || id === 'omni' || id === 'dashboard' || spec.tracksSkippedNonHost || item.needsHeal)
       : item.enabled && item.needsHeal;
 
     if (shouldMount) {
@@ -265,7 +234,7 @@ export async function healSecondaryChannels(orch, entry, cfg, probe, plan, { aft
       });
     } else if (!item.enabled && item.needsCleanup) {
       healed = true;
-      await orch.cleanupChannelOnEntry(entry, spec, { forceSidebarCleanup: id === 'sidebar', timeoutMs: 3500 });
+      await orch.cleanupChannelOnEntry(entry, spec, { timeoutMs: 3500 });
     }
   }
 

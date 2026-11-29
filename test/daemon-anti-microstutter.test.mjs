@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -15,7 +14,7 @@ import {
   normalizeRendererTrajectory,
 } from '../vendor/pulse-dashboard/sidecars/panel/renderer-rpc-adapter.mjs';
 import { MetricsStore } from '../vendor/pulse-dashboard/sidecars/panel/store.mjs';
-import { PrismDaemon, RpcDispatcher } from '../src/daemon/index.mjs';
+import { RpcDispatcher } from '../src/daemon/index.mjs';
 import { handleBrowserTargetEvent, isSameDocumentIgnoringHashAndTab } from '../src/daemon/browser-discovery.mjs';
 import { verifyAndHealEntryUnlocked } from '../src/daemon/session-heal.mjs';
 import {
@@ -25,13 +24,6 @@ import {
 } from '../src/daemon/inline-diff-service.mjs';
 import { putUsageDiskCache } from '../src/daemon/telemetry-cache.mjs';
 import { DaemonLogger } from '../src/daemon/logger.mjs';
-
-const require = createRequire(import.meta.url);
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..');
-const pulseBridgeMod = require(path.join(ROOT, 'pulse-vial-bridge.js'));
-const inlineFallbackMod = require(path.join(ROOT, 'vendor', 'pulse-dashboard', 'inline-fallback.js'));
-const vialCore = require(path.join(ROOT, 'vial-core.js'));
 
 const CID_1 = '11111111-1111-4111-8111-111111111111';
 const CID_2 = '22222222-2222-4222-8222-222222222222';
@@ -493,97 +485,18 @@ test('2. GetCascadeTrajectory incremental unchanged path skips 8 MiB projection 
   }
 });
 
-test('3. pulse-vial-bridge 0 :has(), GPU-only pv-in, data-has-quota sync, domBus body-MO removal, includeConversations:false & inline-fallback 0 :host-context()', async () => {
-  // Static + decoded CSS hygiene
-  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'pulse-vial-bridge.js'), 'utf8');
-  assert.equal(bridgeSrc.includes(':has('), false, 'pulse-vial-bridge.js source must have 0 :has(');
-  const ctx = { G: {} };
-  vm.runInNewContext(bridgeSrc.slice(bridgeSrc.indexOf('let N=null'), bridgeSrc.indexOf(',L0=Z(')) + '; globalThis.__CSS = CSS;', ctx);
-  assert.equal(ctx.__CSS.includes(':has('), false, 'Decoded pulse-vial-bridge CSS must have 0 :has(');
-  assert.ok(ctx.__CSS.includes('#context-card[data-has-quota="1"]'), 'Decoded CSS must target #context-card[data-has-quota="1"]');
-  const pvInMatch = ctx.__CSS.match(/@keyframes pv-in\{[^}]*\}[^}]*\}/);
-  assert.ok(pvInMatch && !pvInMatch[0].includes('blur('), 'pv-in keyframes must use pure GPU opacity+transform without blur()');
-
-  const fbSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'pulse-dashboard', 'inline-fallback.js'), 'utf8');
-  assert.equal(fbSrc.includes(':host-context('), false, 'inline-fallback.js must have 0 :host-context(');
-  assert.equal(fbSrc.includes('.context-ring{will-change:transform'), false, '.context-ring must not permanently hold will-change:transform');
-
-  // Runtime test: data-has-quota sync, domBus adoption (0 doc.body MO), inline-fallback host attr sync & includeConversations:false
-  const env = createTelemetryTestDom({ cascadeId: CID_1 });
-  const domBusSubs = [];
-  env.win.__agDomBus = {
-    subscribe(id, cb, opts) {
-      domBusSubs.push({ id, cb, opts });
-      return () => {};
+test('3. MetricsStore.snapshot + RpcDispatcher honor includeConversations:false to strip heavy conversation payloads', async () => {
+  // Backend store.snapshot + RpcDispatcher honor includeConversations: false
+  const fakeStore = new MetricsStore(
+    {
+      call: async () => ({}),
+      discover: async () => ({ port: 0, csrf: '', pid: 9, mode: 'renderer-proxy' }),
+      trajectory: async () => ({ status: 1, numTotalSteps: 0, trajectory: { cascadeId: CID_1, steps: [], generatorMetadata: [] } }),
+      dispose() {},
     },
-  };
-  const metricInputs = [];
-  env.win.__agPrismMetricsCall = (raw) => {
-    const req = JSON.parse(raw);
-    metricInputs.push(req.input);
-    env.win.__agPrismMetricsResolve?.(req.id, {
-      connection: 'live',
-      groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { remainingFraction: 0.9, available: true } } }],
-      speed: { model: 'Gemini 4', tps: 42, context: { usedTokens: 40000, maxTokens: 512000, usedFraction: 0.08 } },
-    });
-  };
-
-  const ctl = inlineFallbackMod.createTelemetryController({ window: env.win, document: env.doc });
-  ctl.sync({ telemetryModule: 'on' });
-  const host = ctl.getPrimaryBar();
-  assert.ok(host);
-
-  // Host attribute sync from html[data-ag-cs-*]
-  env.html.setAttribute('data-ag-cs-theme', 'light');
-  env.html.setAttribute('data-ag-cs-resizing', '1');
-  env.html.setAttribute('data-ag-cs-ignore-rm', '1');
-  for (const sub of domBusSubs) if (sub.id === 'pulse-blur') sub.cb([]);
-  assert.equal(host.getAttribute('data-pv-light'), '1');
-  assert.equal(host.getAttribute('data-pv-resizing'), '1');
-  assert.equal(host.getAttribute('data-pv-ignore-rm'), '1');
-
-  const prevDoc = globalThis.document;
-  delete globalThis.document;
-  const bridge = pulseBridgeMod.mountPulseVialBridge({
-    win: env.win,
-    doc: env.doc,
-    storage: env.win.localStorage,
-    vialCore,
-    autoPoll: false,
-    allowMultiple: true,
-  });
+    { dataDir: makeTempDir('prism-inc-store-'), background: null, transcripts: null }
+  );
   try {
-    await bridge.sync();
-    // Collapsed poll passes includeConversations: false
-    assert.ok(metricInputs.length >= 1);
-    assert.equal(metricInputs.every((inp) => inp.includeConversations === false), true, 'Collapsed polling must send includeConversations: false');
-
-    // No standalone doc.body MutationObserver when __agDomBus is available
-    const bodyObserved = env.moRecords.some((mo) => mo.targets.some((t) => t.target === env.body));
-    assert.equal(bodyObserved, false, 'pulse-vial-bridge must not attach standalone doc.body MO when __agDomBus is present');
-    assert.ok(domBusSubs.some((s) => s.id === 'pv-attr'), 'pulse-vial-bridge must subscribe via __agDomBus');
-
-    // Mount & unmount .quota-details toggles #context-card[data-has-quota="1"]
-    const card = host.shadowRoot.getElementById('context-card');
-    assert.equal(card.hasAttribute('data-has-quota'), false);
-    const qd = env.mkNode('div', { class: 'quota-details' });
-    card.appendChild(qd);
-    await bridge.sync();
-    assert.equal(card.getAttribute('data-has-quota'), '1');
-    qd.remove();
-    await bridge.sync();
-    assert.equal(card.hasAttribute('data-has-quota'), false);
-
-    // Backend store.snapshot + RpcDispatcher honor includeConversations: false
-    const fakeStore = new MetricsStore(
-      {
-        call: async () => ({}),
-        discover: async () => ({ port: 0, csrf: '', pid: 9, mode: 'renderer-proxy' }),
-        trajectory: async () => ({ status: 1, numTotalSteps: 0, trajectory: { cascadeId: CID_1, steps: [], generatorMetadata: [] } }),
-        dispose() {},
-      },
-      { dataDir: makeTempDir('prism-inc-store-'), background: null, transcripts: null }
-    );
     fakeStore.serverPid = 9;
     fakeStore.quota = [];
     fakeStore.quotaAt = Date.now();
@@ -593,8 +506,6 @@ test('3. pulse-vial-bridge 0 :has(), GPU-only pv-in, data-has-quota sync, domBus
     const expandedSnap = await fakeStore.snapshot({ conversationId: CID_1, includeConversations: true, selectLatest: false });
     assert.deepEqual(collapsedSnap.conversations, []);
     assert.equal(expandedSnap.conversations.length, 50);
-    fs.rmSync(fakeStore.dataDir, { recursive: true, force: true });
-    fakeStore.dispose();
 
     // RpcDispatcher also strips large conversations when includeConversations === false
     const sentExprs = [];
@@ -626,104 +537,8 @@ test('3. pulse-vial-bridge 0 :has(), GPU-only pv-in, data-has-quota sync, domBus
     vm.runInNewContext(sentExprs[0], { window: { __agPrismMetricsResolve: (_id, d) => { rpcPayload = d; } } });
     assert.deepEqual(JSON.parse(JSON.stringify(rpcPayload.conversations)), []);
   } finally {
-    bridge.destroy();
-    ctl.destroy();
-    if (prevDoc !== undefined) globalThis.document = prevDoc;
-  }
-});
-
-test('4. Window-level single-flight (__agPrismMetricsInflight) deduplicates concurrent inline-fallback + pulse-vial-bridge polls', async () => {
-  const env = createTelemetryTestDom({ cascadeId: CID_1 });
-  let cdpCalls = 0;
-  const pendingResolvers = [];
-  env.win.__agPrismMetricsCall = (raw) => {
-    cdpCalls += 1;
-    const req = JSON.parse(raw);
-    pendingResolvers.push(() => {
-      env.win.__agPrismMetricsResolve?.(req.id, {
-        connection: 'live',
-        groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { remainingFraction: 0.85, available: true } } }],
-        speed: { model: 'Gemini 4', tps: 55.5, context: { usedTokens: 60000, maxTokens: 512000, usedFraction: 0.12 } },
-      });
-    });
-  };
-
-  const ctl = inlineFallbackMod.createTelemetryController({ window: env.win, document: env.doc });
-  ctl.sync({ telemetryModule: 'on' });
-  // Drain initial mount refresh
-  assert.equal(cdpCalls, 1);
-  pendingResolvers.shift()();
-  await new Promise((r) => setTimeout(r, 10));
-
-  const prevDoc = globalThis.document;
-  delete globalThis.document;
-  const bridge = pulseBridgeMod.mountPulseVialBridge({
-    win: env.win,
-    doc: env.doc,
-    storage: env.win.localStorage,
-    vialCore,
-    autoPoll: false,
-    allowMultiple: true,
-  });
-  try {
-    // Drain initial bridge sync
-    if (pendingResolvers.length) {
-      pendingResolvers.shift()();
-      await new Promise((r) => setTimeout(r, 10));
-    }
-
-    cdpCalls = 0;
-    const pFallback = ctl.refresh();
-    const pBridge = bridge.sync();
-    assert.ok(env.win.__agPrismMetricsInflight instanceof Map);
-    assert.equal(env.win.__agPrismMetricsInflight.size, 1);
-    assert.equal(cdpCalls, 1, 'Concurrent inline-fallback.refresh() + pulse-vial-bridge.sync() must share 1 single-flight CDP call');
-
-    pendingResolvers.shift()();
-    await Promise.all([pFallback, pBridge]);
-    assert.equal(env.win.__agPrismMetricsInflight.size, 0, 'Single-flight entry must clean up after resolve');
-
-    // 4a. Synchronous throw in __agPrismMetricsCall from pulse-vial-bridge must clean __agPrismMetricsInflight and unblock inline-fallback
-    const origResolve = env.win.__agPrismMetricsResolve;
-    env.win.__agPrismMetricsCall = () => { throw new Error('sync bridge failure'); };
-    const pBridgeThrow = bridge.sync();
-    const pFbAfterThrow = ctl.refresh();
-    await Promise.all([pBridgeThrow, pFbAfterThrow]);
-    assert.equal(env.win.__agPrismMetricsInflight.size, 0, 'Sync throw in __agPrismMetricsCall must clean __agPrismMetricsInflight');
-    assert.equal(env.win.__agPrismMetricsResolve, origResolve, 'Sync throw must restore __agPrismMetricsResolve');
-
-    // 4b. Unanswered __agPrismMetricsCall timeout (2s) must settle bridge + concurrent inline-fallback and delete inflight key
-    env.win.__agPrismMetricsCall = () => {};
-    const pBridgeTimeout = bridge.sync();
-    const pFbSharedTimeout = ctl.refresh();
-    assert.equal(env.win.__agPrismMetricsInflight.size, 1, 'Pending bridge call should register in __agPrismMetricsInflight');
-    const [bRes, fbRes] = await Promise.all([pBridgeTimeout, pFbSharedTimeout]);
-    assert.ok(bRes && typeof bRes === 'object', 'Timed-out bridge.sync() must settle cleanly');
-    assert.ok(fbRes && fbRes.speed, 'Shared inline-fallback.refresh() must resolve to fallback snapshot on bridge timeout');
-    assert.equal(env.win.__agPrismMetricsInflight.size, 0, 'Timed-out inflight Promise must auto-delete from __agPrismMetricsInflight');
-
-    // 4c. Rejected external promise in __agPrismMetricsInflight must be cleaned and not hang/reject inline-fallback
-    env.win.__agPrismMetricsInflight.set(`${CID_1}:1`, Promise.reject(new Error('stale rejected inflight')));
-    const fbAfterRej = await ctl.refresh();
-    assert.ok(fbAfterRej && fbAfterRej.speed, 'inline-fallback must recover cleanly from rejected shared inflight');
-    assert.equal(env.win.__agPrismMetricsInflight.size, 0, 'Rejected shared inflight entry must be evicted');
-
-    // 4d. Subsequent normal request works without permanent deadlock
-    env.win.__agPrismMetricsCall = (raw) => {
-      const req = JSON.parse(raw);
-      env.win.__agPrismMetricsResolve?.(req.id, {
-        connection: 'live',
-        groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { remainingFraction: 0.77, available: true } } }],
-        speed: { model: 'Gemini 4', tps: 61.2, context: { usedTokens: 70000, maxTokens: 512000, usedFraction: 0.14 } },
-      });
-    };
-    const recovered = await ctl.refresh();
-    assert.equal(recovered.connection, 'live');
-    assert.equal(env.win.__agPrismMetricsInflight.size, 0);
-  } finally {
-    bridge.destroy();
-    ctl.destroy();
-    if (prevDoc !== undefined) globalThis.document = prevDoc;
+    fs.rmSync(fakeStore.dataDir, { recursive: true, force: true });
+    fakeStore.dispose();
   }
 });
 
@@ -852,7 +667,7 @@ test('6. inline-diff-service caches LRU up to 128, deduplicates repo git status 
   }
 });
 
-test('7. telemetry-cache 0-JSON.stringify dirty diff, DaemonLogger async buffer without dropping logs & 72ms thought-stream frame coalescing', async () => {
+test('7. telemetry-cache 0-JSON.stringify dirty diff & DaemonLogger async buffer without dropping logs', async () => {
   // 7a. telemetry-cache avoids JSON.stringify while detecting deep nested changes accurately
   const tmpDir = makeTempDir('prism-microstutter-misc-');
   const origStringify = JSON.stringify;
@@ -920,60 +735,6 @@ test('7. telemetry-cache 0-JSON.stringify dirty diff, DaemonLogger async buffer 
     assert.equal(appendSyncCalls, 2, 'Error/fatal log must flush synchronously to preserve crash diagnostics');
     assert.ok(fs.readFileSync(logFile, 'utf8').includes('fatal crash line'));
     fs.appendFileSync = origAppendSync;
-
-    // 7c. RpcDispatcher translate-stream 72ms frame coalescing
-    const chunkExprs = [];
-    const entry = {
-      mainFrameId: 'F1',
-      hasFrameTree: true,
-      contextFrames: new Map([[1, { isDefault: true, type: 'default', frameId: 'F1' }]]),
-      session: {
-        closed: false,
-        async send(method, params) {
-          if (method === 'Runtime.evaluate') chunkExprs.push(params.expression);
-          return {};
-        },
-      },
-    };
-    const dispatcher = new RpcDispatcher({
-      channelOrchestrator: {
-        async ensureThoughtService() {
-          return {
-            async translateThought({ onPartial }) {
-              const tokens = ['A', 'AB', 'ABC', 'ABCD', 'ABCDE', 'ABCDEF', 'ABCDEFG', 'ABCDEFGH'];
-              for (const tok of tokens) {
-                onPartial(tok);
-                await new Promise((r) => setTimeout(r, 6));
-              }
-              await new Promise((r) => setTimeout(r, 90));
-              onPartial('ABCDEFGHIJ');
-              await new Promise((r) => setTimeout(r, 20));
-              return { ok: true, translated: 'ABCDEFGHIJ' };
-            },
-          };
-        },
-      },
-    });
-    await dispatcher.handleBindingCall(entry, {
-      name: '__agPrismThoughtCall',
-      payload: JSON.stringify({ id: 7, action: 'translate-stream', input: { text: 'hello' } }),
-      executionContextId: 1,
-    });
-    const onChunkExprs = chunkExprs.filter((e) => e.includes('__agPrismThoughtOnChunk'));
-    assert.ok(onChunkExprs.length >= 2 && onChunkExprs.length <= 4, `Expected 72ms coalescing to compress 9 partials into 2..4 CDP frames, got ${onChunkExprs.length}`);
-    // Reconstruct streamed text from delta frames
-    let acc = '';
-    for (const expr of onChunkExprs) {
-      vm.runInNewContext(expr, {
-        window: {
-          __agPrismThoughtOnChunk(_id, frame) {
-            if (typeof frame === 'string') acc = frame;
-            else if (frame && typeof frame.a === 'string') acc = acc.slice(0, frame.o) + frame.a;
-          },
-        },
-      });
-    }
-    assert.ok(acc.startsWith('A') && acc.length >= 8, `Coalesced delta frames must preserve ordered content, got "${acc}"`);
   } finally {
     JSON.stringify = origStringify;
     fs.appendFileSync = origAppendSync;

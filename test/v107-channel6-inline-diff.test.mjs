@@ -338,14 +338,12 @@ test('Channel 6 participates in 6-Channel .bundle-cache.json with SHA-256 invali
   }
 });
 
-test('Channel 1 size budget, Channel 6 XSS/CSS hygiene, A3 attrs, and C#/Swift Channel 6 parity', () => {
-  // 1) Channel 1 size budget <= 686,080 B and < 704,000 B + pulse-vial-bridge < 31,000 B
+test('Channel 1 size budget, Channel 6 XSS/CSS hygiene, and A3 attrs', () => {
+  // 1) Channel 1 size budget <= 686,080 B and < 704,000 B
   const ch1Expr = cdp.buildInjectExpression(cdp.DEFAULT_CONFIG);
   const ch1Bytes = Buffer.byteLength(ch1Expr, 'utf8');
   assert.ok(ch1Bytes <= 686080, `Channel 1 must stay <= 686,080 B, got ${ch1Bytes} B`);
   assert.ok(ch1Bytes < 704000, `Channel 1 must stay < 704,000 B, got ${ch1Bytes} B`);
-  const pvBytes = fs.statSync(path.join(ROOT, 'pulse-vial-bridge.js')).size;
-  assert.ok(pvBytes < 31000, `pulse-vial-bridge.js must stay < 31,000 B, got ${pvBytes} B`);
 
   // 2) style.css redlines
   const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
@@ -368,11 +366,4 @@ test('Channel 1 size budget, Channel 6 XSS/CSS hygiene, A3 attrs, and C#/Swift C
   for (const [k, v] of NO_TR_ATTRS) {
     assert.ok(clientSrc.includes(k) && clientSrc.includes(v), `inline-diff-client.js must define ${k}="${v}"`);
   }
-
-  // 4) C# & Swift installer Channel 6 parity
-  const csCdp = fs.readFileSync(path.join(ROOT, 'installer', 'common', 'CdpClient.cs'), 'utf8');
-  const swiftCdp = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Common', 'CdpClient.swift'), 'utf8');
-  assert.ok(csCdp.includes('BuildInlineDiffExpression') && csCdp.includes('InlineDiffRemoveExpression'));
-  assert.ok(swiftCdp.includes('buildInlineDiffExpression') && swiftCdp.includes('inlineDiffRemoveExpression'));
-  assert.ok(csCdp.includes('__agPrismInlineDiff?.destroy?.()') && swiftCdp.includes('__agPrismInlineDiff?.destroy?.()'));
 });

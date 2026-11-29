@@ -873,11 +873,7 @@ test('Channel 4 isolation: main bundle < 690 KiB without dict, shouldEnableHostI
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'off', language: 'en' }), true);
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'on', language: 'en' }), true);
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'zh-CN' }), true);
-  assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'tr' }), true);
-  assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'auto' }, 'tr-TR'), true);
-  assert.equal(path.basename(cdp.getHostI18nDictionaryPath({ language: 'tr' })), 'tr.json');
   assert.equal(path.basename(cdp.getHostI18nDictionaryPath({ language: 'zh-CN' })), 'zh-CN.json');
-  assert.equal(path.basename(cdp.getHostI18nDictionaryPath({ language: 'auto' }, 'tr-TR')), 'tr.json');
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'en' }), false);
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'zh-TW' }), false);
   assert.equal(cdp.shouldEnableHostI18n({ hostLocalization: 'auto', language: 'auto' }, 'zh-CN'), true);
@@ -918,34 +914,6 @@ test('Channel 4 isolation: main bundle < 690 KiB without dict, shouldEnableHostI
   // Remove expression restores DOM cleanly
   vm.runInNewContext(cdp.HOST_I18N_REMOVE_EXPRESSION, sandbox);
   assert.equal(btn.textContent, 'Settings');
-
-  // Turkish Channel 4 expression compiles under budget, translates DOM in isolated VM, sets html lang="tr", and restores cleanly
-  const trExpr = cdp.buildHostI18nExpression({ hostLocalization: 'auto', language: 'tr' }, { noDiskCache: true });
-  assert.ok(Buffer.byteLength(trExpr, 'utf8') > 100000 && Buffer.byteLength(trExpr, 'utf8') <= 573440);
-  assert.ok(trExpr.includes('locale: "tr"'));
-  assert.doesNotThrow(() => new vm.Script(trExpr));
-  const trEnv = createTestEnv();
-  trEnv.doc.documentElement.setAttribute('lang', 'en');
-  const trBtn = trEnv.makeEl('button', { text: 'Settings' });
-  trEnv.doc.body.append(trBtn);
-  const trSandbox = {
-    window: trEnv.win,
-    globalThis: trEnv.win,
-    document: trEnv.doc,
-    MutationObserver: trEnv.win.MutationObserver,
-    setTimeout: trEnv.setTimeoutFn,
-    clearTimeout: trEnv.clearTimeoutFn,
-  };
-  trEnv.win.window = trEnv.win;
-  trEnv.win.globalThis = trEnv.win;
-  const trRes = vm.runInNewContext(trExpr, trSandbox);
-  assert.equal(trRes.ok, true);
-  assert.equal(trRes.status, 'active');
-  assert.equal(trBtn.textContent, 'Ayarlar');
-  assert.equal(trEnv.doc.documentElement.getAttribute('lang'), 'tr');
-  vm.runInNewContext(cdp.HOST_I18N_REMOVE_EXPRESSION, trSandbox);
-  assert.equal(trBtn.textContent, 'Settings');
-  assert.equal(trEnv.doc.documentElement.getAttribute('lang'), 'en');
 });
 
 test('settings-panel renders hostLocalization 3-state control and displays yielded hint when data-ag-prism-host-i18n="yielded"', () => {
@@ -3145,36 +3113,15 @@ test('content-visibility: auto offscreen reveal (domBus.isSkipped + contentvisib
   assert.equal(bus.getDebugState().visibilityObservedCount, 0);
   bus.destroy(env.doc, env.win);
   assert.equal(env.docListeners.get('contentvisibilityautostatechange:true')?.size || 0, 0, 'domBus destroy() detaches remaining capture listener');
-
-  // Verify vendor/host-i18n/tr.json has 0 CJK characters in all translated outputs
-  const trDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor', 'host-i18n', 'tr.json'), 'utf8'));
-  const cjkRe = /[\u3400-\u9FFF\uF900-\uFAFF]/;
-  for (const [k, v] of Object.entries(trDict.exact || {})) {
-    assert.equal(cjkRe.test(String(v)), false, `tr.json exact value must contain 0 CJK: ${k} => ${v}`);
-  }
-  for (const p of trDict.patterns || []) {
-    assert.equal(cjkRe.test(String(p.replacement)), false, `tr.json pattern replacement must contain 0 CJK: ${p.regex} => ${p.replacement}`);
-  }
 });
 
-test('N1 hardening: nested/testid thinking panels stay blocked, step arg chips (Search/Output/Settings/font-mono/title/right-of-verb) stay uncorrupted, Task Log data-uri whitelist works without leaking file URIs, live residual patterns & tr.json parity pass, and cvUnsubs avoids descendant slot waste', () => {
+test('N1 hardening: nested/testid thinking panels stay blocked, step arg chips (Search/Output/Settings/font-mono/title/right-of-verb) stay uncorrupted, Task Log data-uri whitelist works without leaking file URIs, live residual patterns pass, and cvUnsubs avoids descendant slot waste', () => {
   const zhDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor', 'host-i18n', 'zh-CN.json'), 'utf8'));
-  const trDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor', 'host-i18n', 'tr.json'), 'utf8'));
   const domBusMod = require(path.join(ROOT, 'src', 'runtime', 'dom-bus.js'));
 
-  // 1) tr.json full parity with zh-CN.json (exact keys + pattern regexes) + 0 CJK + zero half-TR/EN combos
-  const trExactKeys = new Set(Object.keys(trDict.exact || {}));
-  for (const k of Object.keys(zhDict.exact || {})) {
-    assert.equal(trExactKeys.has(k), true, `tr.json missing exact key: ${k}`);
-  }
-  const trPatternRegexes = new Set((trDict.patterns || []).map((p) => p.regex));
-  for (const p of zhDict.patterns || []) {
-    assert.equal(trPatternRegexes.has(p.regex), true, `tr.json missing pattern: ${p.regex}`);
-  }
   const zhEng = runtime.createHostI18nEngine(zhDict);
-  const trEng = runtime.createHostI18nEngine(trDict);
 
-  // Live residual patterns (4 categories) in both zh-CN and tr
+  // Live residual patterns (4 categories) in zh-CN
   assert.equal(zhEng.translate('Run MOSS server finished'), 'Run MOSS server 已完成');
   assert.equal(zhEng.translate('Agent finished'), '智能体已完成');
   assert.equal(zhEng.translate('finished'), '已完成');
@@ -3182,21 +3129,6 @@ test('N1 hardening: nested/testid thinking panels stay blocked, step arg chips (
   assert.equal(zhEng.translate('Ran npm test · Exited with code 1'), '已运行 npm test · 退出码 1');
   assert.equal(zhEng.translate('Exited with code 0'), '退出码 0');
   assert.equal(zhEng.translate('BuildTask: Notification timeout reached'), 'BuildTask：通知已超时');
-
-  assert.equal(trEng.translate('Run MOSS server finished'), 'Run MOSS server tamamlandı');
-  assert.equal(trEng.translate('Agent finished'), 'Ajan tamamlandı');
-  assert.equal(trEng.translate('npm test · Exited with code 1'), 'npm test · Çıkış kodu 1');
-  assert.equal(trEng.translate('Ran npm test · Exited with code 1'), 'Çalıştırıldı: npm test · Çıkış kodu 1');
-  assert.equal(trEng.translate('Exited with code 1'), 'Çıkış kodu 1');
-  assert.equal(trEng.translate('BuildTask: Notification timeout reached'), 'BuildTask: Bildirim zaman aşımına ulaştı');
-  assert.equal(trEng.translate('Explored 3 files, ran 2 commands, edited 1 file'), '3 dosya incelendi, 2 komut çalıştırıldı, 1 dosya düzenlendi');
-  assert.equal(trEng.translate('Explored, ran commands, edited files'), 'Dosyalar incelendi, komutlar çalıştırıldı, dosyalar düzenlendi');
-  assert.equal(trEng.translate('Ran 2 commands'), '2 komut çalıştırıldı');
-  assert.equal(trEng.translate('Read 1 message from board'), 'Panodan 1 mesaj okundu');
-  assert.equal(trEng.translate('4/4 steps'), '4 / 4 adım');
-  assert.equal(trEng.translate('Thought for <1s'), '<1 sn düşündü');
-  assert.equal(trEng.translate('Thought for less than a second'), '1 saniyeden az düşündü');
-  assert.equal(trEng.translate('Worked for <1s'), '<1 sn çalıştı');
 
   // 2) DOM hardening: nested/testid/aria-controls thinking panels, step arg protection, and Task Log data-uri exact exception
   const env = createTestEnv(1000);
@@ -3341,27 +3273,6 @@ test('N1 hardening: nested/testid thinking panels stay blocked, step arg chips (
   assert.equal(liveFin.textContent, 'Run MOSS server finished');
   assert.equal(liveExit.textContent, 'npm test · Exited with code 1');
   assert.equal(liveTimeout.textContent, 'BuildTask: Notification timeout reached');
-
-  // 2f) Turkish locale also translates Task Log button with data-uri and restores cleanly
-  const trInst = runtime.mountHostI18n({
-    root: env.win,
-    doc: env.doc,
-    dict: trDict,
-    locale: 'tr',
-    mode: 'on',
-    nowFn: env.nowFn,
-    setTimeoutFn: env.setTimeoutFn,
-    clearTimeoutFn: env.clearTimeoutFn,
-    rafFn: env.rafFn,
-    cancelRafFn: env.cancelRafFn,
-  });
-  assert.equal(taskLogBtn.textContent, 'Görev günlüğü');
-  assert.equal(fileUriSettingsBtn.textContent, 'Settings');
-  assert.equal(liveFin.textContent, 'Run MOSS server tamamlandı');
-  assert.equal(liveExit.textContent, 'npm test · Çıkış kodu 1');
-  assert.equal(liveTimeout.textContent, 'BuildTask: Bildirim zaman aşımına ulaştı');
-  trInst.destroy();
-  assert.equal(taskLogBtn.textContent, 'Task Log');
 
   // 3) P2-1: cvUnsubs must NOT register redundant strong refs on skipped non-cv descendants
   const cvEnv = createTestEnv(1000);

@@ -76,6 +76,13 @@ const REMOVE_EXPRESSION = `(() => {
     window.__agPrismContextMenu?.destroy?.();
   } catch (e) {}
   try {
+    (window.__agPrismDashboard || globalThis.__agPrismDashboard)?.destroy?.();
+    document.getElementById?.('ag-prism-dashboard-host')?.remove?.();
+    document.getElementById?.('ag-prism-dashboard-nav-btn')?.remove?.();
+    delete window.__agPrismDashboard;
+    delete globalThis.__agPrismDashboard;
+  } catch (e) {}
+  try {
     (window.__agPrismMascotHop || globalThis.__agPrismMascotHop)?.dispose?.();
   } catch (e) {}
   if (Array.isArray(globalThis.__agCsCleanups)) {

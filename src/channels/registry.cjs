@@ -1,20 +1,8 @@
-// 声明式多通道微内核注册表（全仓 16 通道唯一真相源：CHANNEL_REGISTRY / 磁盘缓存格式 / 探针片段 / 打包清单 / 预算报表）
+// 声明式多通道微内核注册表（全仓精简 9 条延迟/按需通道唯一真相源）
 'use strict';
 
 const { reconcileConfigAliases } = require('../config/schema.cjs');
 const { CHANNEL_TEARDOWN_MAP } = require('./channel-teardowns.cjs');
-
-// Ch8 3D 元素周期表模块文件清单（唯一声明源，打破 registry <-> builders-studio 环依赖）
-const PERIODIC_PICKER_MODULE_FILES = Object.freeze([
-  'pbr-grain-assets.js',
-  'audio-fx.js',
-  'model-catalog.js',
-  'host-bridge.js',
-  'oled-cyber-screen.js',
-  'keyboard-3d-gl.js',
-  'bento-ui.js',
-  'periodic-picker.js',
-]);
 
 function cap(id) {
   return id.charAt(0).toUpperCase() + id.slice(1);
@@ -74,7 +62,7 @@ function defineSpec(cfg) {
   });
 }
 
-// 静态元数据清单（全部 16 条延迟/按需通道 Ch2~Ch16 唯一真相源）
+// 静态元数据清单（精简后的 9 条延迟/按需通道唯一真相源；Ch17 dashboard 在 Phase 4 接入）
 const CHANNEL_STATIC_SPECS = Object.freeze([
   defineSpec({
     id: 'omni', cacheFormat: 'minCode', channelNumber: 2, order: 20, tier: 'core', topLevelPack: true,
@@ -96,26 +84,9 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     cfgSig: (cfg) => (cfg?.omniModule === 'off' || cfg?.omniModule === false ? 'off' : String(cfg?.omniModule || 'on')),
   }),
   defineSpec({
-    id: 'sidebar', cacheFormat: 'minCode', channelNumber: 3, order: 30, tier: 'core', topLevelPack: true,
-    label: 'Sidebar Studio', configKeys: ['sidebarStudio'],
-    files: ['vendor/sidebar-studio/sidebar-client.js'], mountGlobal: '__agPrismSidebar', bindingConst: 'SIDEBAR_BINDING',
-    probeHashKey: '', probeExtraKeys: ['hasSidebarBridge'], hashMode: 'none', budgetBytes: 144 * 1024,
-    probeLines: [
-      "hasSidebarBridge: Boolean(window.__agPrismSidebarBridge && typeof window.__agPrismSidebarBridge.call === 'function')",
-      'hasSidebar: Boolean(window.__agPrismSidebar)',
-      'sidebarMode',
-    ],
-    fieldOverrides: {
-      hashField: '', hashSrcField: '', sigField: '', scriptSigField: '', bindingAddedField: 'sidebarBindingAdded',
-      probeHashField: '', cdpShouldFn: '', cdpBuildFn: 'buildSidebarStudioExpression', cdpRemoveConst: 'SIDEBAR_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: (cfg) => cfg?.sidebarStudio === 'on',
-    cfgSig: (cfg) => (cfg?.sidebarStudio === 'on' ? 'on' : 'off'),
-  }),
-  defineSpec({
     id: 'hostI18n', cacheFormat: 'runtimeAndDict', channelNumber: 4, order: 40, tier: 'i18n',
     label: 'Host UI Localization', configKeys: ['hostLocalization', 'language'],
-    files: ['vendor/host-i18n/reverse-patterns.js', 'vendor/host-i18n/host-i18n-runtime.js', 'vendor/host-i18n/zh-CN.json', 'vendor/host-i18n/tr.json'],
+    files: ['vendor/host-i18n/reverse-patterns.js', 'vendor/host-i18n/host-i18n-runtime.js', 'vendor/host-i18n/zh-CN.json'],
     mountGlobal: '__agPrismHostI18n', respectSkippedByLiveCfg: true, budgetBytes: 560 * 1024,
     probeLines: [
       'hasHostI18n: Boolean(window.__agPrismHostI18n)',
@@ -133,7 +104,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     id: 'swarmI18n', cacheFormat: 'runtimeAndDict', channelNumber: 4.5, order: 45, tier: 'i18n',
     injectMode: 'oopif-swarm', precompileOnBoot: false,
     label: 'Swarm Board Localization', configKeys: ['hostLocalization', 'language'],
-    files: ['vendor/host-i18n/swarm-i18n-runtime.js', 'vendor/host-i18n/swarm-zh-CN.json', 'vendor/host-i18n/swarm-tr.json'],
+    files: ['vendor/host-i18n/swarm-i18n-runtime.js', 'vendor/host-i18n/swarm-zh-CN.json'],
     mountGlobal: '__agPrismSwarmI18n', probeKey: '', probeHashKey: '', probeExpr: '', budgetBytes: 48 * 1024,
     fieldOverrides: {
       hashSrcField: '', scriptField: '', mountedField: '', sigField: '', scriptSigField: '',
@@ -142,34 +113,6 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     },
     defaultShouldEnable: () => false,
     cfgSig: (cfg) => `${cfg?.hostLocalization || 'auto'}:${cfg?.language || cfg?.lang || 'auto'}`,
-  }),
-  defineSpec({
-    id: 'thought', cacheFormat: 'clientAndUi', channelNumber: 5, order: 50, tier: 'addon', topLevelPack: true,
-    label: 'Thought Stream Translator', configKeys: ['thoughtTranslate', 'thoughtTrigger', 'thoughtView'],
-    files: [
-      'vendor/thought-translator/tool-step-verbs.js',
-      'vendor/thought-translator/thought-client.js',
-      'vendor/thought-translator/thought-settings-ui.js',
-    ],
-    mountGlobal: '__agPrismThought', bindingConst: 'THOUGHT_BINDING',
-    probeHashKey: '', probeExtraKeys: ['hasThoughtSettingsUi'], hashMode: 'sha256', budgetBytes: 160 * 1024,
-    probeLines: [
-      'hasThought: Boolean(window.__agPrismThought)',
-      'hasThoughtSettingsUi: Boolean(window.__agPrismThoughtSettingsUi)',
-    ],
-    fieldOverrides: {
-      bindingAddedField: 'thoughtBindingAdded',
-      probeHashField: '', cdpShouldFn: 'shouldEnableThought',
-      cdpBuildFn: 'buildThoughtExpression', cdpRemoveConst: 'THOUGHT_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: (cfg) => {
-      const m = typeof cfg?.thoughtTranslate === 'string' ? cfg.thoughtTranslate.trim().toLowerCase() : 'off';
-      return Boolean(m && m !== 'off');
-    },
-    cfgSig: (cfg) => {
-      const m = typeof cfg?.thoughtTranslate === 'string' ? cfg.thoughtTranslate.trim().toLowerCase() : 'off';
-      return m && m !== 'off' ? `1:${m}` : '';
-    },
   }),
   defineSpec({
     id: 'inlineDiff', cacheFormat: 'minCode', channelNumber: 6, order: 60, tier: 'core', topLevelPack: true,
@@ -186,53 +129,18 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     cfgSig: () => 'on',
   }),
   defineSpec({
-    id: 'wallpaper', cacheFormat: 'clientAndUi', channelNumber: 7, order: 70, tier: 'studio', topLevelPack: true,
-    label: 'Background Wallpaper Studio',
-    files: ['vendor/wallpaper/wallpaper-client.js', 'vendor/wallpaper/wallpaper-settings-ui.js'],
-    mountGlobal: '__agPrismWallpaper', bindingConst: 'WALLPAPER_BINDING',
-    probeExtraKeys: ['hasWallpaperUi'], tracksSkippedNonHost: true, budgetBytes: 64 * 1024,
-    probeLines: [
-      'hasWallpaper: Boolean(window.__agPrismWallpaper && !window.__agPrismWallpaper.getDebugState?.()?.destroyed)',
-      "hasWallpaperUi: Boolean(typeof window.__prismMountWallpaperUi === 'function')",
-      "wallpaperCodeHash: String((window.__agPrismWallpaper || globalThis.__agPrismWallpaper)?.__prismCodeHash || '')",
-    ],
-    fieldOverrides: {
-      sigField: 'lastWallpaperHash', scriptSigField: 'lastWallpaperScriptHash',
-      skippedField: 'wallpaperSkipped', bindingAddedField: 'wallpaperBindingAdded',
-      cdpShouldFn: '', cdpBuildFn: 'buildWallpaperExpression', cdpRemoveConst: 'WALLPAPER_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: () => true,
-    cfgSig: () => 'on',
-  }),
-  defineSpec({
-    id: 'periodicPicker', channelNumber: 8, order: 80, tier: 'studio',
-    label: 'Periodic 3D Model Picker', configKeys: ['periodicModelPicker'],
-    files: [
-      'vendor/periodic-picker/periodic-picker-stub.js',
-      ...PERIODIC_PICKER_MODULE_FILES.map((name) => `vendor/periodic-picker/${name}`),
-    ],
-    mountGlobal: '__agPrismPeriodicPicker', budgetBytes: 820 * 1024,
-    probeLines: [
-      "hasPeriodicPicker: Boolean((window.__agPrismPeriodicPicker && window.__agPrismPeriodicPicker.getStatus?.()?.status !== 'destroyed' && window.__agPrismPeriodicPicker.getStatus?.()?.status !== 'off') || (window.__agPrismPeriodicStub && window.__agPrismPeriodicStub.getStatus?.()?.status !== 'destroyed' && window.__agPrismPeriodicStub.getStatus?.()?.status !== 'off'))",
-      "periodicPickerCodeHash: String((window.__agPeriodicFullLoaded && window.__agPeriodicStubHash) || window.__agPrismPeriodicPicker?.__prismCodeHash || window.__agPrismPeriodicStub?.__prismCodeHash || '')",
-    ],
-    fieldOverrides: {
-      cdpShouldFn: 'shouldEnablePeriodicPicker',
-      cdpBuildFn: 'buildPeriodicPickerStubExpression',
-      cdpFullBuildFn: 'buildPeriodicPickerExpression',
-      cdpRemoveConst: 'PERIODIC_PICKER_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: (cfg) => cfg?.periodicModelPicker !== 'off' && cfg?.periodicModelPicker !== false,
-    cfgSig: (cfg) => (cfg?.periodicModelPicker === 'off' || cfg?.periodicModelPicker === false ? 'off' : 'on'),
-  }),
-  defineSpec({
     id: 'settings', channelNumber: 9, order: 90, tier: 'addon', injectMode: 'on-demand-rpc', precompileOnBoot: false,
-    label: 'Settings Panel & Full Locales',
-    configKeys: ['language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom', 'codeFont', 'codeFontCustom', 'telemetryQuotaMode'],
+    label: 'Settings Panel & Locales',
+    configKeys: [
+      'language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom',
+      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule',
+      'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
+      'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
+    ],
     files: [
-      'src/runtime/i18n-tr-locale.js', 'i18n-locales.js', 'assets/brand-mark-svg.js', 'vendor/clawd-mascot/tavern-atlas-data.js',
+      'i18n-locales.js', 'assets/brand-mark-svg.js', 'vendor/clawd-mascot/tavern-atlas-data.js',
       'vendor/clawd-mascot/octopath-stage-webgl.js', 'src/runtime/i18n-ext-beta4.js',
-      'settings-panel.js', 'src/runtime/settings-ext-beta4.js',
+      'settings-panel.js', 'src/runtime/settings-ext-beta4.js', 'src/runtime/settings-bar-colors.js',
     ],
     mountGlobal: '__agPrismSettingsPanel', probeKey: 'hasSettingsPanel',
     probeExtraKeys: ['needsSettingsChannel'], budgetBytes: 500 * 1024,
@@ -266,47 +174,17 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     cfgSig: (cfg) => (cfg?.mascot === 'off' || cfg?.mascot === false ? 'off' : String(cfg?.mascot || 'crab')),
   }),
   defineSpec({
-    id: 'suggester', cacheFormat: 'clientAndUi', channelNumber: 11, order: 110, tier: 'addon', topLevelPack: true,
-    label: 'Prompt Suggester',
-    files: ['vendor/prompt-suggester/suggester-client.js', 'vendor/prompt-suggester/suggester-settings-ui.js'],
-    mountGlobal: '__agPrismSuggester', bindingConst: 'SUGGESTER_BINDING',
-    probeHashKey: '', probeExtraKeys: ['hasSuggesterUi'], tracksSkippedNonHost: true, budgetBytes: 72 * 1024,
-    probeLines: [
-      'hasSuggester: Boolean(window.__agPrismSuggester && !window.__agPrismSuggester.getDebugState?.()?.destroyed)',
-      "hasSuggesterUi: Boolean(typeof window.__prismMountSuggesterUi === 'function')",
-    ],
-    fieldOverrides: {
-      sigField: 'lastSuggesterHash', scriptSigField: 'lastSuggesterScriptHash',
-      skippedField: 'suggesterSkipped', bindingAddedField: 'suggesterBindingAdded',
-      probeHashField: '', cdpShouldFn: '', cdpBuildFn: 'buildSuggesterExpression', cdpRemoveConst: 'SUGGESTER_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: () => true,
-    cfgSig: () => 'on',
-  }),
-  defineSpec({
-    id: 'homeStudio', channelNumber: 12, order: 120, tier: 'studio',
-    label: 'Home Studio Dashboard', configKeys: ['homeLayout'], files: ['usage-core.js', 'home-studio-panel.js'],
-    mountGlobal: '__agPrismHomeStudioPanel', probeExtraKeys: ['needsHomeStudioChannel'],
-    respectSkippedByLiveCfg: true, budgetBytes: 56 * 1024,
-    probeLines: [
-      'hasHomeStudio: Boolean(window.__agPrismHomeStudioPanel || globalThis.__agPrismHomeStudioPanel || window.__agHomeStudioPanel || globalThis.__agHomeStudioPanel)',
-      "homeStudioCodeHash: String((window.__agPrismHomeStudioPanel || globalThis.__agPrismHomeStudioPanel || window.__agHomeStudioPanel || globalThis.__agHomeStudioPanel)?.__prismCodeHash || '')",
-      "needsHomeStudioChannel: Boolean(st?.cfg?.homeLayout === 'studio' && document.querySelector('.agy-home') && !(window.__agPrismHomeStudioPanel || globalThis.__agPrismHomeStudioPanel || window.__agHomeStudioPanel || globalThis.__agHomeStudioPanel))",
-    ],
-    fieldOverrides: {
-      cdpShouldFn: 'shouldEnableHomeStudio', cdpBuildFn: 'buildHomeStudioChannelExpression',
-      cdpRemoveConst: 'HOME_STUDIO_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: (cfg) => (cfg?.homeLayout || cfg?.homeMode || 'studio') === 'studio',
-    cfgSig: (cfg) => ((cfg?.homeLayout || cfg?.homeMode || 'studio') === 'studio' ? 'studio' : 'off'),
-  }),
-  defineSpec({
     id: 'telemetry', channelNumber: 13, order: 130, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
-    label: 'Telemetry Bar & Physical Vial', configKeys: ['telemetryModule', 'telemetryQuotaMode', 'language'],
-    files: ['vial-core.js', 'pulse-vial-bridge.js', 'vendor/pulse-dashboard/inline-fallback.js'],
+    label: 'Telemetry Bar (4 Recolorable Icons)',
+    configKeys: [
+      'telemetryModule', 'telemetryQuotaMode', 'telemetryDensity', 'language',
+      'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
+      'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
+    ],
+    files: ['src/runtime/telemetry-strip-css.js', 'src/runtime/telemetry-strip-cards.js', 'src/runtime/telemetry-strip.js'],
     mountGlobal: '__agPrismTelemetry', respectSkippedByLiveCfg: true, budgetBytes: 128 * 1024,
     probeLines: [
-      'hasTelemetry: Boolean((window.__agPrismTelemetry || globalThis.__agPrismTelemetry) && (window.__agVialCore || globalThis.__agVialCore) && (window.__agCsPulseVialBridge || globalThis.__agCsPulseVialBridge))',
+      'hasTelemetry: Boolean(window.__agPrismTelemetry || globalThis.__agPrismTelemetry)',
       "telemetryCodeHash: String((window.__agPrismTelemetry || globalThis.__agPrismTelemetry)?.__prismCodeHash || '')",
     ],
     defaultShouldEnable: (cfg) => cfg?.telemetryModule !== 'off' && cfg?.telemetryModule !== false,
@@ -362,20 +240,29 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     },
   }),
   defineSpec({
-    id: 'contextMenu', channelNumber: 16, order: 160, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
-    label: 'Context Menu & /btw Side Chat', configKeys: ['contextMenu', 'language', 'motionLevel'],
-    files: ['context-menu-btw.js'], mountGlobal: '__agPrismContextMenu',
-    respectSkippedByLiveCfg: true, budgetBytes: 28 * 1024,
-    probeLines: [
-      'hasContextMenu: Boolean((window.__agPrismContextMenu || globalThis.__agPrismContextMenu) && !(window.__agPrismContextMenu || globalThis.__agPrismContextMenu).getState?.()?.destroyed)',
-      "contextMenuCodeHash: String((window.__agPrismContextMenu || globalThis.__agPrismContextMenu)?.__prismCodeHash || '')",
+    id: 'dashboard', channelNumber: 17, order: 170, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
+    label: 'Optical Usage Dashboard & Sidebar 4 Views',
+    configKeys: ['dashboardModule', 'language'],
+    files: [
+      'src/runtime/dashboard-css.js',
+      'src/runtime/dashboard-charts.js',
+      'src/runtime/dashboard-requests.js',
+      'src/runtime/dashboard-sidebar.js',
+      'src/runtime/dashboard-client.js',
     ],
-    defaultShouldEnable: (cfg) => cfg?.contextMenu !== false && cfg?.contextMenu !== 'off',
-    cfgSig: (cfg) => (cfg?.contextMenu === false || cfg?.contextMenu === 'off' ? 'off' : 'on'),
+    mountGlobal: '__agPrismDashboard',
+    bindingConst: 'DASHBOARD_BINDING',
+    respectSkippedByLiveCfg: true,
+    budgetBytes: 96 * 1024,
+    probeLines: [
+      'hasDashboard: Boolean(window.__agPrismDashboard || globalThis.__agPrismDashboard)',
+      "dashboardCodeHash: String((window.__agPrismDashboard || globalThis.__agPrismDashboard)?.__prismCodeHash || '')",
+    ],
+    defaultShouldEnable: (cfg) => cfg?.dashboardModule !== 'off' && cfg?.dashboardModule !== false,
+    cfgSig: (cfg) => (cfg?.dashboardModule === 'off' || cfg?.dashboardModule === false ? 'off' : 'on'),
   }),
 ]);
 
-// 从唯一真相源自动派生：磁盘缓存键清单、缓存格式映射、Runtime 下沉通道 ID 清单
 const CHANNEL_CACHE_NAMES = Object.freeze(CHANNEL_STATIC_SPECS.map((s) => s.cacheKey));
 const CHANNEL_CACHE_FORMAT_MAP = Object.freeze(
   Object.fromEntries(CHANNEL_STATIC_SPECS.map((s) => [s.cacheKey, s.cacheFormat]))
@@ -384,7 +271,6 @@ const RUNTIME_TIER_CHANNEL_IDS = Object.freeze(
   CHANNEL_STATIC_SPECS.filter((s) => s.tier === 'runtime').map((s) => s.id)
 );
 
-// 从 CHANNEL_REGISTRY 声明式 probeExpr 自动拼装整页健康探针表达式（零手工复制粘贴）
 function buildPageHealthProbeExpression(specs = CHANNEL_STATIC_SPECS) {
   const channelProbeSnippets = specs
     .map((s) => (typeof s?.probeExpr === 'string' ? s.probeExpr.trim() : ''))
@@ -406,7 +292,6 @@ function buildPageHealthProbeExpression(specs = CHANNEL_STATIC_SPECS) {
   const st = api && typeof api.getState === 'function' ? api.getState() : null;
   const telMode = st?.cfg?.telemetryModule || 'auto';
   const omniMode = st?.cfg?.omniModule || 'on';
-  const sidebarMode = st?.cfg?.sidebarStudio === 'on' ? 'on' : 'off';
   const needTelCheck = Boolean(api && telMode !== 'off');
   const hasPulseBar = needTelCheck && Boolean(
     (typeof document.getElementById === 'function' &&
@@ -424,7 +309,6 @@ function buildPageHealthProbeExpression(specs = CHANNEL_STATIC_SPECS) {
     prismAttr: root.getAttribute('data-ag-prism') || '',
     hasPrism: Boolean(api),
     hasRepoBridge: Boolean(window.__agPrismRepoBridge),
-    hasThoughtBridge: Boolean(window.__agPrismThoughtBridge && typeof window.__agPrismThoughtBridge.cacheStats === 'function'),
     hasUsageBridge: Boolean(window.__agPrismUsageBridge && typeof window.__agPrismUsageBridge.listSummaries === 'function'),
     ${channelProbeSnippets},
     codeHash: (api && api.codeHash) || '',
@@ -460,26 +344,15 @@ function createChannelRegistry({ builders, readConfig }) {
       builders.buildOmniClientExpression,
       (_cfg, opts) => builders.buildOmniClientExpression(null, null, opts)
     ),
-    bindEntry(
-      'sidebar',
-      null,
-      builders.buildSidebarStudioExpression,
-      (_cfg, opts) => builders.buildSidebarStudioExpression(null, null, opts)
-    ),
     bindEntry('hostI18n', builders.shouldEnableHostI18n, builders.buildHostI18nExpression, (cfg, opts) => builders.buildHostI18nExpression(cfg, null, opts)),
     bindEntry('swarmI18n', builders.shouldEnableSwarmI18n, builders.buildSwarmI18nExpression, (cfg, opts) => builders.buildSwarmI18nExpression(cfg, null, opts)),
-    bindEntry('thought', builders.shouldEnableThought, builders.buildThoughtExpression),
     bindEntry('inlineDiff', alwaysEnabled, builders.buildInlineDiffInjectExpression),
-    bindEntry('wallpaper', alwaysEnabled, builders.buildWallpaperExpression),
-    bindEntry('periodicPicker', builders.shouldEnablePeriodicPicker, builders.buildPeriodicPickerExpression),
     bindEntry('settings', alwaysEnabled, builders.buildSettingsChannelExpression),
     bindEntry('mascot', builders.shouldEnableMascot, builders.buildMascotChannelExpression),
-    bindEntry('suggester', alwaysEnabled, builders.buildSuggesterExpression),
-    bindEntry('homeStudio', builders.shouldEnableHomeStudio, builders.buildHomeStudioChannelExpression),
     bindEntry('telemetry', builders.shouldEnableTelemetry, builders.buildTelemetryChannelExpression),
     bindEntry('effortSlider', builders.shouldEnableEffortSlider, builders.buildEffortSliderChannelExpression),
     bindEntry('workbenchEnhancer', builders.shouldEnableWorkbenchEnhancer, builders.buildWorkbenchEnhancerChannelExpression),
-    bindEntry('contextMenu', builders.shouldEnableContextMenu, builders.buildContextMenuChannelExpression),
+    bindEntry('dashboard', builders.shouldEnableDashboard, builders.buildDashboardChannelExpression),
   ]);
 
   const registryById = new Map(CHANNEL_REGISTRY.map((ch) => [ch.id, ch]));
@@ -549,7 +422,6 @@ function createChannelRegistry({ builders, readConfig }) {
 }
 
 module.exports = {
-  PERIODIC_PICKER_MODULE_FILES,
   CHANNEL_STATIC_SPECS,
   CHANNEL_CACHE_NAMES,
   CHANNEL_CACHE_FORMAT_MAP,

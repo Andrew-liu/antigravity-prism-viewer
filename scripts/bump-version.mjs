@@ -96,7 +96,7 @@ export function checkChangelogHygiene(changelogText, expectedVersion) {
  * read package.json dynamically at runtime; their fallback defaults and compiled C#/Swift/browser anchors live here.
  */
 function buildAnchorSpecs(parsed) {
-  const { version, numeric3, windows4 } = parsed;
+  const { version } = parsed;
   return [
     {
       rel: 'package.json',
@@ -120,69 +120,6 @@ function buildAnchorSpecs(parsed) {
       replace: (_, pre) => `${pre}${version}`,
     },
     {
-      rel: 'installer/setup/app.manifest',
-      label: 'app.manifest assemblyIdentity 4-part version',
-      pattern: /(<assemblyIdentity\s+version=")([^"]+)(")/,
-      expected: windows4,
-      replace: (_, pre, _cur, post) => `${pre}${windows4}${post}`,
-    },
-    {
-      rel: 'installer/watcher/app.manifest',
-      label: 'watcher app.manifest assemblyIdentity 4-part version',
-      pattern: /(<assemblyIdentity\s+version=")([^"]+)(")/,
-      expected: windows4,
-      replace: (_, pre, _cur, post) => `${pre}${windows4}${post}`,
-    },
-    {
-      rel: 'installer/common/CdpClient.cs',
-      label: 'CdpClient.cs PluginManifest fallback version',
-      pattern: /(m\.Version\s*=\s*GetString\(raw,\s*"version",\s*")([^"]+)("\);)/,
-      expected: version,
-      replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
-    },
-    {
-      rel: 'installer/setup/Program.cs',
-      label: 'Program.cs DisplayVersion fallback',
-      pattern: /(key\.SetValue\("DisplayVersion",\s*version\s*\?\?\s*")([^"]+)(")/,
-      expected: version,
-      replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
-    },
-    {
-      rel: 'installer/macos/Common/CdpClient.swift',
-      label: 'CdpClient.swift PluginManifest fallback version',
-      pattern: /(let version = raw\["version"\]\?\.stringValue \?\? ")([^"]+)(")/,
-      expected: version,
-      replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
-    },
-    {
-      rel: 'installer/macos/Setup/main.swift',
-      label: 'main.swift launcher CFBundleShortVersionString fallback',
-      pattern: /(let safeShort = xmlEscape\(version\.isEmpty \? ")([^"]+)(" : version\))/,
-      expected: version,
-      replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
-    },
-    {
-      rel: 'installer/macos/Setup/main.swift',
-      label: 'main.swift launcher numericParts fallback',
-      pattern: /(let numericParts = version\.split\(separator: "-"\)\.first\.map\(String\.init\) \?\? ")([^"]+)(")/,
-      expected: numeric3,
-      replace: (_, pre, _cur, post) => `${pre}${numeric3}${post}`,
-    },
-    {
-      rel: 'installer/macos/Setup/main.swift',
-      label: 'main.swift launcher CFBundleVersion fallback',
-      pattern: /(let safeBundleVer = xmlEscape\(numericParts\.isEmpty \? ")([^"]+)(" : numericParts\))/,
-      expected: numeric3,
-      replace: (_, pre, _cur, post) => `${pre}${numeric3}${post}`,
-    },
-    {
-      rel: 'scripts/build-macos.mjs',
-      label: 'build-macos.mjs CFBundleVersion fallback',
-      pattern: /(const safeBundleVersion = escapeXml\(numericMatch \? numericMatch\[0\] : ')([^']+)('\);)/,
-      expected: windows4,
-      replace: (_, pre, _cur, post) => `${pre}${windows4}${post}`,
-    },
-    {
       rel: 'ui-runtime.js',
       label: 'ui-runtime.js VERSION constant',
       pattern: /(const VERSION = ')([^']+)(';)/,
@@ -192,14 +129,14 @@ function buildAnchorSpecs(parsed) {
     {
       rel: 'settings-panel.js',
       label: 'settings-panel.js export default version param',
-      pattern: /(buildSanitizedConfigExport = \(currentSettings = \{\}, rawThoughtCfg = null, version = ')([^']+)('\))/,
+      pattern: /(buildSanitizedConfigExport = \(currentSettings = \{\}, _unused = null, version = ')([^']+)('\))/,
       expected: version,
       replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
     },
     {
       rel: 'settings-panel.js',
       label: 'settings-panel.js export fallback version',
-      pattern: /(schema: 'obsidian-prism-config-v1', version: String\(version \|\| ')([^']+)('\))/,
+      pattern: /(schema: 'antigravity-prism-viewer-config-v2', version: String\(version \|\| ')([^']+)('\))/,
       expected: version,
       replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
     },
@@ -213,14 +150,14 @@ function buildAnchorSpecs(parsed) {
     {
       rel: 'workbench/app.js',
       label: 'workbench/app.js about preview title',
-      pattern: /(Obsidian Prism v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)/,
+      pattern: /((?:Obsidian Prism|Antigravity Prism Viewer) v)([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)/,
       expected: version,
       replace: (_, pre) => `${pre}${version}`,
     },
     {
       rel: '.github/ISSUE_TEMPLATE/bug_report.md',
       label: 'bug_report.md version template',
-      pattern: /(\*\*Obsidian Prism Version\*\*:\s*`v)([^`]+)(`)/,
+      pattern: /(\*\*(?:Obsidian Prism|Antigravity Prism Viewer) Version\*\*:\s*`v)([^`]+)(`)/,
       expected: version,
       replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
     },
@@ -263,13 +200,6 @@ function buildAnchorSpecs(parsed) {
       rel: 'tools/install-plugin.cjs',
       label: 'install-plugin.cjs resolveDefaultPluginVersion fallback',
       pattern: /(return PLUGIN_VERSION \|\| ")([^"]+)(";)/,
-      expected: version,
-      replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
-    },
-    {
-      rel: 'scripts/build-installer.mjs',
-      label: 'build-installer.mjs resolveBuildVersion fallback',
-      pattern: /(parseSemver\(raw \|\| cdp\.PLUGIN_VERSION \|\| ')([^']+)('\))/,
       expected: version,
       replace: (_, pre, _cur, post) => `${pre}${version}${post}`,
     },

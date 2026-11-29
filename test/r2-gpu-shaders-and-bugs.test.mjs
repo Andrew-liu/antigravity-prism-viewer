@@ -51,8 +51,6 @@ test('Repo-wide WebGL2 redline: strictly 0 preserveDrawingBuffer:true and explic
     'ripple-core.js',
     'src/runtime/ripple-worker.js',
     'crystal-prism-core.js',
-    'vial-core.js',
-    'vendor/periodic-picker/keyboard-3d-gl.js',
   ];
   for (const rel of runtimeFiles) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -229,150 +227,9 @@ test('Canvas slimming: dual-mascot-rig lazy miniCrabs (0 canvas when disabled), 
   assert.ok(busSubs.some((s) => s.unsub === 'dual-mascot-root'), 'dispose() must unsubscribe from __agDomBus');
 });
 
-test('3D Periodic Picker: 20s warm standby (<16ms reuse), 2s hidden reclaim, isContextLost() cold rebuild, __agPeriodicPendingOpen handshake, UBO & no static will-change', () => {
-  const pickerSrc = fs.readFileSync(path.join(ROOT, 'vendor/periodic-picker/periodic-picker.js'), 'utf8');
-  const kbSrc = fs.readFileSync(path.join(ROOT, 'vendor/periodic-picker/keyboard-3d-gl.js'), 'utf8');
-  const bentoSrc = fs.readFileSync(path.join(ROOT, 'vendor/periodic-picker/bento-ui.js'), 'utf8');
-
-  // 1) Keyboard 3D GL UBO + F_Schlick 4-mul + bento-ui static will-change removal
-  assert.ok(kbSrc.includes('layout(std140) uniform FrameGlobals'), 'keyboard-3d-gl.js must declare FrameGlobals std140 UBO');
-  assert.ok(kbSrc.includes('gl.bufferSubData(frameUboTarget, 0, _frameUboFloats)'), 'keyboard-3d-gl.js must upload FrameGlobals UBO via bufferSubData');
-  assert.equal(/vec3 F_Schlick\([\s\S]{0,180}pow\(/.test(kbSrc), false, 'F_Schlick must avoid pow(..., 5.0)');
-  assert.equal(/vec3 F_SchlickRoughness\([\s\S]{0,200}pow\(/.test(kbSrc), false, 'F_SchlickRoughness must avoid pow(..., 5.0)');
-  assert.equal(/['"]\.ag-pp-floor-shadow\{[^}]*will-change\s*:\s*transform/.test(bentoSrc), false, '.ag-pp-floor-shadow must not keep static will-change:transform');
-  assert.equal(/\.ag-pp-floor-shadow::after\{[^}]*will-change\s*:\s*transform/.test(bentoSrc), false, '.ag-pp-floor-shadow::after must not keep static will-change:transform');
-  assert.ok(bentoSrc.includes('[data-orbit-dragging="1"] .ag-pp-floor-shadow{transition:none;will-change:transform;}'), 'Interactive orbit drag must attach will-change:transform');
-  assert.ok(bentoSrc.includes('--pp-shadow-px') && bentoSrc.includes('--pp-shadow-py'), 'bento-ui.js must preserve --pp-shadow-px/y inheritance');
-  assert.ok(pickerSrc.includes('STANDBY_RECLAIM_MS = 20000') && pickerSrc.includes('STANDBY_HIDDEN_MS = 2000'));
-
-  // 2) Live lifecycle test: warm standby reuse, context-lost cold rebuild, 2s hidden reclaim, and __agPeriodicPendingOpen handshake
-  const pickerMod = require(path.join(ROOT, 'vendor/periodic-picker/periodic-picker.js'));
-  let nowMs = 10000, timerSeq = 1;
-  const timers = new Map();
-  let createCalls = 0, disposeCalls = 0, pausedCalls = [], forceLost = false;
-
-  const makeNode = (tag) => {
-    const attrs = new Map(), kids = [];
-    const n = {
-      nodeType: 1, tagName: String(tag).toUpperCase(), className: '', style: { setProperty() {}, removeProperty() {} },
-      children: kids, childNodes: kids, parentNode: null, isConnected: true, textContent: '',
-      classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
-      setAttribute(k, v) { attrs.set(k, String(v)); },
-      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-      hasAttribute(k) { return attrs.has(k); },
-      removeAttribute(k) { attrs.delete(k); },
-      appendChild(c) { kids.push(c); c.parentNode = n; return c; },
-      insertBefore(c, ref) { const i = kids.indexOf(ref); if (i >= 0) kids.splice(i, 0, c); else kids.push(c); c.parentNode = n; return c; },
-      removeChild(c) { const i = kids.indexOf(c); if (i >= 0) kids.splice(i, 1); c.parentNode = null; },
-      remove() { n.parentNode?.removeChild(n); },
-      contains(t) { return t === n || kids.some((k) => k.contains?.(t)); },
-      querySelector(sel) {
-        const cls = sel.startsWith('.') ? sel.slice(1) : null;
-        for (const k of kids) {
-          if (cls && String(k.className || '').split(/\s+/).includes(cls)) return k;
-          const r = k.querySelector?.(sel);
-          if (r) return r;
-        }
-        return null;
-      },
-      querySelectorAll: () => [],
-      addEventListener() {}, removeEventListener() {},
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 700, right: 1200, bottom: 700 }),
-    };
-    return n;
-  };
-  const docListeners = new Map();
-  const doc = {
-    hidden: false, visibilityState: 'visible',
-    documentElement: makeNode('html'), body: makeNode('body'), head: makeNode('head'),
-    createElement: (t) => makeNode(t), createTextNode: (s) => ({ nodeType: 3, textContent: s }),
-    createElementNS: (_ns, t) => makeNode(t),
-    getElementById: (id) => doc.body.children.find((c) => c.id === id) || null,
-    querySelector: () => null, querySelectorAll: () => [],
-    addEventListener(t, fn) { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(fn); },
-    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
-  };
-  const win = {
-    document: doc, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
-    setTimeout(fn, ms) { const id = timerSeq++; timers.set(id, { fn, due: nowMs + Math.max(0, Number(ms) || 0) }); return id; },
-    clearTimeout(id) { timers.delete(id); },
-    addEventListener() {}, removeEventListener() {},
-    __agPrismKeyboard3D: {
-      createKeyboard3DRenderer(cfg) {
-        createCalls++;
-        const cv = cfg.canvas;
-        return {
-          canvas: cv,
-          setState() {}, resize() {}, syncCanvasBounds() {}, pick: () => null,
-          getInteractiveProjectedRects: () => ({ keys: [], auxKeys: [], efforts: [], controls: {} }),
-          getChassisOrbit: () => ({ pitch: 0, yaw: 0, isRotated: false }),
-          getRendererMode: () => 'webgl2',
-          setPaused(v) { pausedCalls.push(Boolean(v)); },
-          cancelAnimLoop() {},
-          isContextLost: () => forceLost,
-          dispose() { disposeCalls++; },
-        };
-      },
-    },
-    __agPeriodicPendingOpen: { trigger: null, pointerDownAt: Date.now() - 120, autoOpen: true },
-  };
-  const advance = (ms) => {
-    nowMs += ms;
-    for (const [id, t] of [...timers.entries()]) {
-      if (t.due <= nowMs) { timers.delete(id); t.fn(); }
-    }
-  };
-
-  // Fresh __agPeriodicPendingOpen (< 2500ms & autoOpen) -> auto-opens immediately & sets __agPeriodicFullLoaded = true
-  const inst = pickerMod.mountPeriodicPicker({ root: win, doc, mode: 'on' });
-  assert.equal(win.__agPeriodicFullLoaded, true, 'mountPeriodicPicker must set __agPeriodicFullLoaded = true');
-  assert.equal(win.__agPeriodicPendingOpen, undefined, 'mountPeriodicPicker must consume __agPeriodicPendingOpen');
-  assert.equal(inst.isOpen(), true, 'Fresh __agPeriodicPendingOpen (< 2500ms, autoOpen) must seamlessly open picker');
-  assert.equal(createCalls, 1);
-
-  // Close -> 0fps standby (NOT disposed immediately), warm reopen within 20s reuses renderer (0 extra createCalls!)
-  inst.close();
-  assert.equal(inst.isOpen(), false);
-  assert.equal(inst.getStatus().standbyActive, true);
-  assert.equal(disposeCalls, 0, 'Normal close must NOT immediately dispose WebGL2 renderer');
-  assert.equal(pausedCalls.at(-1), true, 'Normal close must pause renderer to 0fps immediately');
-
-  advance(5000);
-  assert.equal(disposeCalls, 0, 'Standby renderer stays alive at 5s (< 20s)');
-  assert.equal(inst.open(), true);
-  assert.equal(createCalls, 1, 'Warm reopen within 20s must reuse live standby renderer (0 cold rebuild)');
-
-  // Context lost during standby -> reopen detects isContextLost() and cold-rebuilds!
-  inst.close();
-  forceLost = true;
-  assert.equal(inst.open(), true);
-  assert.equal(disposeCalls, 1, 'Lost standby renderer must be disposed on reopen');
-  assert.equal(createCalls, 2, 'Lost standby context must trigger clean cold rebuild');
-  forceLost = false;
-
-  // document.hidden shortens standby reclaim timer to 2000ms
-  inst.close();
-  doc.hidden = true; doc.visibilityState = 'hidden';
-  for (const fn of docListeners.get('visibilitychange') || []) fn({});
-  advance(1500);
-  assert.equal(disposeCalls, 1, 'Hidden standby stays alive before 2000ms');
-  advance(600);
-  assert.equal(disposeCalls, 2, 'Hidden standby must reclaim WebGL2 at 2000ms');
-  assert.equal(inst.getStatus().standbyActive, false);
-  inst.destroy();
-
-  // Stale __agPeriodicPendingOpen (>= 2500ms) must NOT auto-open
-  doc.hidden = false; doc.visibilityState = 'visible';
-  win.__agPeriodicPendingOpen = { trigger: null, pointerDownAt: Date.now() - 4000, autoOpen: true };
-  const inst2 = pickerMod.mountPeriodicPicker({ root: win, doc, mode: 'on' });
-  assert.equal(inst2.isOpen(), false, 'Stale __agPeriodicPendingOpen (>= 2500ms) must not auto-open');
-  inst2.destroy();
-});
-
-test('Four core GLSL shaders: syntax balance, CPU precomputation, ALU reductions & early-out guards', () => {
+test('Three core GLSL shaders: syntax balance, CPU precomputation, ALU reductions & early-out guards', () => {
   const rippleCore = require(path.join(ROOT, 'ripple-core.js'));
   const crystalSrc = fs.readFileSync(path.join(ROOT, 'crystal-prism-core.js'), 'utf8');
-  const vialSrc = fs.readFileSync(path.join(ROOT, 'vial-core.js'), 'utf8');
 
   // 1) HORIZON_FRAGMENT_SHADER
   const hFrag = rippleCore.HORIZON_FRAGMENT_SHADER;
@@ -402,19 +259,6 @@ test('Four core GLSL shaders: syntax balance, CPU precomputation, ALU reductions
   assert.ok(cFrag.includes('uniform vec3 u_sp0;') && cFrag.includes('inversesqrt('));
   assert.equal(/ox\s*<=\s*2|oy\s*<=\s*2/.test(cFrag), false, 'fVor second loop must shrink from 5x5 to 3x3');
   assert.equal(/pow\([^,]+,\s*(?:2\.0|9\.0|12\.0|26\.0|38\.0)\)/.test(cFrag), false, 'crystal FS_SRC must replace integer pow() with multiplications');
-
-  // 4) vial-core.js FRAG_SRC
-  const vMatch = vialSrc.match(/const FRAG_SRC = `([\s\S]*?)`;/);
-  assert.ok(vMatch, 'vial-core.js FRAG_SRC must be present');
-  const vFrag = vMatch[1];
-  assert.ok(vFrag.startsWith('#version 300 es'));
-  assertBalancedDelimiters(vFrag, 'vial-core FRAG_SRC');
-  assert.ok(vFrag.includes('precision mediump float;'));
-  assert.ok(vFrag.includes('uniform vec3 u_tiltTrig;') && vFrag.includes('uniform sampler2D u_waveTex;') && vFrag.includes('uniform sampler2D u_scaleTex;'));
-  assert.ok(vFrag.includes('fastAsin('));
-  assert.equal(/\basin\s*\(/.test(vFrag), false, 'vial FRAG_SRC must replace asin() with polynomial fastAsin()');
-  assert.equal(/u_wave\[24\]/.test(vFrag), false, 'vial FRAG_SRC must replace dynamic u_wave[24] indexing with 24x1 texture');
-  assert.equal(/pow\([^,]+,\s*(?:2\.0|3\.0)\)/.test(vFrag), false, 'vial FRAG_SRC must replace pow(x,2/3) with multiplications');
 });
 
 test('conv-aura.js dom-bus + borderBoxSize priority & docs/CONTRIBUTORS.md credits', () => {

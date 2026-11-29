@@ -11,14 +11,12 @@ import { fileURLToPath } from 'node:url';
 import {
   UpdateService,
   LATEST_RELEASE_API,
-  RELEASES_LIST_API,
   compareSemver,
   isTrustedReleaseAssetUrl,
   normalizeUpdateChannel,
   parseSha256Sums,
 } from '../sidecars/daemon/update-service.mjs';
 import { PrismDaemon } from '../sidecars/daemon/main.mjs';
-import { collectNativePluginEntries } from '../scripts/build-common.mjs';
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -192,13 +190,13 @@ test('compareSemver handles v-prefix, prereleases, build metadata, and invalid i
 });
 
 test('isTrustedReleaseAssetUrl & multi-hop redirect guard reject untrusted protocols, hosts, private IPs, and >5 redirects', async () => {
-  assert.equal(isTrustedReleaseAssetUrl('https://api.github.com/repos/RMvdesi/obsidian-prism/releases/latest'), true);
-  assert.equal(isTrustedReleaseAssetUrl('https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.4/obsidian-prism-installer.exe'), true);
+  assert.equal(isTrustedReleaseAssetUrl('https://api.github.com/repos/Andrew-liu/antigravity-prism-viewer/releases/latest'), true);
+  assert.equal(isTrustedReleaseAssetUrl('https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.0/obsidian-prism-installer.exe'), true);
   assert.equal(isTrustedReleaseAssetUrl('https://objects.githubusercontent.com/github-production-release-asset/123'), true);
   assert.equal(isTrustedReleaseAssetUrl('https://release-assets.githubusercontent.com/abc'), true);
   assert.equal(isTrustedReleaseAssetUrl('https://github-releases.githubusercontent.com/xyz'), true);
 
-  assert.equal(isTrustedReleaseAssetUrl('http://github.com/RMvdesi/obsidian-prism'), false);
+  assert.equal(isTrustedReleaseAssetUrl('http://github.com/Andrew-liu/antigravity-prism-viewer'), false);
   assert.equal(isTrustedReleaseAssetUrl('https://evil.com/installer.exe'), false);
   assert.equal(isTrustedReleaseAssetUrl('https://sub.github.com/file'), false);
   assert.equal(isTrustedReleaseAssetUrl('https://127.0.0.1/file'), false);
@@ -276,15 +274,15 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
               tag_name: 'v1.0.4',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.4',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.4',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.4/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.4/obsidian-prism-installer.exe',
                 },
                 {
                   name: 'SHA256SUMS.txt',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.4/SHA256SUMS.txt',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.4/SHA256SUMS.txt',
                 },
               ],
             }),
@@ -342,7 +340,7 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
               tag_name: 'v1.0.5',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.5',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.5',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
@@ -394,11 +392,11 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
               tag_name: 'v1.0.6',
               draft: false,
               prerelease: false,
-              html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+              html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.6',
               assets: [
                 {
                   name: 'obsidian-prism-installer.exe',
-                  browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+                  browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.6/obsidian-prism-installer.exe',
                 },
               ],
             }),
@@ -415,7 +413,7 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
     assert.equal(exeDownloaded, false, 'Must NEVER download .exe when expectedSha256 is unavailable');
     assert.equal(noShaSpawned, 0, 'Must NEVER spawn .exe when expectedSha256 is unavailable');
 
-    // 4) _selectReleaseAssets locks github.com URLs to /RMvdesi/obsidian-prism/releases/, refuses symlink tmpRoot, and cleans stale temp dirs
+    // 4) _selectReleaseAssets locks github.com URLs to /Andrew-liu/antigravity-prism-viewer/releases/, refuses symlink tmpRoot, and cleans stale temp dirs
     const selWrongRepo = svcNoSha._selectReleaseAssets({
       html_url: 'https://github.com/evil/other/releases/tag/v1.0.6',
       assets: [
@@ -425,7 +423,7 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
     });
     assert.equal(selWrongRepo.downloadUrl, null, 'Wrong github.com repo path must be rejected');
     assert.equal(selWrongRepo.shaAsset, null, 'Wrong github.com repo SHA256SUMS.txt must be rejected');
-    assert.equal(selWrongRepo.releaseUrl, 'https://github.com/RMvdesi/obsidian-prism/releases');
+    assert.equal(selWrongRepo.releaseUrl, 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases');
 
     const svcSymTmp = new UpdateService({
       platform: 'win32',
@@ -444,7 +442,7 @@ test('parseSha256Sums & SHA-256 verification pass on valid payload and delete fi
               assets: [{
                 name: 'obsidian-prism-installer.exe',
                 digest: `sha256:${validHash}`,
-                browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.7/obsidian-prism-installer.exe',
+                browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.7/obsidian-prism-installer.exe',
               }],
             }),
           };
@@ -487,11 +485,11 @@ test('UpdateService enforces TTL cache, force refresh, single-flight lock, draft
     tag_name: 'v1.0.4',
     draft: false,
     prerelease: false,
-    html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.4',
+    html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.4',
     assets: [
       {
         name: 'Obsidian-Prism-macOS-universal.dmg',
-        browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.4/Obsidian-Prism-macOS-universal.dmg',
+        browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.4/Obsidian-Prism-macOS-universal.dmg',
       },
     ],
   };
@@ -541,14 +539,15 @@ test('UpdateService enforces TTL cache, force refresh, single-flight lock, draft
   assert.equal(rPre.skippedPrerelease, true);
 });
 
-test('PrismDaemon honors autoUpdate=off/on, exposes update-status/check-update/apply-update RPCs, detects hard reload files, and packaging includes update-service.mjs', async () => {
+test('PrismDaemon honors autoUpdate=off/on, exposes update-status/check-update/apply-update RPCs, detects hard reload files, and sync manifest includes update-service.mjs', async () => {
   const workDir = makeTempDir('prism-daemon-upd-');
   try {
-    // 1. Verify packaging manifest includes sidecars/daemon/update-service.mjs
-    const entries = collectNativePluginEntries(null);
-    assert.ok(
-      entries.some((e) => e.name === 'native-plugin/sidecars/daemon/update-service.mjs'),
-      'Installer payload must include native-plugin/sidecars/daemon/update-service.mjs'
+    // 1. Verify sync manifest covers sidecars/daemon/update-service.mjs
+    assert.ok(cdp.SYNC_SUBDIRS.includes('sidecars'), 'SYNC_SUBDIRS must include sidecars');
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'sidecars', 'daemon', 'update-service.mjs')),
+      true,
+      'sidecars/daemon/update-service.mjs must exist'
     );
 
     // 2. Standalone daemon with autoUpdate='off' (default) vs 'on'
@@ -589,7 +588,7 @@ test('PrismDaemon honors autoUpdate=off/on, exposes update-status/check-update/a
           mode: 'installer',
           hotReloadCapable: true,
           manualRequired: false,
-          releaseUrl: 'https://github.com/RMvdesi/obsidian-prism/releases',
+          releaseUrl: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases',
           downloadUrl: null,
           checkedAt: this._checked ? 123456 : null,
           lastError: null,
@@ -723,7 +722,7 @@ test('PrismDaemon honors autoUpdate=off/on, exposes update-status/check-update/a
   }
 });
 
-test('settings-panel & 5-language i18n render autoUpdate(off default), update controls, hard-reload hint, and keep bundle < 690 KiB / <= 704,000 B', async () => {
+test('settings-panel & 3-language i18n render autoUpdate(off default), update controls, hard-reload hint, and keep bundle < 690 KiB / <= 704,000 B', async () => {
   const requiredKeys = [
     'setAutoUpdateTitle',
     'setAutoUpdateDesc',
@@ -736,7 +735,7 @@ test('settings-panel & 5-language i18n render autoUpdate(off default), update co
     'updManualHint',
     'updHotNote',
   ];
-  for (const lang of ['zh-CN', 'zh-TW', 'yue', 'en', 'ja']) {
+  for (const lang of ['zh-CN', 'zh-TW', 'en']) {
     const ui = i18nLocales.getUiStrings(lang);
     for (const k of requiredKeys) {
       assert.ok(typeof ui[k] === 'string' && ui[k].trim().length > 0, `Missing i18n key ${k} for ${lang}`);
@@ -754,7 +753,6 @@ test('settings-panel & 5-language i18n render autoUpdate(off default), update co
   assert.ok(bytes <= 704000, `Bundle must stay <= 704,000 B, got ${bytes} B`);
   const ghApiRe = new RegExp(['api', 'github', 'com'].join('\\.'), 'i');
   assert.equal(ghApiRe.test(expr), false, 'Renderer bundle must NEVER reference api.github.com');
-  assert.ok(fs.statSync(path.join(ROOT, 'pulse-vial-bridge.js')).size < 31000);
 
   // Mock DOM mount test for Windows hot-reload flow and macOS manual link flow
   const prevDoc = globalThis.document;
@@ -796,8 +794,8 @@ test('settings-panel & 5-language i18n render autoUpdate(off default), update co
             hasUpdate: true,
             manualRequired: true,
             mode: 'manual',
-            downloadUrl: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.4/Obsidian-Prism-macOS-universal.dmg',
-            releaseUrl: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.4',
+            downloadUrl: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v1.0.4/Obsidian-Prism-macOS-universal.dmg',
+            releaseUrl: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v1.0.4',
           };
         }
         return {
@@ -875,56 +873,46 @@ test('settings-panel & 5-language i18n render autoUpdate(off default), update co
   }
 });
 
-test('dual update channels (stable / beta): prerelease selection, automatic stable promotion, gentle channel switch-back, cache invalidation & release.yml --prerelease', async () => {
-  assert.equal(normalizeUpdateChannel('beta'), 'beta');
+test('v2.0.0 stable-only update channel: normalizes beta/invalid to stable, skips prereleases, gentle no-downgrade, and release.yml --prerelease', async () => {
+  assert.equal(normalizeUpdateChannel('beta'), 'stable');
   assert.equal(normalizeUpdateChannel('stable'), 'stable');
   assert.equal(normalizeUpdateChannel('invalid'), 'stable');
 
   const requestedUrls = [];
-  let releasesList = [
+  const releasesList = [
     {
-      tag_name: 'v1.0.8-beta.1',
-      draft: true,
-      prerelease: true,
-      html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.8-beta.1',
-      assets: [],
-    },
-    {
-      tag_name: 'v1.0.7-beta.1',
+      tag_name: 'v2.0.1-beta.1',
       draft: false,
       prerelease: true,
-      html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.7-beta.1',
+      html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v2.0.1-beta.1',
       assets: [
         {
           name: 'obsidian-prism-installer.exe',
           digest: `sha256:${'1'.repeat(64)}`,
-          browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.7-beta.1/obsidian-prism-installer.exe',
+          browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.1-beta.1/obsidian-prism-installer.exe',
         },
       ],
     },
     {
-      tag_name: 'v1.0.6',
+      tag_name: 'v2.0.0',
       draft: false,
       prerelease: false,
-      html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+      html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v2.0.0',
       assets: [
         {
           name: 'obsidian-prism-installer.exe',
           digest: `sha256:${'2'.repeat(64)}`,
-          browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.6/obsidian-prism-installer.exe',
+          browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.0/obsidian-prism-installer.exe',
         },
       ],
     },
   ];
-  let latestStable = releasesList[2];
+  let latestStable = releasesList[1];
 
   const mockFetch = async (url) => {
     requestedUrls.push(url);
     if (url === LATEST_RELEASE_API) {
       return { ok: true, status: 200, json: async () => latestStable };
-    }
-    if (url === RELEASES_LIST_API) {
-      return { ok: true, status: 200, json: async () => releasesList };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
@@ -932,8 +920,8 @@ test('dual update channels (stable / beta): prerelease selection, automatic stab
   // 1) Default stable channel queries /releases/latest and skips prereleases
   const svc = new UpdateService({
     platform: 'win32',
-    currentVersion: '1.0.6',
-    channel: 'stable',
+    currentVersion: '2.0.0',
+    channel: 'beta',
     fetchFn: mockFetch,
   });
   assert.equal(svc.getStatus().channel, 'stable');
@@ -947,123 +935,46 @@ test('dual update channels (stable / beta): prerelease selection, automatic stab
   assert.equal(requestedUrls.at(-1), LATEST_RELEASE_API);
 
   // If /releases/latest returns a prerelease on stable channel, it must be skipped
-  latestStable = releasesList[1];
+  latestStable = releasesList[0];
   const stSkipPre = await svc.checkForUpdates({ force: true });
   assert.equal(stSkipPre.hasUpdate, false);
   assert.equal(stSkipPre.skippedPrerelease, true);
   assert.equal(stSkipPre.isPrerelease, false);
-  latestStable = releasesList[2];
+  latestStable = releasesList[1];
 
-  // 2) Switching to beta channel invalidates cache immediately and picks highest non-draft semver (1.0.7-beta.1 > 1.0.6, skipping 1.0.8-beta.1 draft)
-  assert.equal(svc.setChannel('beta'), true);
-  assert.equal(svc.getStatus().checkedAt, null, 'setChannel must invalidate cached check result');
-  const betaRes = await svc.checkForUpdates({ force: false, manual: true });
-  assert.equal(betaRes.ok, true);
-  assert.equal(betaRes.channel, 'beta');
-  assert.equal(betaRes.hasUpdate, true);
-  assert.equal(betaRes.latestTag, 'v1.0.7-beta.1');
-  assert.equal(betaRes.latestVersion, '1.0.7-beta.1');
-  assert.equal(betaRes.isPrerelease, true);
-  assert.equal(requestedUrls.at(-1), RELEASES_LIST_API);
+  // setChannel('beta') stays normalized to 'stable' (no-op)
+  assert.equal(svc.setChannel('beta'), false);
+  assert.equal(svc.getStatus().channel, 'stable');
 
-  // 3) Seamless promotion: when official v1.0.7 ships (> v1.0.7-beta.2), beta channel automatically picks v1.0.7
-  releasesList = [
-    {
-      tag_name: 'v1.0.7',
-      draft: false,
-      prerelease: false,
-      html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.7',
-      assets: [],
-    },
-    {
-      tag_name: 'v1.0.7-beta.2',
-      draft: false,
-      prerelease: true,
-      html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.7-beta.2',
-      assets: [],
-    },
-    ...releasesList,
-  ];
-  const promotedRes = await svc.checkForUpdates({ force: true });
-  assert.equal(promotedRes.latestVersion, '1.0.7');
-  assert.equal(promotedRes.isPrerelease, false, 'Official release outranking beta must clear isPrerelease');
-
-  // 4) Gentle switch-back: user on 1.0.7-beta.1 switching back to stable must NOT downgrade to 1.0.6, and upgrades cleanly when 1.0.7 stable arrives
+  // 2) Gentle no-downgrade: user on 2.0.1-beta.1 on stable must NOT downgrade to 2.0.0, and upgrades cleanly when 2.0.1 stable arrives
   const svcOnBetaBuild = new UpdateService({
     platform: 'win32',
-    currentVersion: '1.0.7-beta.1',
+    currentVersion: '2.0.1-beta.1',
     channel: 'stable',
     fetchFn: mockFetch,
   });
   latestStable = {
-    tag_name: 'v1.0.6',
+    tag_name: 'v2.0.0',
     draft: false,
     prerelease: false,
-    html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.6',
+    html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v2.0.0',
     assets: [],
   };
   const gentleNoDowngrade = await svcOnBetaBuild.checkForUpdates({ force: true });
-  assert.equal(gentleNoDowngrade.hasUpdate, false, 'Switching back to stable must never force a downgrade from 1.0.7-beta.1 to 1.0.6');
+  assert.equal(gentleNoDowngrade.hasUpdate, false, 'Stable channel must never force a downgrade from 2.0.1-beta.1 to 2.0.0');
 
   latestStable = {
-    tag_name: 'v1.0.7',
+    tag_name: 'v2.0.1',
     draft: false,
     prerelease: false,
-    html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.7',
+    html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v2.0.1',
     assets: [],
   };
   const gentlePromote = await svcOnBetaBuild.checkForUpdates({ force: true });
-  assert.equal(gentlePromote.hasUpdate, true, 'Stable channel must offer upgrade once 1.0.7 official is published');
-  assert.equal(gentlePromote.latestVersion, '1.0.7');
+  assert.equal(gentlePromote.hasUpdate, true, 'Stable channel must offer upgrade once 2.0.1 official is published');
+  assert.equal(gentlePromote.latestVersion, '2.0.1');
 
-  // 5) PrismDaemon wires config.updateChannel into UpdateService & executeRepoAction / broadcastConfigRefresh
-  const workDir = makeTempDir('prism-upd-channel-daemon-');
-  const pluginDir = path.join(workDir, 'plugin');
-  fs.mkdirSync(pluginDir, { recursive: true });
-  let activeCfgChannel = 'stable';
-  fs.writeFileSync(
-    path.join(pluginDir, 'cdp.js'),
-    "let ch='stable';module.exports={PLUGIN_VERSION:'1.0.6',DEFAULT_CONFIG:{autoUpdate:'off',updateChannel:'stable'},readConfig:()=>({autoUpdate:'off',updateChannel:global.__testUpdCh||ch,omniModule:'off'}),validateConfigEntry:()=>true,buildInjectExpression:()=>'(()=>{})()',buildConfigRefreshExpression:()=>'(()=>({refreshed:true}))()'};\n",
-    'utf8'
-  );
-  global.__testUpdCh = activeCfgChannel;
-  try {
-    const dSvc = new UpdateService({
-      platform: 'win32',
-      currentVersion: '1.0.6',
-      fetchFn: mockFetch,
-    });
-    latestStable = releasesList.find((r) => r.tag_name === 'v1.0.6');
-    releasesList = releasesList.filter((r) => r.tag_name !== 'v1.0.7');
-
-    const daemon = new PrismDaemon({
-      rootDir: pluginDir,
-      silent: true,
-      enableAutoUpdateTimer: false,
-      _testUpdateService: dSvc,
-    });
-
-    const sInit = await daemon.executeRepoAction({ action: 'check-update' });
-    assert.equal(sInit.channel, 'stable');
-    assert.equal(sInit.updateChannel, 'stable');
-    assert.equal(sInit.hasUpdate, false);
-
-    // Switch config to beta & broadcast refresh -> must sync UpdateService channel & detect 1.0.7-beta.2
-    activeCfgChannel = 'beta';
-    global.__testUpdCh = 'beta';
-    await daemon.broadcastConfigRefresh();
-    const sBeta = await daemon.executeRepoAction({ action: 'check-update' });
-    assert.equal(sBeta.channel, 'beta');
-    assert.equal(sBeta.updateChannel, 'beta');
-    assert.equal(sBeta.hasUpdate, true);
-    assert.equal(sBeta.isPrerelease, true);
-    assert.equal(sBeta.latestVersion, '1.0.7-beta.2');
-  } finally {
-    delete global.__testUpdCh;
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
-
-  // 6) Verify .github/workflows/release.yml attaches --prerelease for hyphenated tags & supports hyphenated CHANGELOG headers
+  // 3) Verify .github/workflows/release.yml attaches --prerelease for hyphenated tags & supports hyphenated CHANGELOG headers
   const wfYml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
   assert.ok(wfYml.includes('[[ "${TAG_NAME#v}" == *-* ]]'), 'release.yml must detect prerelease hyphenated tags');
   assert.ok(wfYml.includes('--prerelease'), 'release.yml must pass --prerelease to gh release');
@@ -1073,11 +984,11 @@ test('dual update channels (stable / beta): prerelease selection, automatic stab
 test('UpdateService on linux selects obsidian-prism-linux-portable.tar.gz (with fallback /linux.*\\.tar\\.gz$/i), preserves manual mode, and resolves SHA256SUMS.txt', async () => {
   const linuxDigest = 'f38d1932efb64ce0c8cde81291a8402efdf917b4dc0fb529b5790053ab0f7573';
   const fallbackDigest = '1111111111111111111111111111111111111111111111111111111111111111';
-  const shaUrl = 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.8-beta.1/SHA256SUMS.txt';
+  const shaUrl = 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.1/SHA256SUMS.txt';
   const linuxExactUrl =
-    'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.8-beta.1/obsidian-prism-linux-portable.tar.gz';
+    'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.1/obsidian-prism-linux-portable.tar.gz';
   const linuxFallbackUrl =
-    'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.8-beta.1/obsidian-prism-linux-x64.tar.gz';
+    'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.1/obsidian-prism-linux-x64.tar.gz';
 
   const shaSumsText = [
     `aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111  obsidian-prism-installer.exe`,
@@ -1086,14 +997,14 @@ test('UpdateService on linux selects obsidian-prism-linux-portable.tar.gz (with 
   ].join('\n');
 
   let activeRelease = {
-    tag_name: 'v1.0.8-beta.1',
+    tag_name: 'v2.0.1',
     draft: false,
-    prerelease: true,
-    html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v1.0.8-beta.1',
+    prerelease: false,
+    html_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/tag/v2.0.1',
     assets: [
       {
         name: 'obsidian-prism-installer.exe',
-        browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v1.0.8-beta.1/obsidian-prism-installer.exe',
+        browser_download_url: 'https://github.com/Andrew-liu/antigravity-prism-viewer/releases/download/v2.0.1/obsidian-prism-installer.exe',
       },
       {
         name: 'obsidian-prism-linux-x64.tar.gz',
@@ -1113,8 +1024,8 @@ test('UpdateService on linux selects obsidian-prism-linux-portable.tar.gz (with 
   };
 
   const mockFetch = async (url) => {
-    if (url === RELEASES_LIST_API) {
-      return { ok: true, status: 200, json: async () => [activeRelease] };
+    if (url === LATEST_RELEASE_API) {
+      return { ok: true, status: 200, json: async () => activeRelease };
     }
     if (url === shaUrl) {
       return {
@@ -1129,8 +1040,8 @@ test('UpdateService on linux selects obsidian-prism-linux-portable.tar.gz (with 
 
   const svcLinux = new UpdateService({
     platform: 'linux',
-    currentVersion: '1.0.7',
-    channel: 'beta',
+    currentVersion: '2.0.0',
+    channel: 'stable',
     fetchFn: mockFetch,
   });
 

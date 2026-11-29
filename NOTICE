@@ -1,4 +1,6 @@
-Obsidian Prism (黑曜棱镜) — Optical UI, Motion & Thought Suite for Antigravity
+Antigravity Prism Viewer — Pure UI & Usage Analytics Suite for Antigravity Desktop & CLI
+Repository: https://github.com/Andrew-liu/antigravity-prism-viewer
+Forked & modified (2026-11-29) from Obsidian Prism (黑曜棱镜):
 Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)
 
 ================================================================================
@@ -47,6 +49,18 @@ Obsidian Prism incorporates and adapts components from the following permissivel
 licensed (MIT) open-source projects, whose original copyright and permission
 notices are preserved in full in `THIRD_PARTY_NOTICES.md`:
 
+  - wycocoyu/agy-context-dashboard (https://github.com/wycocoyu/agy-context-dashboard)
+    Copyright (c) 2026 wycocoyu — MIT License (compatible with GPL-3.0-only) —
+    4-icon bottom telemetry layout, current session / global insights / daily-weekly
+    activity / model usage views, and agy CLI statusline reference
+  - WhiteBr1ck/agy-powertools (https://github.com/WhiteBr1ck/agy-powertools)
+    Copyright (c) 2026 WhiteBr1ck — MIT License (compatible with GPL-3.0-only) —
+    read-only trajectory SQLite parsing, request log & cache-anomaly detection, and
+    one-click installer script reference
+  - superzzz123/agy-prism-suite (https://github.com/superzzz123/agy-prism-suite)
+    Copyright (c) 2026 superzzz123 — MIT License (compatible with GPL-3.0-only) —
+    fullscreen optical usage dashboard visual layout, KPI strip, trend chart, and
+    53-week heatmap reference
   - 0DNANCY/agy-claude-style (https://github.com/0DNANCY/agy-claude-style)
     Copyright (c) 2026 0DNANCY — MIT License (compatible with GPL-3.0-only)
   - ATtacK030130/antigrative-dashboard v0.9.1 (https://github.com/ATtacK030130/antigrative-dashboard)
@@ -70,6 +84,6 @@ Design & interaction inspiration is also gratefully credited to:
 3. NON-AFFILIATION DISCLAIMER
 ================================================================================
 
-Obsidian Prism is an independent open-source project and is not affiliated with
+Antigravity Prism Viewer (forked from Obsidian Prism) is an independent open-source project and is not affiliated with
 or endorsed by Google LLC. "Antigravity" and "Google" are trademarks or product
 names of Google LLC, referenced solely to describe compatibility.

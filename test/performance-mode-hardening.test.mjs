@@ -456,8 +456,8 @@ test('Bug 1: 60Hz VSync (16.5ms) never beats down to 30fps in performance mode w
   }
 });
 
-// ── Bug 2: 热切 performanceMode 立刻触发 optics / ripple / aura / rim 重同步 + CdpClient.cs 无 domBus 兜底 ──
-test('Bug 2: hot-switching performanceMode immediately syncs ripple/aura/rim/optics without restart and CdpClient.cs has no-domBus fallback', () => {
+// ── Bug 2: 热切 performanceMode 立刻触发 optics / ripple / aura / rim 重同步 + configRefresh 无 domBus 兜底 ──
+test('Bug 2: hot-switching performanceMode immediately syncs ripple/aura/rim/optics without restart and configRefresh has no-domBus fallback', () => {
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
   const domBusSrc = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'dom-bus.js'), 'utf8');
   const i18nCoreSrc = fs.readFileSync(path.join(ROOT, 'i18n-core.js'), 'utf8');
@@ -587,14 +587,6 @@ test('Bug 2: hot-switching performanceMode immediately syncs ripple/aura/rim/opt
   assert.equal(rr.refreshed, true);
   assert.equal(html.getAttribute('data-ag-cs-perf-mode'), 'performance');
   sb.__agPrism.destroy();
-
-  // CdpClient.cs BuildConfigRefreshExpression 包含缺失 domBus 时的 data-ag-cs-perf-mode 兜底
-  const cdpCs = fs.readFileSync(path.join(ROOT, 'installer', 'common', 'CdpClient.cs'), 'utf8');
-  const refIdx = cdpCs.indexOf('public static string BuildConfigRefreshExpression(');
-  const endIdx = cdpCs.indexOf('public static string BuildOmniClientExpression(', refIdx);
-  assert.ok(refIdx > 0 && endIdx > refIdx);
-  const refBlock = cdpCs.slice(refIdx, endIdx);
-  assert.ok(refBlock.includes('applyPerformanceMode') && refBlock.includes('data-ag-cs-perf-mode'), 'CdpClient.cs 热刷新必须含 domBus.applyPerformanceMode 与无 domBus 时的 data-ag-cs-perf-mode 兜底');
 });
 
 // ── Bug 3: performance/eco 档下 WebGL2 失败或 contextlost 严禁落 CPU 逐像素 2D 软渲染，优雅 0 CPU 静态停绘 ──

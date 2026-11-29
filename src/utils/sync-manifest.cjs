@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DEFAULT_SYNC_SUBDIRS = Object.freeze(['assets', 'src', 'vendor', 'sidecars']);
+const DEFAULT_SYNC_SUBDIRS = Object.freeze(['assets', 'cli', 'src', 'vendor', 'sidecars']);
 const EXCLUDED_SYNC_PREFIXES = Object.freeze(['assets/screenshots']);
 const EXCLUDED_SYNC_NAMES = new Set(['.ds_store', '__pycache__', '.daemon.pid', '.watch.pid', '.watch.lock']);
 const SYNC_SRC_ALLOWED_EXTS = Object.freeze(['.cjs', '.mjs', '.js', '.json']);

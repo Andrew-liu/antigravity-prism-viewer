@@ -139,6 +139,9 @@
   const S_T = O.freeze(mkSp([true, false]));
   const S_F = O.freeze(mkSp([true, false], false));
 
+  const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+  const mkHexSp = (d) => ({ hex: true, default: d });
+
   const PRISM_SETTINGS_SCHEMA = O.freeze({
     palette: mkSp(['obsidian', 'host', 'warm'], null, { claude: 'warm' }),
     lightPreset: mkSp(['crystal', 'alabaster']),
@@ -149,35 +152,37 @@
     darkAura: mkSp(['subtle', 'balanced', 'vivid'], 'balanced'),
     motionLevel: mkSp(['off', 'subtle', 'standard', 'ultra'], 'ultra'),
     targetFps: mkSp(['60', '120', '180', 'native'], '180'),
-    homeLayout: mkSp(['studio', 'classic', 'off']),
     homeRipple: S_T,
     convRipple: mkSp(['off', 'subtle', 'medium', 'full'], 'off', { on: 'medium', true: 'medium', false: 'off' }),
     logoInk: mkSp(['accent', 'foreground']),
-    language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
+    language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
     hostLocalization: S_AUTO,
     composerRestyle: S_T,
     placeholderStyle: mkSp(['studio', 'host']),
     smoothCaret: S_T,
     scrollBottomMotion: mkSp(['smooth', 'instant']),
-    contextMenu: S_T,
     codeFont: mkSp(['default', 'jetbrains', 'cascadia', 'sfmono']),
     codeLigatures: S_F,
     mascot: mkSp(['crab', 'minis', 'quad', 'quad-minis', 'off'], null, { dual: 'crab' }),
     sidebarRestyle: S_T,
     sidebarCompact: S_F,
     sidebarNavFold: mkSp(['off', 'on']),
-    thoughtTranslate: mkSp(['off', 'machine', 'ai']),
-    thoughtTrigger: mkSp(['preload', 'expand']),
-    thoughtView: mkSp(['immersive', 'bilingual']),
     telemetryModule: S_AUTO,
+    telemetryDensity: mkSp(['auto', 'full', 'compact', 'icons', 'minimal'], 'auto'),
+    dashboardModule: S_ON,
     effortSliderModule: S_AUTO,
     effortMemory: S_ON,
-    periodicModelPicker: S_ON,
     omniModule: S_ON,
     linkTarget: mkSp(['builtin', 'external']),
-    sidebarStudio: S_OFF,
+    barColorLightToken: mkHexSp('#2563EB'),
+    barColorLightCache: mkHexSp('#059669'),
+    barColorLightContext: mkHexSp('#7C3AED'),
+    barColorLightQuota: mkHexSp('#D97706'),
+    barColorDarkToken: mkHexSp('#60A5FA'),
+    barColorDarkCache: mkHexSp('#34D399'),
+    barColorDarkContext: mkHexSp('#A78BFA'),
+    barColorDarkQuota: mkHexSp('#FBBF24'),
     autoUpdate: S_OFF,
-    updateChannel: mkSp(['stable', 'beta']),
     autoArchiveOnExit: S_F,
   });
 
@@ -186,8 +191,6 @@
     focus: O.freeze({ motionLevel: 'subtle', targetFps: '120', homeRipple: false, convRipple: 'off', mascot: 'off', sidebarCompact: true, smoothCaret: true, ambientIntensity: '35' }),
     eco: O.freeze({ motionLevel: 'off', targetFps: '60', homeRipple: false, convRipple: 'off', mascot: 'off', sidebarCompact: false, smoothCaret: false, ambientIntensity: '0' }),
   });
-
-  const normThoughtStyle = (s) => (s === 'tech' || s === 'technical' ? 'technical' : s === 'concise' || s === 'custom' ? s : null);
 
   const getDefaultSettingsPatch = () => {
     const out = {};
@@ -1453,6 +1456,11 @@
   const sanitizeKeyVal = (key, rawVal) => {
     if (!hasOwn(PRISM_SETTINGS_SCHEMA, key)) return { valid: false };
     const spec = PRISM_SETTINGS_SCHEMA[key];
+    if (spec.hex) {
+      if (typeof rawVal !== 'string') return { valid: false };
+      const trimmed = rawVal.trim();
+      return HEX_COLOR_RE.test(trimmed) ? { valid: true, value: trimmed.toUpperCase() } : { valid: false };
+    }
     if (key === 'mascot') {
       if (typeof rawVal !== 'string') return { valid: false };
       const parsed = parseMascotSpec(rawVal);
@@ -1469,30 +1477,16 @@
         val = normFn(nav, 'en');
       } else {
         const low = String(nav || '').toLowerCase().replace(/_/g, '-');
-        val = /^ja\b/.test(low)
-          ? 'ja'
-          : /^ko\b/.test(low)
-            ? 'ko'
-            : /^es\b/.test(low)
-              ? 'es'
-              : /^fr\b/.test(low)
-                ? 'fr'
-                : /^de\b/.test(low)
-                  ? 'de'
-                  : /^zh-(?:tw|hk|mo|hant)\b/.test(low)
-                    ? 'zh-TW'
-                    : /^zh\b/.test(low)
-                      ? 'zh-CN'
-                      : 'en';
+        val = /^zh-(?:tw|hk|mo|hant)\b/.test(low) ? 'zh-TW' : /^zh\b/.test(low) ? 'zh-CN' : 'en';
       }
     }
-    if ((key === 'periodicModelPicker' || key === 'omniModule' || key === 'sidebarStudio' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
+    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
     if (key === 'convRipple' && typeof val === 'boolean') val = val ? 'medium' : 'off';
     if (typeof spec.default === 'string' && typeof val === 'number' && Number.isFinite(val)) val = String(val);
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
   };
 
-  const buildSanitizedConfigExport = (currentSettings = {}, rawThoughtCfg = null, version = '1.0.8-beta.5') => {
+  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.0') => {
     const settings = {};
     for (const [k, spec] of O.entries(PRISM_SETTINGS_SCHEMA)) {
       if (k === 'language' && String(currentSettings[k] ?? '').trim().toLowerCase() === 'auto') {
@@ -1502,27 +1496,7 @@
       const c = sanitizeKeyVal(k, currentSettings[k]);
       settings[k] = c.valid ? c.value : spec.default;
     }
-    const out = { schema: 'obsidian-prism-config-v1', version: String(version || '1.0.8-beta.5'), exportedAt: new Date().toISOString(), settings };
-    const tSrc = isObj(rawThoughtCfg) && isObj(rawThoughtCfg.config) ? rawThoughtCfg.config : rawThoughtCfg;
-    if (isObj(tSrc) && !isArr(tSrc) && !isFn(tSrc.then) && tSrc.ok !== false) {
-      out.thought = {
-        stylePreset: normThoughtStyle(tSrc.stylePreset) || 'technical',
-        customPrompt: typeof tSrc.customPrompt === 'string' ? redactSecrets(tSrc.customPrompt.slice(0, 4000)) : '',
-        activeProfileId: typeof tSrc.activeProfileId === 'string' ? tSrc.activeProfileId.slice(0, 64) : '',
-        profiles: isArr(tSrc.profiles)
-          ? tSrc.profiles
-              .filter((p) => isObj(p) && !isArr(p))
-              .slice(0, 16)
-              .map((p, i) => ({
-                id: String(p.id || `p-${i + 1}`).slice(0, 64),
-                name: redactSecrets(String(p.name || '').slice(0, 80)),
-                baseUrl: redactSecrets(String(p.baseUrl || '').slice(0, 260)),
-                model: redactSecrets(String(p.model || '').slice(0, 120)),
-              }))
-          : [],
-      };
-    }
-    return out;
+    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.0'), exportedAt: new Date().toISOString(), settings };
   };
 
   const validateImportedConfigJson = (rawInput) => {
@@ -1539,65 +1513,42 @@
     const src = isObj(parsed.settings) && !isArr(parsed.settings) ? parsed.settings : parsed;
     const cleanPatch = {};
     for (const k of O.keys(src)) {
-      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || /apikey|secret|token|password/i.test(k)) continue;
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || /apikey|secret|password/i.test(k)) continue;
       const c = sanitizeKeyVal(k, src[k]);
       if (c.valid) cleanPatch[k] = c.value;
     }
-    let cleanThought = null;
-    if (isObj(parsed.thought) && !isArr(parsed.thought)) {
-      const t = parsed.thought;
-      const stylePreset = normThoughtStyle(t.stylePreset) || undefined;
-      const customPrompt = typeof t.customPrompt === 'string' ? redactSecrets(t.customPrompt.slice(0, 4000)) : undefined;
-      const profiles = isArr(t.profiles)
-        ? t.profiles
-            .filter((p) => isObj(p) && !isArr(p))
-            .slice(0, 16)
-            .map((p, i) => ({
-              id: String(p.id || `p-${i + 1}`).slice(0, 64),
-              name: redactSecrets(String(p.name || '').slice(0, 80)),
-              baseUrl: /^https?:\/\//i.test(String(p.baseUrl || '').trim()) ? redactSecrets(String(p.baseUrl).trim().slice(0, 260)) : '',
-              model: redactSecrets(String(p.model || '').slice(0, 120)),
-              apiKey: '',
-              keepExistingKey: true,
-            }))
-        : undefined;
-      if (stylePreset !== undefined || customPrompt !== undefined || (profiles && profiles.length > 0)) {
-        cleanThought = {
-          ...(stylePreset !== undefined ? { stylePreset } : {}),
-          ...(customPrompt !== undefined ? { customPrompt } : {}),
-          ...(typeof t.activeProfileId === 'string' ? { activeProfileId: t.activeProfileId.slice(0, 64) } : {}),
-          ...(profiles ? { profiles } : {}),
-          keepExistingKey: true,
-        };
-      }
-    }
-    return O.keys(cleanPatch).length === 0 && !cleanThought ? { ok: false, error: 'no-valid-keys' } : { ok: true, settings: cleanPatch, thought: cleanThought };
+    return O.keys(cleanPatch).length === 0 ? { ok: false, error: 'no-valid-keys' } : { ok: true, settings: cleanPatch };
   };
 
   const UPSTREAM_CREDITS = [
+    ['RMvdesi/obsidian-prism', 'GPL-3.0 · Upstream Fork Base'],
+    ['wycocoyu/agy-context-dashboard', 'MIT · 4-Icon Telemetry, Sidebar Views & CLI'],
+    ['WhiteBr1ck/agy-powertools', 'MIT · Read-Only Trajectory SQLite & Cache Anomaly'],
+    ['superzzz123/agy-prism-suite', 'MIT · Optical Usage Dashboard Visual Reference'],
     ['0DNANCY/agy-claude-style', 'MIT · 0DNANCY'],
     ['ATtacK030130/antigrative-dashboard', 'MIT · AG Pulse'],
     ['LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider', 'MIT · 月上寒'],
     ['yiheng8023/antigravity-chinese', 'MIT · yiheng8023'],
-    ['Nwflower/dsh-claude-style', 'Inspiration'],
-    ['Microqian2th/dsh-codex-effort-slider', 'Upstream'],
-    ['mobius/dsh-performance-slider', 'Upstream'],
     ['claudenoshujin/claude-web', 'Mascot Pile & Micro-Ecology Interaction Inspiration'],
     ['wp3171216237/dsh-TUI', 'MIT · chimney (Deepy Whale Inspiration)'],
   ].map(([repo, meta]) => ({ repo, url: 'https://github.com/' + repo, meta }));
 
   const LICENSE_SUMMARY_TEXT = [
     'GNU General Public License v3.0 (GPL-3.0-only)',
-    'Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)',
+    'Antigravity Prism Viewer (https://github.com/Andrew-liu/antigravity-prism-viewer)',
+    'Forked & evolved from Obsidian Prism — Copyright (C) 2026 RMvdesi (https://github.com/RMvdesi/obsidian-prism)',
     '',
-    'Obsidian Prism is free and open-source software licensed under GPL-3.0.',
+    'This software is free and open-source software licensed under GPL-3.0.',
     'Per GPL-3.0 Sections 4–7 and NOTICE, any modified version, fork, or derivative',
     'distribution MUST:',
     '  1. Remain open-source as a whole under GPL-3.0 with complete source code;',
-    '  2. Preserve RMvdesi / Obsidian Prism copyright, NOTICE, and UI credits;',
+    '  2. Preserve RMvdesi / Obsidian Prism & upstream MIT copyright, NOTICE, and UI credits;',
     '  3. Clearly mark modifications and not misrepresent derived builds as official.',
     '',
     'Preserved Upstream Component Notices (MIT License — GPL-3.0 Compatible):',
+    '  - wycocoyu/agy-context-dashboard (MIT)',
+    '  - WhiteBr1ck/agy-powertools (MIT)',
+    '  - superzzz123/agy-prism-suite (MIT)',
     '  - Copyright (c) 2026 0DNANCY (agy-claude-style)',
     '  - Copyright (c) 2026 AG Pulse contributors (antigrative-dashboard)',
     '  - Copyright (c) 2026 月上寒 / LLYSH-HANNARI (antigravity-Codex-Claude-effort-slider)',
@@ -1607,7 +1558,7 @@
     'See LICENSE, NOTICE, CITATION.cff, and THIRD_PARTY_NOTICES.md in the repository.',
   ].join('\n');
 
-  // Channel 9 内置 8 语种存储明细与归档工作台文案（0 B 进 Ch1，完整 8 语、无废弃 yue、未知语种回退 en）
+  // Channel 9 内置 3 语种存储明细与归档工作台文案（zh-CN / zh-TW / en）
   const STORAGE_WB_UI = O.freeze({
     'zh-CN': O.freeze({
       summary: '存储明细与无损归档工作台',
@@ -1651,87 +1602,12 @@
       restoreScriptBtn: 'Offline Restore Script',
       restoreScriptReadyTpl: 'Restore script ready ({0}). Quit Antigravity & run: {1}',
     }),
-    ja: O.freeze({
-      summary: 'ストレージ詳細・無損失アーカイブ管理',
-      oldMainBtn: '>14日前の主会話も含む',
-      oldMainConfirmDesc:
-        '専用のオフラインスクリプト（archive-old-main、既定のサブエージェント用スクリプトは上書きしません）を生成します。完了済みサブエージェントに加え、最新20件を除く14日超の主会話を削除せず移動します（バッチ別復元可）。Antigravity 終了後に実行してください。',
-      oldMainConfirmBtn: '旧主会話スクリプトを生成',
-      oldMainReadyTpl: '旧主会話アーカイブスクリプト準備完了（{0} 件 / {1}）。Antigravity 終了後に実行：{2}',
-      refreshBtn: '更新',
-      loading: 'ストレージ詳細をスキャン中…',
-      batchSelectLabel: '復元バッチ：',
-      restoreSelectedDescTpl: 'Antigravity を安全終了し、選択したバッチ（{0}）を無損失で復元して再起動します。',
-      restoreScriptBtn: 'オフライン復元スクリプト',
-      restoreScriptReadyTpl: '復元スクリプト準備完了（{0}）。Antigravity 終了後に実行：{1}',
-    }),
-    ko: O.freeze({
-      summary: '저장소 상세 및 무손실 아카이브 작업대',
-      oldMainBtn: '14일 초과 기본 대화 포함',
-      oldMainConfirmDesc:
-        '별도의 오프라인 스크립트(archive-old-main, 기본 서브에이전트 스크립트를 덮어쓰지 않음)를 생성합니다. 종료된 서브에이전트와 함께 최근 20개를 제외한 14일 초과 기본 대화를 삭제 없이 이동합니다(배치별 무손실 복원 가능). Antigravity 종료 후 실행하세요.',
-      oldMainConfirmBtn: '이전 기본 대화 스크립트 생성',
-      oldMainReadyTpl: '이전 기본 대화 스크립트 준비됨 ({0}건 / {1}). Antigravity 종료 후 실행: {2}',
-      refreshBtn: '새로고침',
-      loading: '저장소 상세 정보 스캔 중…',
-      batchSelectLabel: '복원할 배치:',
-      restoreSelectedDescTpl: 'Antigravity를 정상 종료하고 선택한 배치({0})를 무손실 복원한 뒤 자동 재시작합니다.',
-      restoreScriptBtn: '오프라인 복원 스크립트',
-      restoreScriptReadyTpl: '복원 스크립트 준비됨 ({0}). Antigravity 종료 후 실행: {1}',
-    }),
-    es: O.freeze({
-      summary: 'Detalles de almacenamiento y archivo sin pérdida',
-      oldMainBtn: 'Incluir chats >14 d',
-      oldMainConfirmDesc:
-        'Genera un script sin conexión independiente (archive-old-main, sin sobrescribir el script predeterminado de subagentes) para mover subagentes finalizados y chats principales de más de 14 días fuera de los 20 más recientes (solo mover, sin borrar y restaurable por lote). Cierra Antigravity antes de ejecutarlo.',
-      oldMainConfirmBtn: 'Confirmar script (>14 d)',
-      oldMainReadyTpl: 'Script para chats >14 d listo ({0} elem. / {1}). Cierra Antigravity y ejecuta: {2}',
-      refreshBtn: 'Actualizar',
-      loading: 'Escaneando detalles de almacenamiento…',
-      batchSelectLabel: 'Lote a restaurar:',
-      restoreSelectedDescTpl: 'Cerrará Antigravity de forma segura, restaurará el lote seleccionado ({0}) sin pérdidas y reiniciará.',
-      restoreScriptBtn: 'Script de restauración',
-      restoreScriptReadyTpl: 'Script de restauración listo ({0}). Cierra Antigravity y ejecuta: {1}',
-    }),
-    fr: O.freeze({
-      summary: 'Détails de stockage et archivage sans perte',
-      oldMainBtn: 'Inclure chats >14 j',
-      oldMainConfirmDesc:
-        'Génère un script hors ligne distinct (archive-old-main, sans écraser le script sous-agents par défaut) qui déplace les sous-agents terminés ainsi que les discussions principales de plus de 14 jours hors des 20 plus récentes (déplacement seul, sans suppression, restaurable par lot). Fermez Antigravity avant exécution.',
-      oldMainConfirmBtn: 'Confirmer le script (>14 j)',
-      oldMainReadyTpl: 'Script chats >14 j prêt ({0} élém. / {1}). Fermez Antigravity puis exécutez : {2}',
-      refreshBtn: 'Actualiser',
-      loading: 'Analyse des détails de stockage…',
-      batchSelectLabel: 'Lot à restaurer :',
-      restoreSelectedDescTpl: 'Fermera Antigravity proprement, restaurera le lot sélectionné ({0}) sans perte puis redémarrera.',
-      restoreScriptBtn: 'Script de restauration',
-      restoreScriptReadyTpl: 'Script de restauration prêt ({0}). Fermez Antigravity puis exécutez : {1}',
-    }),
-    de: O.freeze({
-      summary: 'Speicherdetails & verlustfreie Archiv-Werkbank',
-      oldMainBtn: 'Hauptchats >14 T. einschließen',
-      oldMainConfirmDesc:
-        'Erstellt ein separates Offline-Skript (archive-old-main, überschreibt nicht das Standard-Subagenten-Skript), das beendete Subagenten sowie Hauptchats älter als 14 Tage außerhalb der letzten 20 verschiebt (kein Löschen, stapelweise wiederherstellbar). Vor dem Ausführen Antigravity schließen.',
-      oldMainConfirmBtn: 'Skript (>14 T.) erstellen',
-      oldMainReadyTpl: 'Archivskript >14 T. bereit ({0} Einträge / {1}). Antigravity schließen & ausführen: {2}',
-      refreshBtn: 'Aktualisieren',
-      loading: 'Speicherdetails werden gescannt…',
-      batchSelectLabel: 'Archivstapel:',
-      restoreSelectedDescTpl: 'Beendet Antigravity sauber, stellt den ausgewählten Stapel ({0}) verlustfrei wieder her und startet neu.',
-      restoreScriptBtn: 'Offline-Wiederherstellungsskript',
-      restoreScriptReadyTpl: 'Wiederherstellungsskript bereit ({0}). Antigravity schließen & ausführen: {1}',
-    }),
   });
 
   const getStorageWbUi = (lang) => {
     const s = String(lang || '').trim().toLowerCase().replace(/_/g, '-');
     if (s === 'zh-tw' || s === 'zh-hk' || s === 'zh-mo' || s.startsWith('zh-hant')) return STORAGE_WB_UI['zh-TW'];
     if (s === 'zh' || s === 'zh-cn' || s === 'zh-sg' || s.startsWith('zh-hans') || s === 'yue' || s.startsWith('yue-')) return STORAGE_WB_UI['zh-CN'];
-    if (s === 'ja' || s.startsWith('ja-')) return STORAGE_WB_UI.ja;
-    if (s === 'ko' || s.startsWith('ko-')) return STORAGE_WB_UI.ko;
-    if (s === 'es' || s.startsWith('es-')) return STORAGE_WB_UI.es;
-    if (s === 'fr' || s.startsWith('fr-')) return STORAGE_WB_UI.fr;
-    if (s === 'de' || s.startsWith('de-')) return STORAGE_WB_UI.de;
     return STORAGE_WB_UI.en;
   };
 
@@ -1852,7 +1728,7 @@
       if (isFn(saveSettingsBatch)) saveSettingsBatch(patch);
       else if (isFn(saveSetting)) for (const [k, v] of O.entries(patch)) saveSetting(k, v);
     };
-    const K_IC = 'isConnected', K_TC = 'textContent', K_CL = 'classList', K_WP = 'prism-wallpaper-slot', K_SG = 'prism-suggester-slot';
+    const K_IC = 'isConnected', K_TC = 'textContent', K_CL = 'classList';
     const sa = (e, k, v = '') => e.setAttribute(k, String(v));
     const ga = (e, k) => e.getAttribute(k);
     const ra = (e, k) => e.removeAttribute(k);
@@ -1873,8 +1749,8 @@
       const ns = formatSettingsSummary(l, u);
       if (sumEl && sumEl[K_TC] !== ns) sumEl[K_TC] = ns;
       if (ga(rootEl, 'data-body-built') !== '1') return;
-      try { rootEl.__prismMountThoughtUi?.(); } catch {}
       try { G.__agPrismSettingsExtBeta4?.sync?.(rootEl, { doc, lang: l, ui: u, effVal, saveSetting, saveSettingsBatch, runGuardedMut }); } catch {}
+      try { G.__agPrismSettingsBarColors?.sync?.(rootEl, { doc, lang: l, ui: u, effVal, saveSetting, saveSettingsBatch, runGuardedMut }); } catch {}
 
       const de = doc.documentElement;
       const themeAttr = de?.getAttribute?.('data-ag-cs-theme') || '';
@@ -1882,25 +1758,11 @@
         themeAttr === 'light' ||
         (!themeAttr && (Boolean(de?.[K_CL]?.contains?.('light')) || Boolean(doc.body?.[K_CL]?.contains?.('light'))));
       const hiState = de?.getAttribute?.('data-ag-prism-host-i18n') || '';
-      const tmMode = getThoughtTranslateMode();
-      const thLive = rootEl.__prismThoughtUiHandle;
-      const hasThUi = Boolean(thLive && thLive.box?.[K_IC]);
-      const wpSlotEl = qs(rootEl, `[data-testid="${K_WP}"]`);
-      const sgSlotEl = qs(rootEl, `[data-testid="${K_SG}"]`);
-      const hasWpUi = Boolean(wpSlotEl?.__agPrismWpUiHandle?.root && wpSlotEl.__agPrismWpUiHandle.root.parentNode === wpSlotEl);
-      const hasSgUi = Boolean(sgSlotEl?.__agPrismSgUiHandle?.root && sgSlotEl.__agPrismSgUiHandle.root.parentNode === sgSlotEl);
-      const hasWpFn = isFn(G.__prismMountWallpaperUi);
-      const hasSgFn = isFn(G.__prismMountSuggesterUi);
-      const sigParts = [l, isLightTheme ? 1 : 0, hiState, tmMode, hasThUi ? 1 : 0, hasWpFn ? 1 : 0, hasWpUi ? 1 : 0, hasSgFn ? 1 : 0, hasSgUi ? 1 : 0, ns];
+      const sigParts = [l, isLightTheme ? 1 : 0, hiState, ns];
       for (const k of SCHEMA_KEYS) sigParts.push(effVal(k, l));
       const nextSig = sigParts.join('\x1f');
       if (rootEl.__lastSyncSig === nextSig) return;
       rootEl.__lastSyncSig = nextSig;
-
-      const betaLangChanged = rootEl.__lastBetaLang !== l;
-      rootEl.__lastBetaLang = l;
-      if (!hasWpUi || betaLangChanged) { try { rootEl.__prismMountWp?.(l); } catch {} }
-      if (!hasSgUi || betaLangChanged) { try { rootEl.__prismMountSg?.(l); } catch {} }
 
       const dirtyBtns = [];
       qa(rootEl, 'button[data-ag-cs-key]').forEach((btn) => {
@@ -1942,27 +1804,14 @@
         sa(pBtn, 'data-active', m ? '1' : '0');
         sa(pBtn, 'aria-pressed', m);
       }
-      const th = hasThUi ? thLive : null;
-      if (th?.onLanguageChanged && th.__agLang !== l) {
-        th.onLanguageChanged(l);
-        th.__agLang = l;
-      }
-      if (th?.onViewSwitched) th.onViewSwitched(effVal('thoughtView', l));
-      if (th?.onModeSwitched) {
-        th.onModeSwitched(tmMode);
-      } else {
-        const tb = qs(rootEl, '[data-testid="prism-thought-ai-config"]');
-        if (tb) tb.hidden = tmMode !== 'ai';
-      }
       const isMotionOff = effVal('motionLevel', l) === 'off';
       for (const [dk, dim] of [
         ['placeholderStyle', effVal('composerRestyle', l) === false],
         ['sidebarCompact', effVal('sidebarRestyle', l) === false],
         ['sidebarNavFold', effVal('sidebarRestyle', l) === false],
-        ['thoughtTrigger', tmMode === 'off'],
-        ['thoughtView', tmMode === 'off'],
-        ['homeRipple', isMotionOff || effVal('homeLayout', l) === 'off'],
+        ['homeRipple', isMotionOff],
         ['convRipple', isMotionOff],
+        ['telemetryDensity', effVal('telemetryModule', l) === 'off'],
         ['linkTarget', effVal('omniModule', l) === 'off'],
         ['darkAura', effVal('ambientIntensity', l) === '0'],
         ['darkAuraStyle', effVal('ambientIntensity', l) === '0'],
@@ -2193,8 +2042,6 @@
           syncRootState(existing, lang, ui);
           return;
         }
-        try { qs(existing, `[data-testid="${K_WP}"]`)?.__agPrismWpUiHandle?.destroy?.(); } catch {}
-        try { qs(existing, `[data-testid="${K_SG}"]`)?.__agPrismSgUiHandle?.destroy?.(); } catch {}
         try { existing.__agMascotStageApi?.dispose?.(); } catch {}
         existing.remove();
       }
@@ -2210,7 +2057,7 @@
 
       const initOpen = ['1', 'true'].includes(readStore(STORAGE_SETTINGS_OPEN_KEY));
       const savedTab = readStore(STORAGE_SETTINGS_SUBTAB_KEY);
-      let activeSubTab = ['appearance', 'interaction', 'thought', 'modules', 'beta', 'about', 'all'].includes(savedTab) ? savedTab : 'appearance';
+      let activeSubTab = ['appearance', 'interaction', 'modules', 'about', 'all'].includes(savedTab) ? savedTab : 'appearance';
 
       const sec = doc.createElement('div');
       sec.id = SETTINGS_SEC_ID;
@@ -2259,7 +2106,7 @@
       const brandMark = mkEl('span', 'ag-cs-settings-brand-mark');
       sa(brandMark, 'aria-hidden', 'true');
       mountSvgMarkup(doc, brandMark, renderObsidianPrismBrandSvg(20));
-      const brandTitle = ui.sectionTitle && /Obsidian Prism/i.test(ui.sectionTitle) ? ui.sectionTitle : 'Obsidian Prism';
+      const brandTitle = ui.sectionTitle || 'Antigravity Prism Viewer';
       const updBadge = mkEl('span', 'ag-cs-update-badge', '');
       sa(updBadge, 'data-ag-cs-update-badge', '1');
       setVis(updBadge, false);
@@ -2281,83 +2128,6 @@
       let cachedUpdStatus = null;
       let applyUpdateViewRef = null;
       let probeRepoRef = null;
-      let thoughtListEl = null;
-      let thoughtUiHandle = null;
-      let wpSlot = null;
-      let sgSlot = null;
-
-      const getThoughtUiHandle = () => {
-        const live = sec.__prismThoughtUiHandle || thoughtUiHandle;
-        if (live && live.box?.[K_IC]) {
-          thoughtUiHandle = live;
-          return live;
-        }
-        return null;
-      };
-
-      const mountThoughtUiIfReady = () => {
-        const curUi = getWin()?.__agPrismThoughtSettingsUi || G.__agPrismThoughtSettingsUi;
-        const hasFactory = isFn(curUi?.createThoughtAiConfigBox);
-        if (thoughtUiHandle && !thoughtUiHandle.box?.[K_IC]) {
-          thoughtUiHandle = null;
-          if (sec.__prismThoughtUiHandle && !sec.__prismThoughtUiHandle.box?.[K_IC]) {
-            sec.__prismThoughtUiHandle = null;
-          }
-          if (!hasFactory) return null;
-        }
-        if (thoughtUiHandle && thoughtUiHandle.box?.[K_IC]) {
-          sec.__prismThoughtUiHandle = thoughtUiHandle;
-          return thoughtUiHandle;
-        }
-        const hostList = thoughtListEl?.[K_IC] ? thoughtListEl : qs(sec, '[data-ag-cs-group="thought"] .ag-cs-settings-card');
-        if (!hostList?.[K_IC] || !hasFactory) {
-          if (!hasFactory) {
-            thoughtUiHandle = null;
-            sec.__prismThoughtUiHandle = null;
-          }
-          return null;
-        }
-        thoughtListEl = hostList;
-        const curLang = getLang();
-        const curUiText = uiText(curLang) || ui;
-        const curMode = getThoughtTranslateMode();
-        const handle = curUi.createThoughtAiConfigBox({
-          mkEl,
-          btnClass: BTN,
-          ui: curUiText,
-          lang: curLang,
-          getLang,
-          isZh,
-          getMode: getThoughtTranslateMode,
-          runGuardedMut,
-        });
-        if (!handle || !handle.box) return null;
-        runGuardedMut(() => {
-          qa(hostList, '[data-testid="prism-thought-ai-config"],[data-testid="prism-thought-general-config"]').forEach((oldBox) => oldBox.remove());
-          ap(hostList, handle.box);
-        });
-        handle.__agLang = curLang;
-        thoughtUiHandle = handle;
-        sec.__prismThoughtUiHandle = handle;
-        try {
-          handle.onLanguageChanged?.(curLang);
-          handle.onViewSwitched?.(effVal('thoughtView', curLang));
-          handle.onModeSwitched?.(curMode);
-        } catch {}
-        return handle;
-      };
-      sec.__prismMountThoughtUi = mountThoughtUiIfReady;
-      sec.__prismMountWp = (l) => {
-        const f = G.__prismMountWallpaperUi;
-        if (!wpSlot || !f) return;
-        f(wpSlot, { lang: l || getLang(), getLang, runGuardedMut });
-      };
-      sec.__prismMountSg = (l) => {
-        const f = G.__prismMountSuggesterUi;
-        if (!sgSlot || !f) return;
-        setVis(sgSlot, true);
-        f(sgSlot, { lang: l || getLang(), getLang, runGuardedMut, btnClass: BTN });
-      };
 
       const syncFoldBadgeOnly = (st) => {
         if (!updBadge[K_IC] || !st || st.offline || st.timeout) return;
@@ -2383,12 +2153,6 @@
               { id: 'zh-CN', label: '简体中文' },
               { id: 'zh-TW', label: '繁體中文' },
               { id: 'en', label: 'English' },
-              { id: 'ja', label: '日本語' },
-              { id: 'ko', label: '한국어' },
-              { id: 'es', label: 'Español' },
-              { id: 'fr', label: 'Français' },
-              { id: 'de', label: 'Deutsch' },
-              { id: 'tr', label: 'Türkçe' },
             ]
           ).map((o) => [o.id, o.label]);
 
@@ -2409,7 +2173,6 @@
             RS('ambientIntensity', [['0', U('optAmb0', '0%')], ['35', U('optAmb35', '35%')], ['70', U('optAmb70', '70%')], ['100', U('optAmb100', '100%')]]),
             RS('motionLevel', [['off', U('optMotionOff')], ['subtle', U('optMotionSubtle')], ['standard', U('optMotionStandard')], ['ultra', U('optMotionUltra')]]),
             RS('targetFps', [['60', U('optFps60', '60')], ['120', U('optFps120', '120')], ['180', U('optFps180', '180')], ['native', U('optFpsNative')]]),
-            RS('homeLayout', [['studio', U('optStudio')], ['classic', U('optClassic')], ['off', U('optNativeOff')]]),
             RS('homeRipple', onOff, 'Ripple'),
             RS('convRipple', [
               ['off', U('optConvRippleOff', U('offLabel', 'Off'))],
@@ -2424,7 +2187,6 @@
             RS('placeholderStyle', [['studio', 'Studio'], ['host', U('optPlaceholderHost')]], 'Placeholder'),
             RS('smoothCaret', onOff),
             RS('scrollBottomMotion', [['smooth', U('optScrollBottomSmooth', 'Glide')], ['instant', U('optScrollBottomInstant', 'Instant')]], 'ScrollBottom'),
-            R('contextMenu', 'rowContextMenuTitle', 'rowContextMenuDesc', onOff),
             RS('codeFont', [['default', U('optFontDefault')], ['jetbrains', 'JetBrains Mono'], ['cascadia', 'Cascadia Code'], ['sfmono', U('optFontSfmono', 'SF Mono')]]),
             RS('codeLigatures', onOff),
             RS('mascot', [
@@ -2436,18 +2198,20 @@
             RS('sidebarRestyle', onOff, 'Sidebar'),
             RS('sidebarCompact', onOff),
             R('sidebarNavFold', 'setSidebarNavFoldLabel', 'setSidebarNavFoldDesc', [['off', U('optSidebarNavFoldOff', 'Show All')], ['on', U('optSidebarNavFoldOn', 'Fold Extra')]]),
-            RS('thoughtTranslate', [['off', U('optThoughtOff')], ['machine', U('optThoughtMachine')], ['ai', U('optThoughtAi')]], 'ThoughtMode'),
-            RS('thoughtTrigger', [['preload', U('optTriggerPreload')], ['expand', U('optTriggerExpand')]]),
-            RS('thoughtView', [['immersive', U('optThoughtImmersive')], ['bilingual', U('optThoughtBilingual')]]),
             RS('telemetryModule', autoOnOff, 'Telemetry'),
+            R('telemetryDensity', 'setTelemetryDensityTitle', 'setTelemetryDensityDesc', [
+              ['auto', U('optAutoCoexist', 'Auto')],
+              ['full', U('optDensityFull', 'Full')],
+              ['compact', U('optDensityCompact', 'Compact')],
+              ['icons', U('optDensityIcons', 'Icons')],
+              ['minimal', U('optDensityMinimal', 'Minimal')],
+            ]),
+            R('dashboardModule', 'setDashboardModuleTitle', 'setDashboardModuleDesc', onOffStr),
             RS('effortSliderModule', autoOnOff, 'EffortSlider'),
             RS('effortMemory', onOffStr, 'EffortMemory'),
-            RS('periodicModelPicker', onOffStr, 'PeriodicPicker'),
             RS('omniModule', onOffStr, 'Omni'),
             RS('linkTarget', [['builtin', U('optLinkBuiltin')], ['external', U('optLinkExternal')]]),
-            RS('sidebarStudio', onOffStr),
             RS('autoUpdate', onOffStr),
-            RS('updateChannel', [['stable', U('optChannelStable', 'Stable')], ['beta', U('optChannelBeta', 'Beta')]]),
             R('darkAuraStyle', 'setDarkAuraStyleLabel', 'setDarkAuraStyleDesc', [
               ['prism', U('optDarkAuraPrism', 'Polar Silk')],
               ['neon', U('optDarkAuraNeon', 'Abyssal Glow')],
@@ -2460,11 +2224,9 @@
           ]) rowDefs[r.key] = r;
 
           const groups = [
-            { id: 'appearance', title: U('grpAppearance'), keys: ['palette', 'lightPreset', 'darkAuraStyle', 'accentTone', 'cornerStyle', 'ambientIntensity', 'darkAura', 'motionLevel', 'targetFps', 'homeLayout', 'homeRipple', 'convRipple', 'logoInk', 'language', 'hostLocalization'] },
-            { id: 'interaction', title: U('grpInteraction'), keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion', 'contextMenu', 'codeFont', 'codeLigatures', 'mascot', 'sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
-            { id: 'thought', title: U('grpThought'), keys: ['thoughtTranslate', 'thoughtTrigger', 'thoughtView'] },
-            { id: 'modules', title: U('groupModules'), keys: ['telemetryModule', 'effortSliderModule', 'effortMemory', 'periodicModelPicker', 'omniModule', 'linkTarget'] },
-            { id: 'beta', title: U('grpBeta'), keys: ['sidebarStudio'] },
+            { id: 'appearance', title: U('grpAppearance'), keys: ['palette', 'lightPreset', 'darkAuraStyle', 'accentTone', 'cornerStyle', 'ambientIntensity', 'darkAura', 'motionLevel', 'targetFps', 'homeRipple', 'convRipple', 'logoInk', 'language', 'hostLocalization'] },
+            { id: 'interaction', title: U('grpInteraction'), keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion', 'codeFont', 'codeLigatures', 'mascot', 'sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
+            { id: 'modules', title: U('groupModules'), keys: ['telemetryModule', 'telemetryDensity', 'dashboardModule', 'effortSliderModule', 'effortMemory', 'omniModule', 'linkTarget'] },
           ];
 
           const buildRow = (r) => {
@@ -2538,14 +2300,6 @@
                   }
                 }
                 saveSetting(r.key, val);
-                if (r.key === 'thoughtTranslate') {
-                  mountThoughtUiIfReady();
-                  getThoughtUiHandle()?.onModeSwitched?.(val);
-                }
-                if (r.key === 'thoughtView') getThoughtUiHandle()?.onViewSwitched?.(val);
-                if (r.key === 'updateChannel' && applyUpdateViewRef) {
-                  void invokePrismRepoAction('update-status', { version, channel: val }).then((st) => st && applyUpdateViewRef(st)).catch(() => {});
-                }
                 const lNow = getLang();
                 syncRootState(sec, lNow, uiText(lNow));
                 if (needGlide) runSettingsGroupGlide(group, prevBtn, b, prevRect, nextRect);
@@ -2621,14 +2375,11 @@
             writeStore(STORAGE_SETTINGS_SUBTAB_KEY, sid);
             for (const sb of subTabBtns) sa(sb, 'aria-selected', ga(sb, 'data-ag-cs-subtab') === sid);
             for (const [gid, gel] of groupElsById.entries()) setVis(gel, sid === 'all' || sid === gid);
-            if (sid === 'beta' || sid === 'all') try { sec.__prismMountSg?.(); } catch {}
           };
           for (const [sid, slbl] of [
             ['appearance', U('subTabAppearance', 'Appearance')],
             ['interaction', U('subTabInteraction', 'Workspace')],
-            ['thought', U('subTabThought', 'Thought')],
             ['modules', U('subTabModules', 'Modules')],
-            ['beta', U('subTabBeta', 'Beta')],
             ['about', U('subTabAbout', 'Config & About')],
             ['all', U('subTabAll', 'All')],
           ]) {
@@ -2653,26 +2404,7 @@
             groupElsById.set(grp.id, grpEl);
             const list = mkEl('div', CARD_CLS);
             for (const k of grp.keys) if (rowDefs[k]) ap(list, buildRow(rowDefs[k]));
-            if (grp.id === 'thought') {
-              thoughtListEl = list;
-            }
-            ap(grpEl, mkEl('div', 'ag-cs-settings-subhead', grp.title));
-            if (grp.id === 'beta') {
-              const bNote = mkEl('div', 'ag-cs-beta-notice', U('betaPlaceholderNotice', 'Note: This section contains experimental features that are off by default and may evolve across versions.'));
-              sa(bNote, 'data-testid', 'prism-beta-notice');
-              ap(grpEl, bNote);
-            }
-            ap(grpEl, list);
-            if (grp.id === 'beta') {
-              sgSlot = mkEl('div');
-              sa(sgSlot, 'data-testid', K_SG);
-              setVis(sgSlot, false);
-              ap(grpEl, sgSlot);
-              wpSlot = mkEl('div');
-              sa(wpSlot, 'data-testid', K_WP);
-              setVis(wpSlot, false);
-              ap(grpEl, wpSlot);
-            }
+            ap(grpEl, mkEl('div', 'ag-cs-settings-subhead', grp.title), list);
             ap(groupsWrap, grpEl);
           }
 
@@ -2694,7 +2426,7 @@
           };
 
           const repoChip = mkChip(U('aboutRepoSyncTitle', 'Git'), 'data-ag-cs-repo-status');
-          const repoInfo = ap(mkEl('div', 'ag-cs-about-repo-info'), mkEl('span', 'font-medium text-foreground', `Obsidian Prism v${version}`), repoChip);
+          const repoInfo = ap(mkEl('div', 'ag-cs-about-repo-info'), mkEl('span', 'font-medium text-foreground', `Antigravity Prism Viewer v${version}`), repoChip);
           const syncBtn = mkB('ag-cs-repo-sync-btn', U('aboutRepoSyncBtn', 'Sync'), 'data-ag-cs-repo-sync');
           sa(syncBtn, 'data-tone', 'secondary');
 
@@ -2757,10 +2489,10 @@
 
           const updNote = mkEl('p', 'ag-cs-thought-hint ag-cs-update-note', U('updHotNote'));
           sa(updNote, 'data-ag-cs-update-note', '1');
-          ap(aboutBox, updNote, ap(mkEl('div', CARD_CLS), buildRow(rowDefs.autoUpdate), buildRow(rowDefs.updateChannel)));
+          ap(aboutBox, updNote, ap(mkEl('div', CARD_CLS), buildRow(rowDefs.autoUpdate)));
 
           let updBusy = false;
-          const isSafeGhUrl = (u) => typeof u === 'string' && /^https:\/\/github\.com\/RMvdesi\/obsidian-prism(?:\/|$)/i.test(u.trim());
+          const isSafeGhUrl = (u) => typeof u === 'string' && /^https:\/\/github\.com\/(?:Andrew-liu\/antigravity-prism-viewer|RMvdesi\/obsidian-prism)(?:\/|$)/i.test(u.trim());
           const applyUpdateView = (st) => {
             if (!updChip[K_IC] || !st || st.offline || st.timeout) return;
             const u = uiText(getLang()) || ui;
@@ -3278,12 +3010,10 @@
               mkEl('p', 'ag-cs-thought-hint', U('uninstallKeepNote')),
               ap(mkEl('div', 'ag-cs-thought-actions'), ap(mkEl('div', 'ag-cs-thought-btn-group'), uCancel, uConfirm))
             ),
-            mkEl('p', 'ag-cs-about-disclaimer', U('aboutDisclaimer', 'Obsidian Prism is an independent open-source project and is not affiliated with or endorsed by Google LLC.'))
+            mkEl('p', 'ag-cs-about-disclaimer', U('aboutDisclaimer', 'Antigravity Prism Viewer is an independent open-source project and is not affiliated with or endorsed by Google LLC.'))
           );
           ap(groupsWrap, ap(aboutGrp, mkEl('div', 'ag-cs-settings-subhead', U('aboutGroupTitle', 'About')), aboutBox));
           ap(foldBody, groupsWrap);
-          mountThoughtUiIfReady();
-          try { sec.__prismMountSg?.(lang); } catch {}
 
           let uBusy = false;
           onClk(uBtn, () => runGuardedMut(() => setVis(uBox, !!(uBox.hidden))));
@@ -3356,16 +3086,13 @@
             for (const k of SCHEMA_KEYS) cur[k] = effVal(k, lNow);
             if (isPersistedAutoLang()) cur.language = 'auto';
             const win = getWin();
-            const rawThought = await Promise.resolve(
-              win?.__agPrismThought?.getConfig ? win.__agPrismThought.getConfig() : win?.__agPrismThoughtBridge?.call?.({ action: 'get-config' })
-            ).catch(() => null);
-            const jsonStr = JSON.stringify(buildSanitizedConfigExport(cur, rawThought || null, version), null, 2);
+            const jsonStr = JSON.stringify(buildSanitizedConfigExport(cur, null, version), null, 2);
             try {
               if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && isFn(URL.createObjectURL)) {
                 const url = URL.createObjectURL(new Blob([jsonStr], { type: 'application/json;charset=utf-8' }));
                 const dl = mkEl('a');
                 dl.href = url;
-                dl.download = `obsidian-prism-settings-v${version}.json`;
+                dl.download = `antigravity-prism-viewer-settings-v${version}.json`;
                 dl.click?.();
                 setTimeout(() => URL.revokeObjectURL(url), 1500);
               } else win?.navigator?.clipboard?.writeText?.(jsonStr);
@@ -3384,28 +3111,6 @@
             pendingCfgToast = { key: 'cfgImportOk', fallback: 'OK', tone: 'ok', exp: Date.now() + 2500 };
             if (O.keys(res.settings).length > 0) {
               applyBatch(res.settings);
-              if (res.settings.thoughtTranslate) {
-                mountThoughtUiIfReady();
-                getThoughtUiHandle()?.onModeSwitched?.(res.settings.thoughtTranslate);
-              }
-              if (res.settings.thoughtView) getThoughtUiHandle()?.onViewSwitched?.(res.settings.thoughtView);
-            }
-            if (res.thought) {
-              const win = getWin();
-              try {
-                void Promise.resolve(
-                  win?.__agPrismThought?.saveConfig
-                    ? win.__agPrismThought.saveConfig(res.thought)
-                    : win?.__agPrismThoughtBridge?.call?.({ action: 'save-config', ...res.thought })
-                )
-                  .then(() => {
-                    const liveTh = doc.getElementById(SETTINGS_SEC_ID)?.__prismThoughtUiHandle || getThoughtUiHandle();
-                    liveTh?.reloadConfig?.();
-                    liveTh?.ensureLoaded?.(true);
-                  })
-                  .catch(() => {});
-              } catch {}
-              getThoughtUiHandle()?.reloadConfig?.();
             }
             const rl = getLang(), ru = uiText(rl);
             if (sec[K_IC]) {
@@ -3435,11 +3140,6 @@
             const defs = getDefaultSettingsPatch();
             pendingCfgToast = { key: 'cfgResetOk', fallback: 'OK', tone: 'ok', exp: Date.now() + 2500 };
             applyBatch(defs);
-            const curTh = getThoughtUiHandle();
-            if (curTh) {
-              curTh.onModeSwitched?.(defs.thoughtTranslate);
-              curTh.onViewSwitched?.(defs.thoughtView);
-            }
             const rl = getLang(), ru = uiText(rl);
             if (sec[K_IC]) {
               pendingCfgToast = null;

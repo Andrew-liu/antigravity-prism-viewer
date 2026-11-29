@@ -16,28 +16,6 @@ const OMNI_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
-const SIDEBAR_REMOVE_EXPRESSION = `(() => {
-  try { window.__agPrismSidebar?.destroy?.({ preserveRuntimeState: false }); } catch {}
-  try { window.__agPrismSidebarBridge?.dispose?.(); } catch {}
-  try { document.getElementById?.('ag-prism-sidebar-studio-css')?.remove?.(); } catch {}
-  try { document.querySelectorAll?.('[data-ag-prism-sidebar-owned="1"], .ag-prism-sidebar-studio, .ag-prism-sidebar-rail, .ag-prism-sidebar-popover, .ag-prism-sidebar-modal')?.forEach?.((n) => n.remove()); } catch {}
-  try {
-    if (document.documentElement) {
-      ['data-ag-prism-sidebar-studio', 'data-ag-prism-mode', 'data-ag-prism-chat-kind', 'data-ag-prism-chat-telemetry', 'data-ag-cs-space', 'data-ag-cs-space-palette', 'data-ag-cs-space-accent'].forEach((a) => document.documentElement.removeAttribute(a));
-    }
-  } catch {}
-  try { delete window.__agPrismSidebar; } catch {}
-  try { delete globalThis.__agPrismSidebar; } catch {}
-  try { delete window.__agPrismSidebarBridge; } catch {}
-  try { delete window.__agPrismSidebarResolve; } catch {}
-  try { delete window.__agPrismSidebarMeta; } catch {}
-  for (const k of ['__agPrismSidebarHostOps', '__agPrismSidebarLastSendError', '__agPrismSidebarLastStartStage', '__agPrismSidebarLastStartFallback', '__agPrismSidebarLastSendFallback']) {
-    try { delete window[k]; } catch {}
-    try { delete globalThis[k]; } catch {}
-  }
-  return { ok: true, status: 'off' };
-})()`;
-
 const HOST_I18N_REMOVE_EXPRESSION = `(() => {
   try { window.__agPrismHostI18n?.destroy?.(); } catch {}
   try { document.documentElement?.removeAttribute?.('data-ag-prism-host-i18n'); } catch {}
@@ -50,8 +28,6 @@ const HOST_I18N_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
-// 主帧 Electron Isolated Context 外部汉化器（如 preload 注入版 yiheng8023/antigravity-chinese、yuexps/Antigravity-Hans）可逆协同静音表达式
-// 零 app.asar 修改、绝不修改 Map.prototype、绝不删改词典/缓存条目，退出或切回 auto/on 时 100% 无损恢复
 const ISOLATED_HOST_I18N_PAUSE_EXPRESSION = `(() => {
   try {
     const g = globalThis;
@@ -169,25 +145,6 @@ const SWARM_I18N_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
-const THOUGHT_REMOVE_EXPRESSION = `(() => {
-  try { window.__agPrismThought?.destroy?.(); } catch {}
-  try { document.querySelectorAll?.('[data-testid="prism-thought-ai-config"], [data-testid="prism-thought-general-config"]')?.forEach?.((el) => el.remove()); } catch {}
-  try { delete window.__agPrismThought; } catch {}
-  try { delete globalThis.__agPrismThought; } catch {}
-  try { delete window.__agPrismToolStepVerbs; } catch {}
-  try { delete globalThis.__agPrismToolStepVerbs; } catch {}
-  try { delete window.__agPrismThoughtSettingsUi; } catch {}
-  try { delete globalThis.__agPrismThoughtSettingsUi; } catch {}
-  try {
-    const sec = document.getElementById?.('ag-cs-settings-sec') || document.getElementById?.('ag-prism-settings-sec');
-    if (sec) {
-      sec.__prismThoughtUiHandle = null;
-      sec.__prismMountThoughtUi?.();
-    }
-  } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
 const INLINE_DIFF_REMOVE_EXPRESSION = `(() => {
   try { window.__agPrismInlineDiff?.destroy?.(); } catch {}
   try { document.getElementById?.('ag-prism-inline-diff-css')?.remove?.(); } catch {}
@@ -198,71 +155,6 @@ const INLINE_DIFF_REMOVE_EXPRESSION = `(() => {
   try { delete globalThis.__agPrismInlineDiffFactory; } catch {}
   try { delete window.__agPrismInlineDiffResolve; } catch {}
   try { delete window.__agPrismResolveInlineDiff; delete globalThis.__agPrismResolveInlineDiff; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
-const WALLPAPER_REMOVE_EXPRESSION = `(() => {
-  try {
-    document.querySelectorAll?.('#ag-prism-wallpaper-root video')?.forEach?.((v) => {
-      try { v.pause?.(); } catch {}
-      try { v.removeAttribute?.('src'); } catch {}
-      try { v.src = ''; } catch {}
-      try { v.load?.(); } catch {}
-    });
-  } catch {}
-  try { (window.__agPrismWallpaper || globalThis.__agPrismWallpaper)?.destroy?.(); } catch {}
-  try { (window.__agPrismWallpaperBridge || globalThis.__agPrismWallpaperBridge)?.dispose?.(); } catch {}
-  try { document.getElementById?.('ag-prism-wallpaper-root')?.remove?.(); } catch {}
-  try { document.getElementById?.('ag-prism-wallpaper-css')?.remove?.(); } catch {}
-  try {
-    const slot = document.querySelector?.('[data-testid="prism-wallpaper-slot"]');
-    if (slot) {
-      try { slot.__agPrismWpUiHandle?.destroy?.(); } catch {}
-      slot.__agPrismWpUiHandle = null;
-      while (slot.firstChild) slot.removeChild(slot.firstChild);
-    }
-  } catch {}
-  try {
-    const de = document.documentElement;
-    if (de) {
-      de.removeAttribute?.('data-ag-prism-wallpaper');
-      de.removeAttribute?.('data-ag-prism-wallpaper-hole');
-      if (de.style && typeof de.style.removeProperty === 'function') {
-        ['--ag-prism-wp-opacity', '--ag-prism-wp-blur', '--ag-prism-wp-blur-pad', '--ag-prism-wp-dim', '--ag-prism-wp-fit'].forEach((p) =>
-          de.style.removeProperty(p)
-        );
-      }
-    }
-  } catch {}
-  try { delete window.__agPrismWallpaper; } catch {}
-  try { delete globalThis.__agPrismWallpaper; } catch {}
-  try { delete window.__agPrismWallpaperFactory; } catch {}
-  try { delete globalThis.__agPrismWallpaperFactory; } catch {}
-  try { delete window.__agPrismWallpaperSettingsUi; } catch {}
-  try { delete globalThis.__agPrismWallpaperSettingsUi; } catch {}
-  try { delete window.__prismMountWallpaperUi; } catch {}
-  try { delete globalThis.__prismMountWallpaperUi; } catch {}
-  try { delete window.__agPrismWallpaperBridge; } catch {}
-  try { delete globalThis.__agPrismWallpaperBridge; } catch {}
-  try { delete window.__agPrismWallpaperResolve; } catch {}
-  try { delete globalThis.__agPrismWallpaperResolve; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
-const PERIODIC_PICKER_REMOVE_EXPRESSION = `(() => {
-  try { window.__agPrismPeriodicPicker?.destroy?.(); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-prism-periodic-picker'); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-pp-open'); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-pp-holding'); } catch {}
-  try {
-    document
-      .querySelectorAll?.('#ag-prism-periodic-picker-css, #ag-prism-periodic-picker-root, .ag-pp-hold-ring, .ag-pp-mini-keycap')
-      .forEach((n) => n.remove());
-  } catch {}
-  for (const k of ['__agPrismPeriodicPicker', '__agPrismPeriodicPickerFactory', '__agPrismKeyboard3D', '__agPrismPeriodicKeyboard3D', '__agPrismOledScreen', '__agPrismGrainAssets', '__agPeriodicAudioFx', '__agPeriodicModelCatalog', '__agPeriodicHostBridge', '__agPeriodicMockHost', '__agPeriodicBentoUi', '__agPeriodicPbrGrainAssets', '__agPeriodicOledScreen', '__agPeriodicKeyboard3D']) {
-    try { delete window[k]; } catch {}
-    try { delete globalThis[k]; } catch {}
-  }
   return { ok: true, status: 'off' };
 })()`;
 
@@ -313,59 +205,12 @@ const MASCOT_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
-const SUGGESTER_REMOVE_EXPRESSION = `(() => {
-  try { (window.__agPrismSuggester || globalThis.__agPrismSuggester)?.destroy?.(); } catch {}
-  try { (window.__agPrismSuggesterBridge || globalThis.__agPrismSuggesterBridge)?.dispose?.(); } catch {}
-  try { document.getElementById?.('ag-prism-suggester-css')?.remove?.(); } catch {}
-  try { document.getElementById?.('ag-prism-model-dd-css')?.remove?.(); } catch {}
-  try { document.querySelectorAll?.('[data-testid="prism-suggest-trigger"], [data-testid="prism-ghost-overlay"]')?.forEach?.((n) => n.remove()); } catch {}
-  try {
-    document.querySelectorAll?.('[data-ag-prism-ghost-active]')?.forEach?.((el) => {
-      el.removeAttribute('data-ag-prism-ghost-active');
-      el.style?.removeProperty?.('--ag-prism-ghost-min-h');
-    });
-  } catch {}
-  try {
-    const slot = document.querySelector?.('[data-testid="prism-suggester-slot"]');
-    if (slot) {
-      try { slot.__agPrismSgUiHandle?.destroy?.(); } catch {}
-      slot.__agPrismSgUiHandle = null;
-      while (slot.firstChild) slot.removeChild(slot.firstChild);
-    }
-  } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-prism-suggester'); } catch {}
-  try { delete window.__agPrismSuggester; } catch {}
-  try { delete globalThis.__agPrismSuggester; } catch {}
-  try { delete window.__agPrismSuggesterFactory; } catch {}
-  try { delete globalThis.__agPrismSuggesterFactory; } catch {}
-  try { delete window.__agPrismSuggesterSettingsUi; } catch {}
-  try { delete globalThis.__agPrismSuggesterSettingsUi; } catch {}
-  try { delete window.__prismMountSuggesterUi; } catch {}
-  try { delete globalThis.__prismMountSuggesterUi; } catch {}
-  try { delete window.__agPrismSuggesterBridge; } catch {}
-  try { delete globalThis.__agPrismSuggesterBridge; } catch {}
-  try { delete window.__agPrismSuggesterResolve; } catch {}
-  try { delete globalThis.__agPrismSuggesterResolve; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
-const HOME_STUDIO_REMOVE_EXPRESSION = `(() => {
-  try { (window.__agPrism || window.__agClaudeStyle)?.detachHomeStudio?.(); } catch {}
-  try { document.getElementById?.('ag-prism-studio-v101-css')?.remove?.(); } catch {}
-  try { document.querySelectorAll?.('.ag-cs-home-panel-seat, .ag-cs-home-panel')?.forEach?.((n) => n.remove()); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-prism-scope'); } catch {}
-  try { delete window.__agPrismHomeStudioPanel; } catch {}
-  try { delete globalThis.__agPrismHomeStudioPanel; } catch {}
-  try { delete window.__agHomeStudioPanel; } catch {}
-  try { delete globalThis.__agHomeStudioPanel; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
 const TELEMETRY_REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrism || window.__agClaudeStyle)?.detachTelemetry?.(); } catch {}
   try { (window.__agCsPulseBridgeInst || globalThis.__agCsPulseBridgeInst)?.destroy?.(); } catch {}
   try { (window.__agPrismTelemetry || globalThis.__agPrismTelemetry)?.destroy?.(); } catch {}
-  try { document.querySelectorAll?.('[data-ag-prism-fallback="1"]')?.forEach?.((n) => n.remove()); } catch {}
+  try { document.getElementById?.('ag-prism-telemetry-strip-css')?.remove?.(); } catch {}
+  try { document.querySelectorAll?.('#ag-prism-pulse-bar, #ag-prism-pulse-card-portal, [data-ag-prism-fallback="1"], [data-ag-prism-pulse-bar="1"], [data-ag-prism-pulse-bar="true"], .ag-prism-telemetry-popover, .ag-prism-color-modal')?.forEach?.((n) => n.remove()); } catch {}
   try {
     document.querySelectorAll?.('[data-ag-prism-hidden="1"]')?.forEach?.((el) => {
       el.removeAttribute('data-ag-prism-hidden');
@@ -375,7 +220,7 @@ const TELEMETRY_REMOVE_EXPRESSION = `(() => {
       }
     });
   } catch {}
-  for (const k of ['__agPrismTelemetry','__agVialCore','__agCsPulseVialBridge','__agCsPulseBridgeInst','__agPrismMetricsBridge','__agPulseExternalBridge']) {
+  for (const k of ['__agPrismTelemetry','__agPrismTelemetryStripCss','__agPrismTelemetryStripCards','__agVialCore','__agCsPulseVialBridge','__agCsPulseBridgeInst','__agPrismMetricsBridge','__agPulseExternalBridge']) {
     try { delete window[k]; } catch {}
     try { delete globalThis[k]; } catch {}
   }
@@ -417,51 +262,43 @@ const WORKBENCH_ENHANCER_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
-const CONTEXT_MENU_REMOVE_EXPRESSION = `(() => {
-  try { (window.__agPrismContextMenu || globalThis.__agPrismContextMenu)?.destroy?.(); } catch {}
-  try { document.querySelectorAll?.('.ag-cs-ctx-menu,.ag-cs-ctx-toast')?.forEach?.((n) => n.remove()); } catch {}
-  try { delete window.__agPrismContextMenu; } catch {}
-  try { delete globalThis.__agPrismContextMenu; } catch {}
+const DASHBOARD_REMOVE_EXPRESSION = `(() => {
+  try { (window.__agPrismDashboard || globalThis.__agPrismDashboard)?.destroy?.(); } catch {}
+  try { (window.__agPrismDashboardBridge || globalThis.__agPrismDashboardBridge)?.dispose?.(); } catch {}
+  try { document.getElementById?.('ag-prism-dashboard-css')?.remove?.(); } catch {}
+  try { document.querySelectorAll?.('#ag-prism-dashboard-host, #ag-prism-dashboard-nav-btn, #ag-prism-dashboard-overlay, #ag-prism-sidebar-panel, [data-ag-prism-dashboard-nav="1"]')?.forEach?.((n) => n.remove()); } catch {}
+  for (const k of ['__agPrismDashboard','__agPrismDashboardCss','__agPrismDashboardCharts','__agPrismDashboardRequests','__agPrismDashboardSidebar','__agPrismDashboardBridge','__agPrismDashboardResolve']) {
+    try { delete window[k]; } catch {}
+    try { delete globalThis[k]; } catch {}
+  }
   return { ok: true, status: 'off' };
 })()`;
 
 const CHANNEL_TEARDOWN_MAP = Object.freeze({
   omni: OMNI_REMOVE_EXPRESSION,
-  sidebar: SIDEBAR_REMOVE_EXPRESSION,
   hostI18n: HOST_I18N_REMOVE_EXPRESSION,
   swarmI18n: SWARM_I18N_REMOVE_EXPRESSION,
-  thought: THOUGHT_REMOVE_EXPRESSION,
   inlineDiff: INLINE_DIFF_REMOVE_EXPRESSION,
-  wallpaper: WALLPAPER_REMOVE_EXPRESSION,
-  periodicPicker: PERIODIC_PICKER_REMOVE_EXPRESSION,
   settings: SETTINGS_REMOVE_EXPRESSION,
   mascot: MASCOT_REMOVE_EXPRESSION,
-  suggester: SUGGESTER_REMOVE_EXPRESSION,
-  homeStudio: HOME_STUDIO_REMOVE_EXPRESSION,
   telemetry: TELEMETRY_REMOVE_EXPRESSION,
   effortSlider: EFFORT_SLIDER_REMOVE_EXPRESSION,
   workbenchEnhancer: WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
-  contextMenu: CONTEXT_MENU_REMOVE_EXPRESSION,
+  dashboard: DASHBOARD_REMOVE_EXPRESSION,
 });
 
 module.exports = {
   OMNI_REMOVE_EXPRESSION,
-  SIDEBAR_REMOVE_EXPRESSION,
   HOST_I18N_REMOVE_EXPRESSION,
   ISOLATED_HOST_I18N_PAUSE_EXPRESSION,
   ISOLATED_HOST_I18N_RESUME_EXPRESSION,
   SWARM_I18N_REMOVE_EXPRESSION,
-  THOUGHT_REMOVE_EXPRESSION,
   INLINE_DIFF_REMOVE_EXPRESSION,
-  WALLPAPER_REMOVE_EXPRESSION,
-  PERIODIC_PICKER_REMOVE_EXPRESSION,
   SETTINGS_REMOVE_EXPRESSION,
   MASCOT_REMOVE_EXPRESSION,
-  SUGGESTER_REMOVE_EXPRESSION,
-  HOME_STUDIO_REMOVE_EXPRESSION,
   TELEMETRY_REMOVE_EXPRESSION,
   EFFORT_SLIDER_REMOVE_EXPRESSION,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
-  CONTEXT_MENU_REMOVE_EXPRESSION,
+  DASHBOARD_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

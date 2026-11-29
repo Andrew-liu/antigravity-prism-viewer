@@ -18,7 +18,7 @@ const hostI18nRuntime = require(path.join(ROOT, 'vendor/host-i18n/host-i18n-runt
 const reversePatterns = require(path.join(ROOT, 'vendor/host-i18n/reverse-patterns.js'));
 const zhDict = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor/host-i18n/zh-CN.json'), 'utf8'));
 
-const SUPPORTED_8 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr'];
+const SUPPORTED_3 = ['zh-CN', 'zh-TW', 'en'];
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
 
 function createMiniDom(htmlLang = 'en') {
@@ -306,18 +306,18 @@ function createMiniDom(htmlLang = 'en') {
   return { doc, win, rootEl, body, observers, MiniNode };
 }
 
-test('Battle 2: 8-language contract, zero yue in UI/VALIDATORS, and smooth legacy yue -> zh-CN migration', () => {
-  assert.deepEqual(i18nCore.SUPPORTED_LANG_IDS, SUPPORTED_8);
+test('Battle 2: 3-language contract (ADR-008), zero yue in UI/VALIDATORS, and smooth legacy yue -> zh-CN migration', () => {
+  assert.deepEqual(i18nCore.SUPPORTED_LANG_IDS, SUPPORTED_3);
   assert.deepEqual(
     i18nCore.LANG_OPTIONS.map((o) => o.id),
-    SUPPORTED_8
+    SUPPORTED_3
   );
   assert.equal(i18nCore.LANG_OPTIONS.some((o) => o.id === 'yue'), false);
-  assert.deepEqual(cdp.VALIDATORS.language, ['auto', ...SUPPORTED_8]);
-  assert.deepEqual(cdp.VALIDATORS.lang, ['auto', ...SUPPORTED_8]);
+  assert.deepEqual(cdp.VALIDATORS.language, ['auto', ...SUPPORTED_3]);
+  assert.deepEqual(cdp.VALIDATORS.lang, ['auto', ...SUPPORTED_3]);
   assert.equal(cdp.validateConfigEntry('language', 'yue'), false);
   assert.equal(cdp.validateConfigEntry('lang', 'yue'), false);
-  for (const l of SUPPORTED_8) {
+  for (const l of SUPPORTED_3) {
     assert.equal(cdp.validateConfigEntry('language', l), true, `VALIDATORS must accept ${l}`);
   }
 
@@ -332,51 +332,41 @@ test('Battle 2: 8-language contract, zero yue in UI/VALIDATORS, and smooth legac
   assert.equal(recLangOnly.language, 'zh-CN');
   assert.equal(recLangOnly.lang, 'zh-CN');
 
-  // New locales & zh-HK/zh-MO normalization
+  // zh-HK/zh-MO normalization & fallback to en
   assert.equal(i18nCore.normalizeLanguage('zh-HK'), 'zh-TW');
   assert.equal(i18nCore.normalizeLanguage('zh-MO'), 'zh-TW');
-  assert.equal(i18nCore.normalizeLanguage('ko-KR'), 'ko');
-  assert.equal(i18nCore.normalizeLanguage('es-MX'), 'es');
-  assert.equal(i18nCore.normalizeLanguage('fr-CA'), 'fr');
-  assert.equal(i18nCore.normalizeLanguage('de-AT'), 'de');
   assert.equal(i18nCore.normalizeLanguage('pt-BR', 'en'), 'en');
 
-  // isCjkLanguage strictly true only for zh-CN / zh-TW / ja / ko
-  for (const cjk of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
+  // isCjkLanguage strictly true for zh-CN / zh-TW, false for en
+  for (const cjk of ['zh-CN', 'zh-TW']) {
     assert.equal(i18nCore.isCjkLanguage(cjk), true, `${cjk} should be CJK`);
   }
-  for (const latin of ['en', 'es', 'fr', 'de']) {
-    assert.equal(i18nCore.isCjkLanguage(latin), false, `${latin} must NOT be CJK`);
-  }
+  assert.equal(i18nCore.isCjkLanguage('en'), false, 'en must NOT be CJK');
 });
 
-test('Battle 2 CI Guard: 100% 9-locale parity in i18n-locales.js and 0 CJK leakage in Latin locales', () => {
-  assert.deepEqual(i18nLocales.LANG_IDS, SUPPORTED_8);
+test('Battle 2 CI Guard: 100% 3-locale parity in i18n-locales.js and 0 CJK leakage in EN', () => {
+  assert.deepEqual(i18nLocales.LANG_IDS, SUPPORTED_3);
   const keys = Object.keys(i18nLocales.UI_TABLE);
-  assert.ok(keys.length >= 270, `Expected >=270 UI_TABLE keys, got ${keys.length}`);
+  assert.ok(keys.length >= 250, `Expected >=250 UI_TABLE keys, got ${keys.length}`);
 
   for (const key of keys) {
     const row = i18nLocales.UI_TABLE[key];
-    assert.ok(Array.isArray(row) && row.length === 9, `UI_TABLE.${key} must have exactly 9 locales`);
-    for (let i = 0; i < 9; i++) {
+    assert.ok(Array.isArray(row) && row.length === 3, `UI_TABLE.${key} must have exactly 3 locales`);
+    for (let i = 0; i < 3; i++) {
       assert.equal(typeof row[i], 'string', `UI_TABLE.${key}[${i}] must be string`);
       assert.ok(row[i].trim().length > 0, `UI_TABLE.${key}[${i}] must be non-empty`);
     }
-    // Pure EN / ES / FR / DE / TR must never leak CJK characters
-    for (const [idx, code] of [[2, 'en'], [5, 'es'], [6, 'fr'], [7, 'de'], [8, 'tr']]) {
-      assert.equal(
-        CJK_RE.test(row[idx]),
-        false,
-        `CJK leakage detected in UI_TABLE.${key} (${code}): ${JSON.stringify(row[idx])}`
-      );
-    }
+    // Pure EN must never leak CJK characters
+    assert.equal(
+      CJK_RE.test(row[2]),
+      false,
+      `CJK leakage detected in UI_TABLE.${key} (en): ${JSON.stringify(row[2])}`
+    );
   }
 
-  for (const lang of ['en', 'es', 'fr', 'de', 'tr']) {
-    const ui = i18nLocales.getUiStrings(lang);
-    assert.equal(CJK_RE.test(ui.swarmSplitSub(68, 32)), false, `swarmSplitSub leaked CJK in ${lang}`);
-    assert.equal(CJK_RE.test(ui.showMoreN(4)), false, `showMoreN leaked CJK in ${lang}`);
-  }
+  const enUiCheck = i18nLocales.getUiStrings('en');
+  assert.equal(CJK_RE.test(enUiCheck.swarmSplitSub(68, 32)), false, 'swarmSplitSub leaked CJK in en');
+  assert.equal(CJK_RE.test(enUiCheck.showMoreN(4)), false, 'showMoreN leaked CJK in en');
 
   // Unknown language falls back to EN, never zh-CN
   const unknownUi = i18nLocales.getUiStrings('pt-BR');
@@ -385,7 +375,7 @@ test('Battle 2 CI Guard: 100% 9-locale parity in i18n-locales.js and 0 CJK leaka
   assert.equal(CJK_RE.test(unknownUi.foldExpandHint), false);
 
   // Runtime slice budget < 4 KB per language
-  for (const lang of SUPPORTED_8) {
+  for (const lang of SUPPORTED_3) {
     const slice = i18nLocales.getRuntimeUiSlice(lang);
     assert.equal(slice.lang, lang);
     const bytes = Buffer.byteLength(JSON.stringify(slice), 'utf8');
@@ -393,33 +383,19 @@ test('Battle 2 CI Guard: 100% 9-locale parity in i18n-locales.js and 0 CJK leaka
   }
 });
 
-test('Battle 2 CI Guard: macOS installer NOT_FOUND_MSG uses InstallerI18n (0 hardcoded bilingual CJK leak)', () => {
-  const swiftSrc = fs.readFileSync(path.join(ROOT, 'installer/macos/Setup/main.swift'), 'utf8');
-  assert.equal(
-    /NOT_FOUND_MSG=".*未找到/.test(swiftSrc),
-    false,
-    'main.swift must not hardcode bilingual Chinese text inside NOT_FOUND_MSG'
-  );
-  assert.ok(swiftSrc.includes('quotedNotFoundMsg') || swiftSrc.includes('InstallerI18n.tr'), 'main.swift must localize NOT_FOUND_MSG via InstallerI18n');
-});
-
-test('Battle 2 Channel 1 Slimming (< 550 KB across all 9 language modes), SYNC_ROOT_FILES integrity & Ch9/Ch10 disk cache', () => {
+test('Battle 2 Channel 1 Slimming (< 550 KB across all 4 language modes), SYNC_ROOT_FILES integrity & Ch9/Ch10 disk cache', () => {
   // Deferred modules removed from Channel 1 RUNTIME_PARTS, preserved in SYNC_ROOT_FILES
-  for (const mod of ['i18n-locales.js', 'settings-panel.js', 'dual-mascot-rig.js', 'home-studio-panel.js']) {
+  for (const mod of ['i18n-locales.js', 'settings-panel.js', 'dual-mascot-rig.js']) {
     assert.equal(cdp.RUNTIME_PARTS.includes(mod), false, `${mod} must be split out of Channel 1 RUNTIME_PARTS`);
     assert.equal(cdp.SYNC_ROOT_FILES.includes(mod), true, `${mod} MUST remain in SYNC_ROOT_FILES for installer/updater`);
   }
 
-  // Channel 1 strict < 550,000 B across all 9 language settings
-  for (const lang of ['auto', ...SUPPORTED_8]) {
+  // Channel 1 strict < 550,000 B across all 4 language settings
+  for (const lang of ['auto', ...SUPPORTED_3]) {
     const expr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: lang });
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes < 550_000, `Channel 1 (${lang}) exceeded 550,000 B budget: ${bytes} B`);
   }
-
-  // pulse-vial-bridge.js strict < 31,000 B
-  const pvbSize = fs.statSync(path.join(ROOT, 'pulse-vial-bridge.js')).size;
-  assert.ok(pvbSize < 31_000, `pulse-vial-bridge.js exceeded 31,000 B budget: ${pvbSize} B`);
 
   // Mascot Channel 10: 0 B when off, non-empty when on
   assert.equal(cdp.shouldEnableMascot({ mascot: 'off' }), false);
@@ -614,7 +590,7 @@ test('Battle 2 Settings Panel: displays off-enforced chip and off-blocked amber 
       `EN settings panel leaked CJK: ${stripAllowedProperNouns(secEnforced.textContent)}`
     );
     const langBtns = secEnforced.querySelectorAll('button[data-ag-cs-key="language"]');
-    assert.equal(langBtns.length, 9, 'Must render exactly 9 language buttons (no yue)');
+    assert.equal(langBtns.length, 3, 'Must render exactly 3 language buttons (zh-CN/zh-TW/en, no yue)');
     assert.ok(
       secEnforced.textContent.includes(i18nLocales.getUiStrings('en').hostLocStatusEnforced),
       'Must show off-enforced status text'
@@ -927,7 +903,7 @@ test('Battle 2 Regression: Daemon _syncIsolatedHostI18n strictly targets main-fr
   assert.deepEqual(evaluated.map((e) => [e.contextId, e.isPause]), [[2, true], [2, false]]);
 });
 
-test('PR #50 Integration: _resolveStorageGuardLanguage honors Windows UI Display Language & installers default to auto while CdpClient.cs keeps off reverse channel', async () => {
+test('PR #50 Integration: _resolveStorageGuardLanguage honors Windows UI Display Language', async () => {
   const daemonMod = await import('../sidecars/daemon/main.mjs');
   const { PrismDaemon } = daemonMod;
   const prevLcAll = process.env.LC_ALL;
@@ -958,21 +934,6 @@ test('PR #50 Integration: _resolveStorageGuardLanguage honors Windows UI Display
     if (prevLcMsg === undefined) delete process.env.LC_MESSAGES; else process.env.LC_MESSAGES = prevLcMsg;
     if (prevLang === undefined) delete process.env.LANG; else process.env.LANG = prevLang;
   }
-
-  // Installer C# / Swift source contracts
-  const cdpCs = fs.readFileSync(path.join(ROOT, 'installer/common/CdpClient.cs'), 'utf8');
-  assert.ok(cdpCs.includes("navigator.languages && navigator.languages[0]"), 'CdpClient.cs must prioritize navigator.languages[0]');
-  assert.ok(cdpCs.includes("if (hiMode === 'off') window.__agPrismHostI18n?.setMode?.('off')"), 'CdpClient.cs must preserve hostLocalization="off" setMode("off") reverse channel');
-
-  const cdpSwift = fs.readFileSync(path.join(ROOT, 'installer/macos/Common/CdpClient.swift'), 'utf8');
-  assert.ok(cdpSwift.includes("navigator.languages && navigator.languages[0]"), 'CdpClient.swift must prioritize navigator.languages[0]');
-  assert.ok(cdpSwift.includes("if (hiMode === 'off') window.__agPrismHostI18n?.setMode?.('off')"), 'CdpClient.swift must preserve hostLocalization="off" setMode("off") reverse channel');
-
-  const winSetup = fs.readFileSync(path.join(ROOT, 'installer/setup/Program.cs'), 'utf8');
-  assert.ok(winSetup.includes('activeCfg.ContainsKey("language") ? activeCfg["language"] : "auto"'), 'Windows Setup Program.cs must fallback language to "auto"');
-
-  const macSetup = fs.readFileSync(path.join(ROOT, 'installer/macos/Setup/main.swift'), 'utf8');
-  assert.ok(macSetup.includes('activeCfg["language"]?.stringValue ?? "auto"'), 'macOS Setup main.swift must fallback language to "auto"');
 });
 
 test('Pre-release hardening: Ch1->Ch9 brand-mark slimming, Mascot cleanup selectors, REMOVE_EXPRESSION attrs, inject.js mascot refresh & v2.35.1 compat', async () => {
@@ -1119,13 +1080,7 @@ test('Pre-release hardening: Ch1->Ch9 brand-mark slimming, Mascot cleanup select
   assert.equal(mockEntry.mascotScriptId, null);
   assert.equal(mockEntry.mascotMounted, false);
 
-  // 5) v2.35.1 compat: wallpaper-client hides plugin-theme-home-wallpaper only when enabled (0 :has()), effort-slider hides orchestrator-picker-effort
-  const wpMod = require(path.join(ROOT, 'vendor/wallpaper/wallpaper-client.js'));
-  assert.equal(wpMod.WALLPAPER_CSS.includes(':has('), false);
-  assert.ok(
-    wpMod.WALLPAPER_CSS.includes('html[data-ag-prism-wallpaper="on"]:not([data-ag-prism-wallpaper-hole="1"]) [data-testid="plugin-theme-home-wallpaper"]'),
-    'wallpaper-client CSS must suppress native plugin-theme-home-wallpaper only while Prism wallpaper is active'
-  );
+  // 5) v2.35.1 compat: effort-slider hides orchestrator-picker-effort with 0 :has()
   const upSliderSrc = fs.readFileSync(path.join(ROOT, 'vendor/effort-slider/upstream-client.js'), 'utf8');
   assert.equal(/:has\(/.test(upSliderSrc), false, 'effort-slider upstream-client.js must contain 0 :has() selectors');
   assert.ok(
@@ -1135,255 +1090,5 @@ test('Pre-release hardening: Ch1->Ch9 brand-mark slimming, Mascot cleanup select
   assert.ok(
     upSliderSrc.includes('m.matches(\'[data-testid="orchestrator-picker-effort"]\')'),
     'effort-slider _isL3/_sySubs must detect v2.35.1 orchestrator-picker-effort nodes'
-  );
-});
-
-test('Channel 12 (homeStudio): deferred extraction, cold/route-switch mount, idempotent & hot-swap zero-leak, config gating, disk cache, daemon sync & packaging parity', async () => {
-  // 1) Module boundary, config gating & Channel 1 budget headroom
-  assert.equal(cdp.RUNTIME_PARTS.includes('home-studio-panel.js'), false, 'home-studio-panel.js must NOT be in Channel 1 RUNTIME_PARTS');
-  assert.equal(cdp.DEFERRED_ROOT_MODULES.includes('home-studio-panel.js'), true, 'home-studio-panel.js must be in DEFERRED_ROOT_MODULES');
-  assert.equal(cdp.SYNC_ROOT_FILES.includes('home-studio-panel.js'), true, 'home-studio-panel.js must remain in SYNC_ROOT_FILES');
-  assert.equal(cdp.shouldEnableHomeStudio({ homeLayout: 'studio' }), true);
-  assert.equal(cdp.shouldEnableHomeStudio({ homeLayout: 'classic' }), false);
-  assert.equal(cdp.shouldEnableHomeStudio({ homeLayout: 'off' }), false);
-  assert.equal(cdp.buildHomeStudioChannelExpression({ homeLayout: 'classic' }), '');
-  assert.equal(cdp.buildHomeStudioChannelExpression({ homeLayout: 'off' }), '');
-
-  const ch1AutoExpr = cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: 'auto' });
-  const ch1AutoBytes = Buffer.byteLength(ch1AutoExpr, 'utf8');
-  assert.ok(ch1AutoBytes < 547_500, `Channel 1 auto must keep >= 2 KB headroom below 549.5 KB after Ch12 split, got ${ch1AutoBytes} B`);
-  const homeStudioPreparedBytes = Buffer.byteLength(
-    cdp.prepareRuntimePart('home-studio-panel.js', fs.readFileSync(path.join(ROOT, 'home-studio-panel.js'), 'utf8')),
-    'utf8'
-  );
-  assert.ok(homeStudioPreparedBytes > 20_000, `Expected split home-studio-panel.js savings > 20 KB, got ${homeStudioPreparedBytes} B`);
-  assert.equal(ch1AutoExpr.includes('syncHomeStudio') && ch1AutoExpr.includes('__agHomeStudioPanel'), true, 'Channel 1 ui-runtime bridge must expose syncHomeStudio and __agHomeStudioPanel hook');
-  assert.equal(ch1AutoExpr.includes('.ag-cs-home-panel-head{'), false, 'Channel 1 must NOT inline home-studio-panel.js STUDIO_EXTRA_CSS body');
-  const refExpr = cdp.buildConfigRefreshExpression({ homeLayout: 'classic' });
-  assert.ok(Buffer.byteLength(refExpr, 'utf8') < 4096, `configRefresh must stay < 4096 B, got ${Buffer.byteLength(refExpr, 'utf8')} B`);
-
-  // 2) Disk cache hit verification for Channel 12 homeStudio
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-ch12-cache-'));
-  const cachePath = path.join(tmpDir, '.bundle-cache.json');
-  try {
-    cdp.resetBundleCacheStats();
-    const ch12Cold = cdp.buildHomeStudioChannelExpression({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio' }, { cachePath });
-    assert.ok(ch12Cold.length > 20_000, 'Expected compiled Channel 12 payload > 20 KB');
-
-    delete require.cache[require.resolve(path.join(ROOT, 'cdp.js'))];
-    const cdpFresh = require(path.join(ROOT, 'cdp.js'));
-    cdpFresh.resetBundleCacheStats();
-    const ch12Hit = cdpFresh.buildHomeStudioChannelExpression({ ...cdpFresh.DEFAULT_CONFIG, homeLayout: 'studio' }, { cachePath });
-    assert.equal(ch12Hit, ch12Cold, 'Channel 12 disk cache hit must match cold compile byte-for-byte');
-    const st = cdpFresh.getBundleCacheStats();
-    assert.ok(st.channelHitsByName.homeStudio >= 1, 'Expected channelHitsByName.homeStudio >= 1 on cold reload');
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-
-  // 3) Helper to create VM runtime sandbox with timer tracking for cold-home / route-switch / hot-swap tests
-  const createHomeSandbox = ({ startOnHome = true } = {}) => {
-    const env = createMiniDom('en');
-    const activeTimers = new Set();
-    let timerSeq = 0;
-    const bindingCalls = [];
-    const store = new Map();
-    const homeEl = env.doc.createElement('div');
-    homeEl.className = 'agy-home';
-    const greet = env.doc.createElement('div');
-    greet.setAttribute('data-testid', 'home-greeting');
-    const h1 = env.doc.createElement('h1');
-    h1.textContent = 'Welcome back';
-    greet.appendChild(h1);
-    homeEl.appendChild(greet);
-    if (startOnHome) env.body.appendChild(homeEl);
-
-    Object.assign(env.win, {
-      location: { href: 'https://127.0.0.1:42000/', pathname: startOnHome ? '/' : '/c/conv-1' },
-      innerWidth: 1280,
-      innerHeight: 800,
-      devicePixelRatio: 1,
-      addEventListener() {},
-      removeEventListener() {},
-      localStorage: {
-        getItem: (k) => (store.has(k) ? store.get(k) : null),
-        setItem: (k, v) => store.set(k, String(v)),
-        removeItem: (k) => store.delete(k),
-      },
-      getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1', getPropertyValue: () => '' }),
-      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-      MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
-      ResizeObserver: class { observe() {} disconnect() {} },
-      HTMLElement: Object,
-      Element: Object,
-      Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
-      requestAnimationFrame: (fn) => {
-        const id = ++timerSeq;
-        activeTimers.add(id);
-        return id;
-      },
-      cancelAnimationFrame: (id) => { activeTimers.delete(id); },
-      setTimeout: (fn, ms) => {
-        const id = ++timerSeq;
-        activeTimers.add(id);
-        return id;
-      },
-      clearTimeout: (id) => { activeTimers.delete(id); },
-      setInterval: () => 999999,
-      clearInterval: () => {},
-      performance: { now: () => Date.now() },
-      __agPrismSetting: (payload) => { bindingCalls.push(JSON.parse(payload)); },
-      Math, Date, JSON, Map, Set, WeakMap, WeakSet, Array, Object, String, Number, Boolean, Promise, Uint8Array, Float32Array, Intl, RegExp, Error, TypeError, encodeURIComponent, decodeURIComponent,
-    });
-    env.doc.defaultView = env.win;
-    env.doc.readyState = 'complete';
-    env.doc.hidden = false;
-    return { env, homeEl, greet, h1, activeTimers, bindingCalls };
-  };
-
-  const ch12Expr = cdp.buildHomeStudioChannelExpression({ ...cdp.DEFAULT_CONFIG, homeLayout: 'studio' });
-
-  // 3a) Cold start on .agy-home: Channel 1 loads before Channel 12 without error, requests Ch12, then Ch12 mounts immediately & supports idempotent reuse + hot-swap zero-leak
-  {
-    const { env, homeEl, h1, activeTimers, bindingCalls } = createHomeSandbox({ startOnHome: true });
-    const bootRes = vm.runInNewContext(cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: 'en', homeLayout: 'studio' }), env.win);
-    assert.equal(bootRes.status, 'ok');
-    assert.equal(env.win.__agHomeStudioPanel, undefined, 'Channel 1 alone must not define __agHomeStudioPanel');
-    assert.equal(homeEl.querySelector('.ag-cs-home-panel'), null, 'Panel must not exist before Channel 12 arrives');
-    assert.equal(env.win.__agPrism.getState().hasPanel, false);
-    assert.ok(
-      bindingCalls.some((c) => c && c.action === 'request-home-studio-panel'),
-      'Channel 1 on .agy-home must request Channel 12 via __agPrismSetting'
-    );
-
-    // Channel 12 arrives -> mounts panel & updates greeting immediately
-    const mountRes = vm.runInNewContext(ch12Expr, env.win);
-    assert.equal(mountRes.ok, true);
-    assert.equal(mountRes.status, 'mounted');
-    assert.ok(env.win.__agHomeStudioPanel && env.win.__agHomeStudioPanel === env.win.__agPrismHomeStudioPanel);
-    assert.ok(homeEl.querySelector('.ag-cs-home-panel'), 'Home Studio panel must mount immediately upon Channel 12 arrival');
-    assert.equal(env.win.__agPrism.getState().hasPanel, true);
-    assert.equal(h1.textContent, "What's up next?");
-
-    // Repeated injection with identical hash -> idempotent reuse, single panel seat
-    const reuseRes = vm.runInNewContext(ch12Expr, env.win);
-    assert.equal(reuseRes.ok, true);
-    assert.equal(reuseRes.reused, true);
-    assert.equal(homeEl.querySelectorAll('.ag-cs-home-panel-seat').length, 1);
-
-    // Hot-swap with a newer codeHash -> disposes old controller (0 leaked timers, 1 panel seat)
-    const timersBeforeSwap = activeTimers.size;
-    const hotSwapExpr = ch12Expr.replace(/const targetHash = "([^"]+)"/, 'const targetHash = "hotswap999"');
-    const swapRes = vm.runInNewContext(hotSwapExpr, env.win);
-    assert.equal(swapRes.ok, true);
-    assert.equal(swapRes.status, 'mounted');
-    assert.equal(swapRes.codeHash, 'hotswap999');
-    assert.equal(homeEl.querySelectorAll('.ag-cs-home-panel-seat').length, 1, 'Hot-swap must replace old panel seat cleanly');
-    assert.ok(activeTimers.size <= timersBeforeSwap + 1, `Hot-swap must not leak timers (before=${timersBeforeSwap}, after=${activeTimers.size})`);
-
-    // Config refresh to homeLayout="classic" -> tears down panel, style, globals, and restores greeting
-    const chMatch = /"codeHash":"([^"]+)"/.exec(refExpr);
-    assert.ok(chMatch);
-    env.win.__agPrism.codeHash = chMatch[1];
-    const refRes = vm.runInNewContext(refExpr, env.win);
-    assert.equal(refRes.refreshed, true);
-    assert.equal(homeEl.querySelector('.ag-cs-home-panel'), null);
-    assert.equal(env.doc.getElementById('ag-prism-studio-v101-css'), null);
-    assert.equal(env.win.__agHomeStudioPanel, undefined);
-    assert.equal(env.win.__agPrismHomeStudioPanel, undefined);
-    assert.equal(h1.textContent, 'Welcome back');
-    env.win.__agPrism.destroy();
-  }
-
-  // 3b) Cold start on conversation page -> navigate back to .agy-home -> requests & mounts stably without race
-  {
-    const { env, homeEl, bindingCalls } = createHomeSandbox({ startOnHome: false });
-    const bootRes = vm.runInNewContext(cdp.buildInjectExpression({ ...cdp.DEFAULT_CONFIG, language: 'en', homeLayout: 'studio' }), env.win);
-    assert.equal(bootRes.status, 'ok');
-    assert.equal(bindingCalls.some((c) => c && c.action === 'request-home-studio-panel'), false, 'Conversation page must not eagerly request Ch12');
-
-    // User switches back to home page
-    env.body.appendChild(homeEl);
-    env.win.__agPrism.sync();
-    assert.ok(
-      bindingCalls.some((c) => c && c.action === 'request-home-studio-panel'),
-      'Navigating from chat back to .agy-home must request Channel 12'
-    );
-    const mountRes = vm.runInNewContext(ch12Expr, env.win);
-    assert.equal(mountRes.ok, true);
-    assert.ok(homeEl.querySelector('.ag-cs-home-panel'), 'Home panel must mount after route switch + Ch12 delivery');
-
-    // HOME_STUDIO_REMOVE_EXPRESSION cleans everything cleanly
-    const remRes = vm.runInNewContext(cdp.HOME_STUDIO_REMOVE_EXPRESSION, env.win);
-    assert.equal(remRes.status, 'off');
-    assert.equal(homeEl.querySelector('.ag-cs-home-panel'), null);
-    assert.equal(env.win.__agHomeStudioPanel, undefined);
-    assert.equal(env.win.__agPrismHomeStudioPanel, undefined);
-    env.win.__agPrism.destroy();
-  }
-
-  // 4) Daemon integration: handleBindingCall(request-home-studio-panel) & _syncHomeStudioOnEntry
-  {
-    const { PrismDaemon } = await import(pathToFileURL(path.join(ROOT, 'sidecars/daemon/main.mjs')).href);
-    const daemon = new PrismDaemon({ rootDir: ROOT, bundleCachePath: false, silent: true, enableAutoUpdateTimer: false });
-    const sent = [];
-    const entry = {
-      wsUrl: 'ws://127.0.0.1:9999/ch12',
-      pageId: 'ch12-page',
-      url: 'https://127.0.0.1:42000/',
-      title: 'Antigravity',
-      mainFrameId: 'main-frame',
-      contextFrames: new Map([[42, { frameId: 'main-frame', isDefault: true, type: 'default' }]]),
-      homeStudioScriptId: null,
-      homeStudioMounted: false,
-      lastHomeStudioSig: '',
-      lastHomeStudioScriptSig: '',
-      session: {
-        closed: false,
-        send: async (method, params) => {
-          sent.push({ method, params });
-          if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'hs-doc-1' };
-          if (method === 'Runtime.evaluate') return { result: { value: { ok: true, status: 'mounted' } } };
-          return {};
-        },
-        evaluate: async (expr) => {
-          sent.push({ method: 'evaluate', expr });
-          return { ok: true, status: 'mounted' };
-        },
-      },
-    };
-    await daemon.handleBindingCall(entry, {
-      name: cdp.SETTING_BINDING,
-      payload: JSON.stringify({ action: 'request-home-studio-panel' }),
-      executionContextId: 42,
-    });
-    assert.equal(entry.homeStudioScriptId, 'hs-doc-1', 'Daemon must register NewDocument script on request-home-studio-panel');
-    assert.equal(entry.homeStudioMounted, true, 'Daemon must evaluate Channel 12 and mark homeStudioMounted=true');
-    assert.ok(
-      sent.some((s) => s.method === 'Runtime.evaluate' && s.params.contextId === 42 && s.params.expression.includes('__agHomeStudioPanel')),
-      'Daemon must evaluate Channel 12 on the requesting main executionContextId'
-    );
-
-    // Switching homeLayout -> classic removes NewDocument script & evaluates cleanup expression
-    sent.length = 0;
-    await daemon._syncHomeStudioOnEntry(entry, { ...cdp.DEFAULT_CONFIG, homeLayout: 'classic' }, { runCleanup: true });
-    assert.equal(entry.homeStudioScriptId, null);
-    assert.equal(entry.homeStudioMounted, false);
-    assert.ok(sent.some((s) => s.method === 'Page.removeScriptToEvaluateOnNewDocument' && s.params.identifier === 'hs-doc-1'));
-    assert.ok(sent.some((s) => s.method === 'evaluate' && s.expr.includes('detachHomeStudio')));
-  }
-
-  // 5) Packaging parity across Windows/macOS/Linux builders (native-plugin/home-studio-panel.js included)
-  const buildCommon = await import(pathToFileURL(path.join(ROOT, 'scripts/build-common.mjs')).href);
-  const buildLinux = await import(pathToFileURL(path.join(ROOT, 'scripts/build-linux.mjs')).href);
-  const nativeEntries = buildCommon.collectNativePluginEntries(path.join(ROOT, 'config.example.json'));
-  assert.ok(
-    nativeEntries.some((e) => e.name === 'native-plugin/home-studio-panel.js'),
-    'Windows/macOS collectNativePluginEntries must bundle native-plugin/home-studio-panel.js'
-  );
-  const linuxEntries = buildLinux.collectLinuxPortableEntries();
-  assert.ok(
-    linuxEntries.some((e) => e.name === 'obsidian-prism-linux/native-plugin/home-studio-panel.js'),
-    'Linux collectLinuxPortableEntries must bundle obsidian-prism-linux/native-plugin/home-studio-panel.js'
   );
 });

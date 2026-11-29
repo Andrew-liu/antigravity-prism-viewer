@@ -8,7 +8,7 @@
 
 ## 决策 / Decision
 1. 全仓永久清零隐藏 PS、`-EncodedCommand`、WMI（`Win32_Process`/`Get-CimInstance`）、`Add-Type`、`WScript.Shell`、`taskkill`/`Stop-Process` 及非白名单内联 `node -e`；
-2. Windows 原生文件/目录选择统一使用静态编译的 [`installer/watcher/FilePicker.cs`](../../installer/watcher/FilePicker.cs) STA 原生 WinForms 子命令；
+2. 历史 Windows 原生文件/目录选择使用静态编译的 `installer/watcher/FilePicker.cs` STA 原生 WinForms 子命令（原生 C#/Swift 安装器已按 [ADR-008](./ADR-008-trilingual-and-script-installer.md) 退役，零 AV 红线继续约束 `install.ps1` / `install.sh` 及全部 JS/Node 脚本）；
 3. 严格执行 [`docs/CODE_SIGNING_POLICY.md`](../CODE_SIGNING_POLICY.md) 双步顺序：**先构建并由 SignPath 签 `watcher.exe` → 再注入已签 `watcher.exe` 计算清单哈希并签 `installer.exe`**。
 
 ## 为什么绝不能改回去 / Why Never Revert
