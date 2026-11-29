@@ -47,6 +47,7 @@
       trendMode: 'bar',
       reqFilter: 'all',
       reqSearch: '',
+      reqLoadingMore: false,
       overview: null,
       requestsData: null,
       loading: false,
@@ -178,21 +179,90 @@
       render();
     };
 
+    const REQ_PAGE_SIZE = 100;
+    let reqEpoch = 0;
+
+    const makeReqHandlers = () => ({
+      onFilterChange: (f) => { uiState.reqFilter = f; void loadRequests(); },
+      onSearchChange: (q) => { uiState.reqSearch = q; void loadRequests(); },
+      onCopyError: (txt) => { try { W?.navigator?.clipboard?.writeText?.(txt); } catch {} },
+      onLoadMore: () => { void loadMoreRequests(); },
+    });
+
     const loadRequests = async () => {
+      const epoch = ++reqEpoch;
+      uiState.reqLoadingMore = false;
       const res = await callDaemon('requests', {
         preset: uiState.preset,
         source: uiState.source,
         filter: uiState.reqFilter,
         search: uiState.reqSearch,
-        limit: 100,
+        limit: REQ_PAGE_SIZE,
         offset: 0,
       });
+      if (epoch !== reqEpoch) return;
       if (res && res.ok) {
         const changed = requestsFingerprint(res) !== requestsFingerprint(uiState.requestsData);
         uiState.requestsData = res;
         if (changed) uiState.requestsSeq++;
       }
       render();
+    };
+
+    const loadMoreRequests = async () => {
+      if (destroyed || uiState.tab !== 'requests' || uiState.reqLoadingMore) return;
+      const cur = uiState.requestsData;
+      const curItems = Array.isArray(cur?.items) ? cur.items : [];
+      const total = Number.isFinite(cur?.total) ? cur.total : curItems.length;
+      if (curItems.length >= total) return;
+
+      const epoch = reqEpoch;
+      uiState.reqLoadingMore = true;
+      const L = cssMod?.resolveLabels(detectLang());
+      const syncFooter = () => {
+        const foot = fsShell?.bodyEl?.querySelector?.('[data-req-footer="1"]');
+        if (foot && reqsMod?.updateLoadFooter) {
+          const itemsNow = Array.isArray(uiState.requestsData?.items) ? uiState.requestsData.items : [];
+          const totalNow = Number.isFinite(uiState.requestsData?.total) ? uiState.requestsData.total : itemsNow.length;
+          reqsMod.updateLoadFooter(D, foot, itemsNow.length, totalNow, uiState.reqLoadingMore, makeReqHandlers(), L);
+        }
+      };
+      syncFooter();
+
+      const res = await callDaemon('requests', {
+        preset: uiState.preset,
+        source: uiState.source,
+        filter: uiState.reqFilter,
+        search: uiState.reqSearch,
+        limit: REQ_PAGE_SIZE,
+        offset: curItems.length,
+      });
+      if (epoch !== reqEpoch || destroyed) return;
+      uiState.reqLoadingMore = false;
+      const added = res && res.ok && Array.isArray(res.items) ? res.items : [];
+      if (added.length > 0) {
+        const merged = curItems.concat(added);
+        uiState.requestsData = {
+          ...res,
+          offset: 0,
+          items: merged,
+          total: Number.isFinite(res.total) ? res.total : merged.length,
+        };
+        const tbody = fsShell?.bodyEl?.querySelector?.('[data-req-tbody="1"]');
+        if (tbody && reqsMod?.createRequestRow && uiState.tab === 'requests') {
+          const frag = typeof D.createDocumentFragment === 'function' ? D.createDocumentFragment() : null;
+          const target = frag || tbody;
+          const h = makeReqHandlers();
+          for (const r of added) target.appendChild(reqsMod.createRequestRow(D, r, h, L));
+          if (frag) tbody.appendChild(frag);
+          syncFooter();
+          return;
+        }
+        uiState.requestsSeq++;
+        render();
+        return;
+      }
+      syncFooter();
     };
 
     const ensureFullscreenShell = (L, langKey) => {
@@ -336,6 +406,11 @@
 
       const bodyEl = D.createElement('div');
       bodyEl.className = 'd-body';
+      bodyEl.addEventListener?.('scroll', () => {
+        if (destroyed || uiState.tab !== 'requests' || uiState.reqLoadingMore) return;
+        const rem = (bodyEl.scrollHeight || 0) - (bodyEl.clientHeight || 0) - (bodyEl.scrollTop || 0);
+        if (rem <= 180) void loadMoreRequests();
+      }, { passive: true });
       shell.appendChild(bodyEl);
       backdrop.appendChild(shell);
       mountSlot.appendChild(backdrop);
@@ -408,11 +483,7 @@
             D,
             uiState.requestsData,
             uiState,
-            {
-              onFilterChange: (f) => { uiState.reqFilter = f; void loadRequests(); },
-              onSearchChange: (q) => { uiState.reqSearch = q; void loadRequests(); },
-              onCopyError: (txt) => { try { W?.navigator?.clipboard?.writeText?.(txt); } catch {} },
-            },
+            makeReqHandlers(),
             L
           )
         );

@@ -55,15 +55,88 @@
     return p;
   }
 
+  function createRequestRow(doc, r, handlers, L) {
+    const tr = doc.createElement('tr');
+    tr.appendChild(el(doc, 'td', '', fmtTime(r.timestampMs)));
+
+    const srcTd = doc.createElement('td');
+    const srcPill = el(doc, 'span', 'd-pill', r.source === 'cli' ? 'CLI' : 'Desktop');
+    srcPill.setAttribute('data-tone', r.source === 'cli' ? 'purple' : 'cyan');
+    srcTd.appendChild(srcPill);
+    tr.appendChild(srcTd);
+
+    const modTd = doc.createElement('td');
+    modTd.appendChild(el(doc, 'div', '', r.model || 'unknown'));
+    if (r.conversationId) {
+      modTd.appendChild(el(doc, 'span', 'd-card-sub', String(r.conversationId).slice(0, 12)));
+    }
+    tr.appendChild(modTd);
+
+    tr.appendChild(
+      el(doc, 'td', 'd-num', `${fmtTok(r.inputTokens)} / ${fmtTok(r.cacheReadTokens)} / ${fmtTok(r.outputTokens)}`)
+    );
+    tr.appendChild(
+      el(doc, 'td', 'd-num', Number.isFinite(r.cacheHitPercent) ? `${r.cacheHitPercent.toFixed(1)}%` : '—')
+    );
+    const tpsTxt = Number.isFinite(r.tps) ? `${r.tps.toFixed(1)}/s` : '—';
+    const ttftTxt = Number.isFinite(r.ttftMs) ? `${(r.ttftMs / 1000).toFixed(2)}s` : '—';
+    tr.appendChild(el(doc, 'td', 'd-num', `${tpsTxt} · ${ttftTxt}`));
+
+    const stTd = doc.createElement('td');
+    stTd.appendChild(renderAnomalyPill(doc, r));
+    if (r.error) {
+      const errBox = el(doc, 'div', 'd-err-box');
+      errBox.appendChild(el(doc, 'span', '', String(r.error).slice(0, 220)));
+      const cpBtn = el(doc, 'button', 'd-icon-btn', L.copyErr);
+      cpBtn.type = 'button';
+      cpBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        try {
+          handlers.onCopyError?.(String(r.error));
+          cpBtn.textContent = L.copied;
+          setTimeout(() => { cpBtn.textContent = L.copyErr; }, 1200);
+        } catch {}
+      });
+      errBox.appendChild(cpBtn);
+      stTd.appendChild(errBox);
+    }
+    tr.appendChild(stTd);
+    return tr;
+  }
+
+  function formatLoadText(tpl, n, total) {
+    return String(tpl || 'Showing {n} / {total}').replace('{n}', String(n)).replace('{total}', String(total));
+  }
+
+  function updateLoadFooter(doc, footerEl, loaded, total, loadingMore, handlers, L) {
+    if (!footerEl) return;
+    while (footerEl.firstChild) footerEl.removeChild(footerEl.firstChild);
+    const hasMore = total > loaded;
+    const infoTxt = hasMore
+      ? formatLoadText(L.loadedCount || 'Showing {n} / {total}', loaded, total)
+      : formatLoadText(L.allLoaded || 'All {total} records loaded', loaded, total);
+    footerEl.appendChild(el(doc, 'span', 'd-card-sub', infoTxt));
+    if (hasMore) {
+      const btn = el(doc, 'button', 'd-icon-btn', loadingMore ? (L.loadingMore || 'Loading...') : (L.loadMore || 'Load More'));
+      btn.type = 'button';
+      btn.setAttribute('data-req-load-more', '1');
+      if (loadingMore) btn.disabled = true;
+      btn.addEventListener('click', () => handlers.onLoadMore?.());
+      footerEl.appendChild(btn);
+    }
+  }
+
   function renderRequestsView(doc, data, uiState, handlers, L) {
     const card = el(doc, 'div', 'd-card');
+    card.setAttribute('data-req-view', '1');
     const counts = data?.anomalyCounts || {};
     const items = Array.isArray(data?.items) ? data.items : [];
+    const total = Number.isFinite(data?.total) ? data.total : items.length;
 
     const bar = el(doc, 'div', 'd-filter-bar');
     const filterSeg = el(doc, 'div', 'd-seg');
     const filters = [
-      ['all', `${L.filterAll} (${data?.total ?? items.length})`],
+      ['all', `${L.filterAll} (${total})`],
       ['anomalies', `${L.filterAnom} (${counts.total || 0})`],
       ['cleared', `${L.filterCleared} (${counts.cleared || 0})`],
       ['dropped', `${L.filterDropped} (${counts.dropped || 0})`],
@@ -114,60 +187,21 @@
     tbl.appendChild(thead);
 
     const tbody = doc.createElement('tbody');
+    tbody.setAttribute('data-req-tbody', '1');
     for (const r of items) {
-      const tr = doc.createElement('tr');
-      tr.appendChild(el(doc, 'td', '', fmtTime(r.timestampMs)));
-
-      const srcTd = doc.createElement('td');
-      const srcPill = el(doc, 'span', 'd-pill', r.source === 'cli' ? 'CLI' : 'Desktop');
-      srcPill.setAttribute('data-tone', r.source === 'cli' ? 'purple' : 'cyan');
-      srcTd.appendChild(srcPill);
-      tr.appendChild(srcTd);
-
-      const modTd = doc.createElement('td');
-      modTd.appendChild(el(doc, 'div', '', r.model || 'unknown'));
-      if (r.conversationId) {
-        modTd.appendChild(el(doc, 'span', 'd-card-sub', String(r.conversationId).slice(0, 12)));
-      }
-      tr.appendChild(modTd);
-
-      tr.appendChild(
-        el(doc, 'td', 'd-num', `${fmtTok(r.inputTokens)} / ${fmtTok(r.cacheReadTokens)} / ${fmtTok(r.outputTokens)}`)
-      );
-      tr.appendChild(
-        el(doc, 'td', 'd-num', Number.isFinite(r.cacheHitPercent) ? `${r.cacheHitPercent.toFixed(1)}%` : '—')
-      );
-      const tpsTxt = Number.isFinite(r.tps) ? `${r.tps.toFixed(1)}/s` : '—';
-      const ttftTxt = Number.isFinite(r.ttftMs) ? `${(r.ttftMs / 1000).toFixed(2)}s` : '—';
-      tr.appendChild(el(doc, 'td', 'd-num', `${tpsTxt} · ${ttftTxt}`));
-
-      const stTd = doc.createElement('td');
-      stTd.appendChild(renderAnomalyPill(doc, r));
-      if (r.error) {
-        const errBox = el(doc, 'div', 'd-err-box');
-        errBox.appendChild(el(doc, 'span', '', String(r.error).slice(0, 220)));
-        const cpBtn = el(doc, 'button', 'd-icon-btn', L.copyErr);
-        cpBtn.type = 'button';
-        cpBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          try {
-            handlers.onCopyError?.(String(r.error));
-            cpBtn.textContent = L.copied;
-            setTimeout(() => { cpBtn.textContent = L.copyErr; }, 1200);
-          } catch {}
-        });
-        errBox.appendChild(cpBtn);
-        stTd.appendChild(errBox);
-      }
-      tr.appendChild(stTd);
-      tbody.appendChild(tr);
+      tbody.appendChild(createRequestRow(doc, r, handlers, L));
     }
 
     tbl.appendChild(tbody);
     wrap.appendChild(tbl);
     card.appendChild(wrap);
+
+    const foot = el(doc, 'div', 'd-load-more');
+    foot.setAttribute('data-req-footer', '1');
+    updateLoadFooter(doc, foot, items.length, total, Boolean(uiState.reqLoadingMore), handlers, L);
+    card.appendChild(foot);
     return card;
   }
 
-  return { renderRequestsView, renderAnomalyPill };
+  return { renderRequestsView, renderAnomalyPill, createRequestRow, updateLoadFooter };
 });

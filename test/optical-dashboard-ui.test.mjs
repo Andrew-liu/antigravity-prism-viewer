@@ -84,6 +84,8 @@ test('Ch17 optical dashboard mounts nav entry, aligns numeric table headers, swi
   assert.equal(/:has\s*\(/.test(cssMod.DASHBOARD_CSS), false, 'dashboard CSS must contain 0 :has()');
   assert.equal(/[^\x00-\x7F]/.test(cssMod.DASHBOARD_CSS), false, 'dashboard CSS must be 100% ASCII');
   assert.ok(cssMod.DASHBOARD_CSS.includes('.d-table th.d-num'), 'numeric table headers must match td right alignment');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('.d-tabs{flex:0 0 auto'), 'tab bar must set flex:0 0 auto so tall tables never squish it');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('.d-body{flex:1 1 0%;min-height:0'), 'dashboard body must set min-height:0 for flex scrolling');
   assert.equal(cssMod.DASHBOARD_CSS.includes('.d-drawer'), false, 'redundant sidebar drawer CSS must be removed');
 
   const doc = {};

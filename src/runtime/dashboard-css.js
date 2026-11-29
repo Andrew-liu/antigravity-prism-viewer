@@ -20,7 +20,7 @@
     ':host([data-perf="performance"]) .d-backdrop,:host([data-motion="off"]) .d-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}',
     '@keyframes dFadeIn{from{opacity:0}to{opacity:1}}',
     '.d-shell{width:min(1320px,100%);height:min(880px,100%);background:var(--d-panel);color:var(--d-fg);border:1px solid var(--d-bd);border-radius:16px;box-shadow:var(--d-shadow);display:flex;flex-direction:column;overflow:hidden}',
-    '.d-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid var(--d-bd);flex-wrap:wrap}',
+    '.d-header{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid var(--d-bd);flex-wrap:wrap}',
     '.d-brand{display:flex;align-items:center;gap:10px}',
     '.d-brand-title{font-size:15px;font-weight:700;letter-spacing:-0.02em}',
     '.d-brand-sub{font-size:11px;color:var(--d-muted);padding:2px 8px;border-radius:999px;border:1px solid var(--d-bd)}',
@@ -31,12 +31,12 @@
     '.d-seg-btn[aria-pressed="true"],.d-seg-btn[aria-selected="true"]{background:var(--d-accent-soft);color:var(--d-accent)}',
     '.d-icon-btn{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--d-bd);background:var(--d-card);color:var(--d-fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}',
     '.d-icon-btn:hover{border-color:var(--d-bd2);background:var(--d-card-hv)}',
-    '.d-tabs{display:flex;align-items:center;gap:4px;padding:8px 18px 0;border-bottom:1px solid var(--d-bd);overflow-x:auto}',
-    '.d-tab{height:34px;padding:0 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--d-muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}',
+    '.d-tabs{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:6px 18px 0;border-bottom:1px solid var(--d-bd);overflow-x:auto;overflow-y:hidden}',
+    '.d-tab{flex:0 0 auto;height:36px;padding:0 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--d-muted);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}',
     '.d-tab:hover{color:var(--d-fg)}',
     '.d-tab[aria-selected="true"]{color:var(--d-accent);border-bottom-color:var(--d-accent)}',
     '.d-tab-badge{font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(248,113,113,0.18);color:var(--d-err);font-weight:700}',
-    '.d-body{flex:1 1 auto;overflow:auto;padding:16px 18px 22px;display:flex;flex-direction:column;gap:14px}',
+    '.d-body{flex:1 1 0%;min-height:0;overflow:auto;padding:16px 18px 22px;display:flex;flex-direction:column;gap:14px}',
     // KPI & Quota cards
     '.d-kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}',
     '@media (max-width:960px){.d-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}',
@@ -67,6 +67,7 @@
     '.d-table td{padding:8px 10px;border-bottom:1px solid var(--d-bd);vertical-align:middle;white-space:nowrap}',
     '.d-table tr:hover td{background:var(--d-card-hv)}',
     '.d-table th.d-num,.d-table td.d-num,.d-num{text-align:right}',
+    '.d-table th.d-num+th:not(.d-num),.d-table td.d-num+td:not(.d-num){padding-left:20px}',
     '.d-table td .d-pill+.d-pill{margin-left:4px}',
     '.d-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;border:1px solid var(--d-bd)}',
     '.d-pill[data-tone="ok"]{color:var(--d-ok);border-color:color-mix(in srgb,var(--d-ok) 36%,transparent);background:color-mix(in srgb,var(--d-ok) 12%,transparent)}',
@@ -79,6 +80,7 @@
     '.d-search:focus{border-color:var(--d-accent)}',
     '.d-err-box{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--d-err) 10%,transparent);border:1px solid color-mix(in srgb,var(--d-err) 30%,transparent);font-family:ui-monospace,Consolas,monospace;font-size:11px;white-space:pre-wrap;word-break:break-word;max-width:460px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}',
     '.d-empty{padding:28px 16px;text-align:center;color:var(--d-muted);font-size:12.5px}',
+    '.d-load-more{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--d-bd);flex-wrap:wrap}',
   ].join('\n');
 
   const LABELS = Object.freeze({
@@ -152,6 +154,10 @@
       less: '低',
       more: '高',
       navBtn: '用量统计大盘',
+      loadedCount: '已加载 {n} / {total} 条',
+      loadMore: '加载更多',
+      loadingMore: '正在加载后续记录…',
+      allLoaded: '已加载全部 {total} 条记录',
     },
     'zh-TW': {
       title: '光學用量統計大盤',
@@ -223,6 +229,10 @@
       less: '低',
       more: '高',
       navBtn: '用量統計大盤',
+      loadedCount: '已載入 {n} / {total} 筆',
+      loadMore: '載入更多',
+      loadingMore: '正在載入後續紀錄…',
+      allLoaded: '已載入全部 {total} 筆紀錄',
     },
     en: {
       title: 'Optical Usage Dashboard',
@@ -294,6 +304,10 @@
       less: 'Less',
       more: 'More',
       navBtn: 'Usage Dashboard',
+      loadedCount: 'Showing {n} of {total}',
+      loadMore: 'Load More',
+      loadingMore: 'Loading more records…',
+      allLoaded: 'All {total} records loaded',
     },
   });
 
