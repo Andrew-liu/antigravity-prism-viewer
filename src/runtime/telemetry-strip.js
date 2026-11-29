@@ -57,10 +57,10 @@
 
   function computeAdaptiveDensity(widthPx, pref = 'auto') {
     if (pref === 'full' || pref === 'compact' || pref === 'icons' || pref === 'minimal') return pref;
-    if (!Number.isFinite(widthPx) || widthPx <= 0) return 'full';
-    if (widthPx >= 540) return 'full';
-    if (widthPx >= 410) return 'compact';
-    if (widthPx >= 290) return 'icons';
+    if (!Number.isFinite(widthPx) || widthPx <= 0) return 'compact';
+    if (widthPx >= 860) return 'full';
+    if (widthPx >= 440) return 'compact';
+    if (widthPx >= 300) return 'icons';
     return 'minimal';
   }
 
@@ -596,20 +596,33 @@
       if (!hostEl) return false;
       if (hostEl.isConnected) return true;
 
-      const anchor =
-        D.querySelector?.('[data-testid="model-selector-trigger"]') ||
-        D.querySelector?.('.agy-composer-footer') ||
-        D.querySelector?.('[data-testid="agent-input-box"]');
-      if (!anchor || !anchor.parentElement) return false;
+      const footer = D.querySelector?.('.agy-composer-footer') || null;
+      const modelBtn = D.querySelector?.('[data-testid="model-selector-trigger"]') || null;
+      const anchor = footer || modelBtn || D.querySelector?.('[data-testid="agent-input-box"]');
+      if (!anchor) return false;
 
-      const targetParent = anchor.matches?.('[data-testid="model-selector-trigger"]') ? anchor.parentElement : anchor;
-      if (anchor.matches?.('[data-testid="model-selector-trigger"]') && anchor.nextSibling) {
-        targetParent.insertBefore(hostEl, anchor.nextSibling);
+      let targetParent = null;
+      if (footer) {
+        targetParent = footer;
+        const rightGroup = footer.children && footer.children.length >= 2 ? footer.children[footer.children.length - 1] : null;
+        if (rightGroup && rightGroup !== hostEl) footer.insertBefore(hostEl, rightGroup);
+        else footer.appendChild(hostEl);
+      } else if (modelBtn && modelBtn.parentElement) {
+        targetParent = modelBtn.parentElement;
+        if (modelBtn.nextSibling) targetParent.insertBefore(hostEl, modelBtn.nextSibling);
+        else targetParent.appendChild(hostEl);
       } else {
+        targetParent = anchor;
         targetParent.appendChild(hostEl);
       }
 
-      if (typeof W?.ResizeObserver === 'function') {
+      const measureEl = footer || anchor.closest?.('.surface-composer-card') || targetParent;
+      try {
+        const initW = measureEl?.getBoundingClientRect?.().width;
+        if (Number.isFinite(initW) && initW > 0) footerWidth = initW;
+      } catch {}
+
+      if (typeof W?.ResizeObserver === 'function' && measureEl) {
         try {
           footerRo?.disconnect?.();
           footerRo = new W.ResizeObserver((entries) => {
@@ -619,7 +632,7 @@
               applyThemeAndColors();
             }
           });
-          footerRo.observe(targetParent);
+          footerRo.observe(measureEl);
         } catch {}
       }
       applyThemeAndColors();
