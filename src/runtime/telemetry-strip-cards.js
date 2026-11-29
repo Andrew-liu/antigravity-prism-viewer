@@ -223,12 +223,28 @@
       hd.appendChild(badge);
       card.appendChild(hd);
 
-      const grid = el(doc, 'div', 'ag-kv-grid');
-      addKv(doc, grid, L.throughput, Number.isFinite(state.tps) ? `${state.tps.toFixed(1)} tok/s` : '—');
-      addKv(doc, grid, L.latestRate, Number.isFinite(state.latestTps) ? `${state.latestTps.toFixed(1)} tok/s` : '—');
-      addKv(doc, grid, L.ttft, Number.isFinite(state.ttftSec) ? `${state.ttftSec.toFixed(2)}s` : '—');
-      addKv(doc, grid, L.totalTok, fmtTok(state.totalTokens));
-      card.appendChild(grid);
+      const hero = el(doc, 'div', 'ag-hero');
+      const hMain = el(doc, 'div', 'ag-hero-main');
+      hMain.appendChild(el(doc, 'span', 'ag-hero-val', Number.isFinite(state.tps) ? state.tps.toFixed(1) : fmtTok(state.totalTokens)));
+      hMain.appendChild(el(doc, 'span', 'ag-hero-unit', Number.isFinite(state.tps) ? 'tok/s' : 'tokens'));
+      const hSide = el(doc, 'div', 'ag-hero-side');
+      hSide.appendChild(el(doc, 'span', '', L.totalTok));
+      hSide.appendChild(el(doc, 'strong', '', fmtTok(state.totalTokens)));
+      hero.appendChild(hMain);
+      hero.appendChild(hSide);
+      card.appendChild(hero);
+
+      const stats = el(doc, 'div', 'ag-stat-pills');
+      for (const [lbl, val] of [
+        [L.latestRate, Number.isFinite(state.latestTps) ? `${state.latestTps.toFixed(1)} tok/s` : '—'],
+        [L.ttft, Number.isFinite(state.ttftSec) ? `${state.ttftSec.toFixed(2)}s` : '—'],
+      ]) {
+        const box = el(doc, 'div', 'ag-stat-box');
+        box.appendChild(el(doc, 'span', 'ag-stat-lbl', lbl));
+        box.appendChild(el(doc, 'span', 'ag-stat-num', val));
+        stats.appendChild(box);
+      }
+      card.appendChild(stats);
 
       const foot = el(doc, 'div', 'ag-card-actions');
       foot.appendChild(mkActionBtn(doc, L.openDash, () => actions.openDashboard('overview'), true));
@@ -243,7 +259,7 @@
       title.appendChild(svgIcon(doc, 'cache'));
       title.appendChild(el(doc, 'span', '', L.cacheTitle));
       const hitStr = Number.isFinite(state.cacheHitPct) ? `${state.cacheHitPct.toFixed(1)}%` : '—';
-      const badge = el(doc, 'span', 'ag-card-badge', hitStr);
+      const badge = el(doc, 'span', 'ag-card-badge', Number.isFinite(state.cacheHitPct) ? (state.cacheHitPct >= 60 ? L.healthy : state.cacheHitPct >= 25 ? L.tight : L.low) : '—');
       if (Number.isFinite(state.cacheHitPct)) {
         badge.setAttribute('data-tone', state.cacheHitPct >= 60 ? 'ok' : state.cacheHitPct >= 25 ? 'warn' : 'err');
       }
@@ -251,15 +267,30 @@
       hd.appendChild(badge);
       card.appendChild(hd);
 
+      const hero = el(doc, 'div', 'ag-hero');
+      const hMain = el(doc, 'div', 'ag-hero-main');
+      hMain.appendChild(el(doc, 'span', 'ag-hero-val', hitStr));
+      hMain.appendChild(el(doc, 'span', 'ag-hero-unit', L.hitRate));
+      const hSide = el(doc, 'div', 'ag-hero-side');
+      hSide.appendChild(el(doc, 'span', '', L.cacheRead));
+      hSide.appendChild(el(doc, 'strong', '', fmtTok(state.cacheReadTokens)));
+      hero.appendChild(hMain);
+      hero.appendChild(hSide);
+      card.appendChild(hero);
+
+      const pctHit = Math.max(0, Math.min(100, Number(state.cacheHitPct) || 0));
       const track = el(doc, 'div', 'ag-bar-track');
-      const fill = el(doc, 'div', 'ag-bar-seg');
-      fill.style.width = `${Math.max(0, Math.min(100, Number(state.cacheHitPct) || 0))}%`;
-      fill.style.background = 'var(--ag-c-cache)';
-      track.appendChild(fill);
+      const fillHit = el(doc, 'div', 'ag-bar-seg');
+      fillHit.style.width = `${pctHit}%`;
+      fillHit.style.background = 'var(--ag-c-cache)';
+      const fillMiss = el(doc, 'div', 'ag-bar-seg');
+      fillMiss.style.width = `${Math.max(0, 100 - pctHit)}%`;
+      fillMiss.style.background = 'rgba(148,163,184,0.34)';
+      track.appendChild(fillHit);
+      track.appendChild(fillMiss);
       card.appendChild(track);
 
       const grid = el(doc, 'div', 'ag-kv-grid');
-      addKv(doc, grid, L.hitRate, hitStr);
       addKv(doc, grid, L.cacheRead, fmtTok(state.cacheReadTokens));
       addKv(doc, grid, L.uncachedIn, fmtTok(state.inputTokens));
       if (state.subagentCount > 0) {
@@ -288,10 +319,22 @@
       hd.appendChild(badge);
       card.appendChild(hd);
 
+      const maxTok = Math.max(1, state.maxTokens || 200000);
+      const freeTok = Math.max(0, maxTok - (state.usedTokens || 0));
+      const hero = el(doc, 'div', 'ag-hero');
+      const hMain = el(doc, 'div', 'ag-hero-main');
+      hMain.appendChild(el(doc, 'span', 'ag-hero-val', `${pct}%`));
+      hMain.appendChild(el(doc, 'span', 'ag-hero-unit', `${fmtTok(state.usedTokens)} / ${fmtTok(maxTok)}`));
+      const hSide = el(doc, 'div', 'ag-hero-side');
+      hSide.appendChild(el(doc, 'span', '', L.ctxFree));
+      hSide.appendChild(el(doc, 'strong', '', fmtTok(freeTok)));
+      hero.appendChild(hMain);
+      hero.appendChild(hSide);
+      card.appendChild(hero);
+
       const cats = Array.isArray(state.categories) && state.categories.length > 0
         ? state.categories.slice(0, 8)
         : [{ label: L.ctxUsed, tokens: state.usedTokens || 0 }];
-      const maxTok = Math.max(1, state.maxTokens || 200000);
 
       const track = el(doc, 'div', 'ag-bar-track');
       cats.forEach((c, idx) => {
@@ -316,11 +359,6 @@
         list.appendChild(row);
       });
       card.appendChild(list);
-
-      const grid = el(doc, 'div', 'ag-kv-grid');
-      addKv(doc, grid, L.ctxUsed, `${fmtTok(state.usedTokens)} / ${fmtTok(state.maxTokens)}`);
-      addKv(doc, grid, L.activeModel, state.model || '—');
-      card.appendChild(grid);
 
       const foot = el(doc, 'div', 'ag-card-actions');
       if (pct >= 80 && typeof actions.insertCompact === 'function') {

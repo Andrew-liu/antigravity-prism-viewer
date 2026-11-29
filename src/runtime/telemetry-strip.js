@@ -547,42 +547,6 @@
         bar.appendChild(btn);
       }
 
-      // Utility pill: 4-color Light/Dark customizer
-      const colBtn = D.createElement('button');
-      colBtn.type = 'button';
-      colBtn.className = 'ag-pill ag-pill-util';
-      colBtn.setAttribute('data-pill', 'colors');
-      colBtn.setAttribute('aria-expanded', 'false');
-      colBtn.title = 'Customize 4-Icon Colors (Light / Dark)';
-      const dots = D.createElement('span');
-      dots.className = 'ag-dot-strip';
-      for (let i = 0; i < 4; i++) dots.appendChild(D.createElement('i'));
-      colBtn.appendChild(dots);
-      colBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (activeCard === 'colors') closeCard();
-        else openCard('colors', true);
-      });
-      pills.colors = colBtn;
-      bar.appendChild(colBtn);
-
-      // Utility pill: Fullscreen Optical Dashboard shortcut
-      const dashBtn = D.createElement('button');
-      dashBtn.type = 'button';
-      dashBtn.className = 'ag-pill ag-pill-util';
-      dashBtn.setAttribute('data-pill', 'dashboard');
-      dashBtn.title = 'Open Optical Usage Dashboard';
-      const dIco = D.createElement('span');
-      dIco.className = 'ag-pill-ico';
-      dIco.appendChild(cardsMod.svgIcon(D, 'dashboard'));
-      dashBtn.appendChild(dIco);
-      dashBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        actions.openDashboard('overview');
-      });
-      pills.dashboard = dashBtn;
-      bar.appendChild(dashBtn);
-
       const slot = D.createElement('div');
       slot.className = 'ag-card-slot';
       sr.appendChild(bar);

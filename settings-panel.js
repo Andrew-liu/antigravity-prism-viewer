@@ -129,6 +129,27 @@
       `${S} .ag-prism-wp-slider-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted-foreground);}`,
       `${S} .ag-prism-wp-slider-val{font-family:var(--ag-cs-mono-stack,ui-monospace,monospace);font-size:11px;font-variant-numeric:tabular-nums;color:var(--foreground);font-weight:500;padding:1px 6px;border-radius:5px;background:var(--ag-cs-pill-bg,rgba(128,128,128,0.10));border:1px solid var(--ag-cs-border-1,rgba(128,128,128,0.18));}`,
       `${S} .ag-prism-wp-range{width:100%;margin:0;accent-color:var(--primary,#669DF6);cursor:pointer;height:18px;}`,
+      `${S} .ag-cs-bc-box{margin:2px 15px 12px;padding:11px 12px;border-radius:10px;border:1px solid var(--ag-cs-border-1);background:color-mix(in srgb,var(--background) 34%,var(--_tb));display:flex;flex-direction:column;gap:9px;}`,
+      `${S} .ag-cs-bc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}`,
+      `${S} .ag-cs-bc-title{font-size:12px;font-weight:600;color:var(--foreground);}`,
+      `${S} .ag-cs-bc-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}`,
+      `@media (max-width:560px){${S} .ag-cs-bc-compare{grid-template-columns:1fr;}}`,
+      `${S} .ag-cs-bc-prev{padding:8px 9px;border-radius:8px;border:1px solid var(--ag-cs-border-1);display:flex;flex-direction:column;gap:6px;}`,
+      `${S} .ag-cs-bc-prev[data-mode="light"]{background:#F8FAFC;color:#0F172A;border-color:rgba(15,23,42,.14);}`,
+      `${S} .ag-cs-bc-prev[data-mode="dark"]{background:#0F131D;color:#EEF1F7;border-color:rgba(148,163,184,.24);}`,
+      `${S} .ag-cs-bc-prev-lbl{font-size:10px;font-weight:700;opacity:.72;letter-spacing:.03em;text-transform:uppercase;}`,
+      `${S} .ag-cs-bc-prev-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}`,
+      `${S} .ag-cs-bc-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;}`,
+      `${S} .ag-cs-bc-prev[data-mode="light"] .ag-cs-bc-chip{background:rgba(15,23,42,.06);}`,
+      `${S} .ag-cs-bc-prev[data-mode="dark"] .ag-cs-bc-chip{background:rgba(255,255,255,.08);}`,
+      `${S} .ag-cs-bc-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;}`,
+      `${S} .ag-cs-bc-grid{display:grid;grid-template-columns:minmax(72px,1fr) auto auto;gap:6px 10px;align-items:center;}`,
+      `${S} .ag-cs-bc-th{font-size:10px;font-weight:700;color:var(--muted-foreground);text-transform:uppercase;}`,
+      `${S} .ag-cs-bc-item{font-size:12px;font-weight:500;color:var(--foreground);}`,
+      `${S} .ag-cs-bc-pick{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border-radius:6px;border:1px solid var(--ag-cs-border-1);background:var(--ag-cs-pill-bg);cursor:pointer;}`,
+      `${S} .ag-cs-bc-pick input[type="color"]{width:18px;height:18px;padding:0;border:0;background:transparent;cursor:pointer;}`,
+      `${S} .ag-cs-bc-hex{font-family:var(--ag-cs-mono-stack);font-size:10.5px;color:var(--muted-foreground);}`,
+      `${S} .ag-cs-bc-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}`,
     ].join('\n');
   })();
 
@@ -1767,6 +1788,20 @@
         const dasText = isLightTheme && u.darkAuraHintLight ? u.darkAuraHintLight : u.setDarkAuraStyleDesc || '';
         if (dasDescEl[K_TC] !== dasText) dasDescEl[K_TC] = dasText;
       }
+      const bcBoxEl = qs(rootEl, '[data-ag-cs-bar-colors="1"]');
+      if (bcBoxEl) {
+        qa(bcBoxEl, 'input[data-ag-bc-input]').forEach((inp) => {
+          const ck = ga(inp, 'data-ag-bc-input');
+          if (!ck) return;
+          const v = String(effVal(ck, l) || '').toUpperCase();
+          if (!HEX_COLOR_RE.test(v)) return;
+          if (inp.value?.toUpperCase() !== v) inp.value = v;
+          const hx = qs(bcBoxEl, `[data-ag-bc-hex="${ck}"]`);
+          if (hx && hx[K_TC] !== v) hx[K_TC] = v;
+          const pv = qs(bcBoxEl, `[data-ag-bc-preview="${ck}"]`);
+          if (pv?.style && pv.style.color !== v) pv.style.color = v;
+        });
+      }
       const mRosterEl = qs(rootEl, '[data-ag-mascot-roster="1"]');
       if (mRosterEl) {
         const mCur = effVal('mascot', l);
@@ -2275,6 +2310,96 @@
               });
               ap(rosterBox, leftMeta, openStageBtn);
               ap(row, rosterBox);
+            }
+            if (r.key === 'telemetryDensity') {
+              const BC_UI = {
+                'zh-CN': { title: '底部四项图标配色（浅 / 深色对照）', light: '浅色模式', dark: '深色模式', item: '图标项', reset: '恢复默认配色', token: 'Token', cache: '缓存', context: '上下文', quota: '5h 额度' },
+                'zh-TW': { title: '底部四項圖示配色（淺 / 深色對照）', light: '淺色模式', dark: '深色模式', item: '圖示項', reset: '恢復預設配色', token: 'Token', cache: '快取', context: '上下文', quota: '5h 額度' },
+                en: { title: '4-Icon Bar Colors (Light / Dark)', light: 'Light Mode', dark: 'Dark Mode', item: 'Metric', reset: 'Reset Defaults', token: 'Token', cache: 'Cache', context: 'Context', quota: '5h Quota' },
+              };
+              const bcL = BC_UI[lang] || (String(lang || '').startsWith('zh-TW') ? BC_UI['zh-TW'] : String(lang || '').startsWith('zh') ? BC_UI['zh-CN'] : BC_UI.en);
+              const BC_ITEMS = [
+                ['token', bcL.token, 'barColorLightToken', 'barColorDarkToken', '#2563EB', '#60A5FA'],
+                ['cache', bcL.cache, 'barColorLightCache', 'barColorDarkCache', '#059669', '#34D399'],
+                ['context', bcL.context, 'barColorLightContext', 'barColorDarkContext', '#7C3AED', '#A78BFA'],
+                ['quota', bcL.quota, 'barColorLightQuota', 'barColorDarkQuota', '#D97706', '#FBBF24'],
+              ];
+              const BC_PRESETS = [
+                ['Prism', { barColorLightToken: '#2563EB', barColorLightCache: '#059669', barColorLightContext: '#7C3AED', barColorLightQuota: '#D97706', barColorDarkToken: '#60A5FA', barColorDarkCache: '#34D399', barColorDarkContext: '#A78BFA', barColorDarkQuota: '#FBBF24' }],
+                ['Ocean', { barColorLightToken: '#0284C7', barColorLightCache: '#059669', barColorLightContext: '#4F46E5', barColorLightQuota: '#0891B2', barColorDarkToken: '#38BDF8', barColorDarkCache: '#34D399', barColorDarkContext: '#818CF8', barColorDarkQuota: '#22D3EE' }],
+                ['Amber', { barColorLightToken: '#B45309', barColorLightCache: '#0F766E', barColorLightContext: '#9333EA', barColorLightQuota: '#C2410C', barColorDarkToken: '#F59E0B', barColorDarkCache: '#2DD4BF', barColorDarkContext: '#D8B4FE', barColorDarkQuota: '#FB923C' }],
+                ['Mono', { barColorLightToken: '#334155', barColorLightCache: '#475569', barColorLightContext: '#1E293B', barColorLightQuota: '#64748B', barColorDarkToken: '#E2E8F0', barColorDarkCache: '#CBD5E1', barColorDarkContext: '#94A3B8', barColorDarkQuota: '#F8FAFC' }],
+              ];
+              const bcBox = mkEl('div', 'ag-cs-bc-box');
+              sa(bcBox, 'data-ag-cs-bar-colors', '1');
+              const resetBcBtn = mkB('ag-cs-thought-btn', bcL.reset, 'data-ag-cs-bc-reset', '1');
+              ap(bcBox, ap(mkEl('div', 'ag-cs-bc-head'), mkEl('span', 'ag-cs-bc-title', bcL.title), resetBcBtn));
+
+              const cmp = mkEl('div', 'ag-cs-bc-compare');
+              for (const mode of ['light', 'dark']) {
+                const pv = mkEl('div', 'ag-cs-bc-prev');
+                sa(pv, 'data-mode', mode);
+                ap(pv, mkEl('span', 'ag-cs-bc-prev-lbl', mode === 'light' ? bcL.light : bcL.dark));
+                const pvRow = mkEl('div', 'ag-cs-bc-prev-row');
+                for (const [id, lbl, lk, dk, ld, dd] of BC_ITEMS) {
+                  const cfgKey = mode === 'light' ? lk : dk;
+                  const hex = String(effVal(cfgKey, lang) || (mode === 'light' ? ld : dd)).toUpperCase();
+                  const chip = mkEl('span', 'ag-cs-bc-chip');
+                  sa(chip, 'data-ag-bc-preview', cfgKey);
+                  if (chip.style) chip.style.color = hex;
+                  ap(chip, mkEl('span', 'ag-cs-bc-dot'), mkEl('span', '', lbl));
+                  ap(pvRow, chip);
+                }
+                ap(pv, pvRow);
+                ap(cmp, pv);
+              }
+              ap(bcBox, cmp);
+
+              const grid = mkEl('div', 'ag-cs-bc-grid');
+              ap(grid, mkEl('span', 'ag-cs-bc-th', bcL.item), mkEl('span', 'ag-cs-bc-th', bcL.light), mkEl('span', 'ag-cs-bc-th', bcL.dark));
+              for (const [, lbl, lk, dk, ld, dd] of BC_ITEMS) {
+                ap(grid, mkEl('span', 'ag-cs-bc-item', lbl));
+                for (const [cfgKey, defHex] of [[lk, ld], [dk, dd]]) {
+                  const curHex = String(effVal(cfgKey, lang) || defHex).toUpperCase();
+                  const pickLbl = mkEl('label', 'ag-cs-bc-pick');
+                  const inp = mkEl('input');
+                  inp.type = 'color';
+                  inp.value = curHex;
+                  sa(inp, 'data-ag-bc-input', cfgKey);
+                  const hexTxt = mkEl('span', 'ag-cs-bc-hex', curHex);
+                  sa(hexTxt, 'data-ag-bc-hex', cfgKey);
+                  on(inp, 'input', (ev) => {
+                    if (ev && typeof ev === 'object' && handledGroupClicks) handledGroupClicks.add(ev);
+                    const nextHex = String(inp.value || defHex).toUpperCase();
+                    if (!HEX_COLOR_RE.test(nextHex)) return;
+                    hexTxt[K_TC] = nextHex;
+                    const pvChip = qs(bcBox, `[data-ag-bc-preview="${cfgKey}"]`);
+                    if (pvChip?.style) pvChip.style.color = nextHex;
+                    saveSetting(cfgKey, nextHex);
+                  });
+                  ap(pickLbl, inp, hexTxt);
+                  ap(grid, pickLbl);
+                }
+              }
+              ap(bcBox, grid);
+
+              const pRow = mkEl('div', 'ag-cs-bc-presets');
+              for (const [pname, pPatch] of BC_PRESETS) {
+                const pb = mkB('ag-cs-thought-prof-chip', pname, 'data-ag-bc-preset', pname.toLowerCase());
+                onClk(pb, () => {
+                  applyBatch({ ...pPatch });
+                  const lNow = getLang();
+                  runGuardedMut(() => syncRootState(sec, lNow, uiText(lNow)));
+                });
+                ap(pRow, pb);
+              }
+              onClk(resetBcBtn, () => {
+                applyBatch({ ...BC_PRESETS[0][1] });
+                const lNow = getLang();
+                runGuardedMut(() => syncRootState(sec, lNow, uiText(lNow)));
+              });
+              ap(bcBox, pRow);
+              ap(row, bcBox);
             }
             return row;
           };

@@ -181,7 +181,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
       'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
     ],
-    files: ['src/runtime/telemetry-strip-css.js', 'src/runtime/telemetry-strip-cards.js', 'src/runtime/telemetry-strip.js'],
+    files: ['src/runtime/telemetry-strip-css.js', 'src/runtime/telemetry-strip-cards.js', 'src/runtime/telemetry-strip.js', 'src/runtime/composer-beam.js'],
     mountGlobal: '__agPrismTelemetry', respectSkippedByLiveCfg: true, budgetBytes: 128 * 1024,
     probeLines: [
       'hasTelemetry: Boolean(window.__agPrismTelemetry || globalThis.__agPrismTelemetry)',

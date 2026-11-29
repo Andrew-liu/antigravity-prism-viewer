@@ -746,6 +746,37 @@ safe(() => (onOffMode('omniModule') === 'off' ? omni?.destroy?.() : omni?.sync?.
 }
 
 const markRim = () => prismRimCtl.markDirty(), invRim = () => { prismRimCtl.invalidateMetrics?.(); markRim(); };
+let lastTboSig = '';
+const toHexRgb = (s) => {
+const t = String(s || '').trim();
+if (/^#[0-9a-fA-F]{6}$/.test(t)) return t.toUpperCase();
+const m = t.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+if (!m) return '';
+const h = (n) => Math.max(0, Math.min(255, Number(n) | 0)).toString(16).padStart(2, '0');
+return `#${h(m[1])}${h(m[2])}${h(m[3])}`.toUpperCase();
+};
+const syncNativeTitleBarOverlay = (dark, palette, lightPreset) => {
+const setTbo = W?.electronNative?.setTitleBarOverlay;
+if (!isFn(setTbo)) return;
+const applyOnce = () => {
+if (destroyed) return;
+const bar = qs(D, '[data-testid="title-menu-bar"]');
+const cs = W.getComputedStyle;
+let bgHex = bar && isFn(cs) ? toHexRgb(cs(bar)?.backgroundColor) : '';
+let fgHex = isFn(cs) ? toHexRgb(cs(de())?.getPropertyValue('--foreground')) : '';
+if (!bgHex) {
+if (dark) bgHex = palette === 'warm' ? '#10100F' : '#09090B';
+else bgHex = palette === 'warm' || lightPreset === 'alabaster' ? '#EBE6DC' : '#E8EEF6';
+}
+if (!fgHex) fgHex = dark ? '#F2F2F5' : (palette === 'warm' || lightPreset === 'alabaster' ? '#1C1814' : '#0F172A');
+const sig = `${bgHex}|${fgHex}`;
+if (sig === lastTboSig) return;
+lastTboSig = sig;
+safe(() => setTbo({ color: bgHex, symbolColor: fgHex, height: 30 }));
+};
+applyOnce();
+if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyOnce);
+};
 function applyRootAttrs(forceAbsorbed = false) {
 const html = de();
 if (!html) return;
@@ -787,7 +818,7 @@ if (prevMotion) { dirtyFlags.c = true; syncHostAnimatedIcons(null); streamChoreo
 }
 if (lang !== lastAppliedLang) { const prevLang = lastAppliedLang; lastAppliedLang = lang; if (prevLang) refreshOpenUiForLanguage(); }
 const themeKey = `${palette}|${lightPreset}|${dark ? 'd' : 'l'}|${getAccentTone()}|${getAmbientIntensitySetting()}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}`;
-if (themeKey !== lastThemeKey) { lastThemeKey = themeKey; refreshOptics(); safe(() => hostEnhancerCtl.onThemeChange?.()); }
+if (themeKey !== lastThemeKey) { lastThemeKey = themeKey; refreshOptics(); safe(() => hostEnhancerCtl.onThemeChange?.()); syncNativeTitleBarOverlay(dark, palette, lightPreset); }
 const metricsKey = `${lang}|${cfg.chatFont}|${cfg.chatFontCustom}|${getCodeFont()}|${cfg.codeFontCustom}|${isCodeLigaturesEnabled() ? 1 : 0}|${getCornerStyle()}|${isCompOn() ? 1 : 0}|${perfMode}`;
 if (metricsKey !== lastMetricsKey) { const hadPrev = lastMetricsKey !== ''; lastMetricsKey = metricsKey; if (hadPrev) { invRim(); smoothCaretCtl.bumpMetricsEpoch(); smoothCaretCtl.queue(false, true, true); } }
 });
@@ -2226,7 +2257,7 @@ modelInfo: latestPrimaryModelInfo ? { ...latestPrimaryModelInfo } : null, perf: 
 suppressEntryMotion(ms) { streamChoreoCtl.suppressEntryMotion?.(ms); },
 destroy() {
 teardownCore();
-for (const k of 'Telemetry,EffortSlider,Omni,HostI18n,Dashboard'.split(',')) safe(() => wMod('__agPrism' + k)?.destroy?.());
+for (const k of 'Telemetry,EffortSlider,Omni,HostI18n,Dashboard,ComposerBeam'.split(',')) safe(() => wMod('__agPrism' + k)?.destroy?.());
 safe(() => W.__agPrismInlineDiff?.unbindHooks?.());
 const sc = streamChoreoCtl;
 for (const [o, k] of [[sc, 'cancelDeferredHydration'], [sc, 'flushAllStreamArtifacts'], [0, restoreAllHostAnimatedIcons], [smoothCaretCtl, 'teardown'], [prismRimCtl, 'teardown'], [rippleCtl, 'unmount'], [convAuraCtl, 'unmount'], [sc, 'clearWorkedForAutoUnfoldAttrs'], [0, unmountCrab], [0, restoreHostTurbo]]) safe(() => (o ? o[k]() : k()));
