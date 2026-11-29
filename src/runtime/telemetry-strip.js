@@ -20,7 +20,7 @@
   const METRICS_RESOLVE = '__agPrismMetricsResolve';
   const HOVER_DELAY_MS = 250;
   const WARM_SWITCH_MS = 350;
-  const LEAVE_DELAY_MS = 140;
+  const LEAVE_DELAY_MS = 220;
   const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
   const COLOR_CFG_MAP = Object.freeze({
@@ -269,13 +269,17 @@
       },
     };
 
-    const openCard = (kind, pin = false) => {
+    let lastCardSig = '';
+
+    const openCard = (kind, pin = false, isRefresh = false) => {
       if (!cardSlot || !cardsMod) return;
       clearHoverTimers();
+      const sameOpen = isRefresh && activeCard === kind && Boolean(cardSlot.firstChild);
       activeCard = kind;
       pinnedCard = Boolean(pin);
       while (cardSlot.firstChild) cardSlot.removeChild(cardSlot.firstChild);
       const cardEl = cardsMod.renderDetailCard(D, kind, state, actions);
+      if (sameOpen) cardEl.setAttribute('data-refresh', '1');
       cardEl.addEventListener('pointerenter', () => {
         if (leaveTimer !== null) { clearTimeout(leaveTimer); leaveTimer = null; }
       });
@@ -291,10 +295,10 @@
         const vw = Number(W?.innerWidth) || 1280;
         const vh = Number(W?.innerHeight) || 800;
         if (rect && (rect.width > 0 || rect.top > 0)) {
-          const cardW = kind === 'colors' ? Math.min(412, vw - 24) : Math.min(336, vw - 24);
+          const cardW = kind === 'colors' ? Math.min(412, vw - 24) : Math.min(340, vw - 24);
           const centerX = rect.left + rect.width / 2;
           const leftPx = Math.max(12, Math.min(vw - cardW - 12, Math.round(centerX - cardW / 2)));
-          const bottomPx = Math.max(16, Math.round(vh - rect.top + 10));
+          const bottomPx = Math.max(16, Math.round(vh - rect.top + 8));
           cardEl.style.left = `${leftPx}px`;
           cardEl.style.right = 'auto';
           cardEl.style.bottom = `${bottomPx}px`;
@@ -307,15 +311,19 @@
 
     const scheduleHoverOpen = (kind) => {
       if (pinnedCard) return;
+      if (activeCard === kind && cardSlot?.firstChild) {
+        if (leaveTimer !== null) { clearTimeout(leaveTimer); leaveTimer = null; }
+        return;
+      }
       clearHoverTimers();
       const warm = activeCard !== null || Date.now() - lastCardClosedAt <= WARM_SWITCH_MS;
       if (warm) {
-        openCard(kind, false);
+        openCard(kind, false, false);
         return;
       }
       hoverTimer = setTimeout(() => {
         hoverTimer = null;
-        openCard(kind, false);
+        openCard(kind, false, false);
       }, HOVER_DELAY_MS);
     };
 
@@ -438,7 +446,13 @@
         applyQuotaFromActiveGroup();
       }
       renderPillTexts();
-      if (activeCard && activeCard !== 'colors') openCard(activeCard, pinnedCard);
+      if (activeCard && activeCard !== 'colors') {
+        const sig = `${activeCard}|${state.tps}|${state.latestTps}|${state.ttftSec}|${state.totalTokens}|${state.cacheHitPct}|${state.cacheReadTokens}|${state.usedTokens}|${state.maxTokens}|${state.fiveHourRemaining}|${state.weeklyRemaining}|${state.activeQuotaGroupId}`;
+        if (sig !== lastCardSig) {
+          lastCardSig = sig;
+          openCard(activeCard, pinnedCard, true);
+        }
+      }
     };
 
     const fetchMetricsOnce = () => {
