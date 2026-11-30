@@ -940,6 +940,9 @@ test('security-daemon 25: app_storage.json pending runInBackground marker recove
     });
     daemon._runUpdateCheckOnBoot = () => {};
     daemon.tick = async () => {};
+    // start() 会抢占 pidFile。默认是仓库根目录的 .daemon.pid，会与并行测试进程中以 ROOT_DIR 为 rootDir 的
+    // daemon 共用，让它们在 tick() 中判定已被接管而自行停止。改到本测试的临时目录。
+    daemon.pidFile = path.join(workDir, '.daemon.pid');
     daemon.start();
 
     const recovered = JSON.parse(fs.readFileSync(appStoragePath, 'utf8'));

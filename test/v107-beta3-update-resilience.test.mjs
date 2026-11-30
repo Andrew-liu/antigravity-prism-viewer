@@ -192,8 +192,8 @@ test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连�
     const fakeSessions = new Map();
 
     // 模拟真实宿主重启：每次重写 DevToolsActivePort 都把 mtime 明确错开 10 分钟。
-    // Linux/macOS CI 上两次同长度的快速覆写会落在同一个文件时间戳粒度内，
-    // mtime/size/ctime 签名完全相同，discoverActivePort 会命中缓存返回旧端口。
+    // 两次同长度的快速覆写可能落在同一个文件时间戳粒度内，mtime/size/ctime 签名相同时
+    // discoverActivePort 会命中缓存返回旧端口，这里显式错开以消除这个潜在抖动。
     const portFileBaseMs = Date.now() - 60 * 60 * 1000;
     const writePortFile = (port, seq) => {
       fs.writeFileSync(portFile, `${port}\n/devtools/browser/${seq}\n`, 'utf8');
@@ -218,6 +218,10 @@ test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连�
         },
       },
     });
+    // tick() 每轮都会校验 pidFile 属主。默认 pidFile 是仓库根目录的 .daemon.pid，全量测试多进程并行时
+    // 会被 security-daemon 25 的 start() 抢占，本 daemon 随即判定已被接管并自行停止（1 !== 2）。
+    // 指向本测试的临时目录，隔离跨进程共享状态。
+    daemon.pidFile = path.join(workDir, '.daemon.pid');
     daemon.running = true;
     daemon.cdp = {
       ...daemon.cdp,
