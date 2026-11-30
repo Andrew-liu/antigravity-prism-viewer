@@ -18,6 +18,7 @@ jobs:
     name: Architecture & Security Gates
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -27,6 +28,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+
+      # 扫描的是仓库内容，与操作系统无关，只在这里跑一次
+      - name: Secret & private-path hygiene gate
+        shell: bash
+        run: |
+          if git grep -nE '(^|[^A-Za-z0-9_-])(sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' -- . ':!test/'; then
+            echo "ERROR: Potential secret token detected in tracked source!"
+            exit 1
+          fi
 
       - name: Run architecture, security, budget & i18n gates
         run: npm run test:gates
@@ -39,10 +49,12 @@ jobs:
     needs: gates
     if: github.event.repository.private == false
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-26-intel]
+        # macos-26-intel 已移除：该 runner 偏慢，按真实时间卡阈值的测试频繁误报，还出现过失联卡死
+        os: [ubuntu-24.04, windows-latest]
         node: [22]
 
     steps:
@@ -53,14 +65,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-
-      - name: Secret & private-path hygiene gate
-        shell: bash
-        run: |
-          if git grep -nE '(^|[^A-Za-z0-9_-])(sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})' -- . ':!test/'; then
-            echo "ERROR: Potential secret token detected in tracked source!"
-            exit 1
-          fi
 
       - name: Run full test suite
         run: node scripts/run-tests.mjs --all
