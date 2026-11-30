@@ -182,6 +182,7 @@ test('盲区 2 (tools/install-plugin.cjs): --status 升级字段、中英文自�
 test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连与活跃窗口 0->N 恢复时立即复位 45 分钟快捷方式退避', async () => {
   const workDir = mkTempDir('ag-prism-b3-');
   const portFile = path.join(workDir, 'DevToolsActivePort');
+  let daemon = null;
   try {
     let activePort = 41001;
     let currentPages = [
@@ -190,9 +191,18 @@ test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连�
     let syncCalls = 0;
     const fakeSessions = new Map();
 
-    fs.writeFileSync(portFile, `${activePort}\n/devtools/browser/1\n`, 'utf8');
+    // 模拟真实宿主重启：每次重写 DevToolsActivePort 都把 mtime 明确错开 10 分钟。
+    // Linux/macOS CI 上两次同长度的快速覆写会落在同一个文件时间戳粒度内，
+    // mtime/size/ctime 签名完全相同，discoverActivePort 会命中缓存返回旧端口。
+    const portFileBaseMs = Date.now() - 60 * 60 * 1000;
+    const writePortFile = (port, seq) => {
+      fs.writeFileSync(portFile, `${port}\n/devtools/browser/${seq}\n`, 'utf8');
+      const at = new Date(portFileBaseMs + seq * 10 * 60 * 1000);
+      fs.utimesSync(portFile, at, at);
+    };
+    writePortFile(activePort, 1);
 
-    const daemon = new PrismDaemon({
+    daemon = new PrismDaemon({
       rootDir: ROOT_DIR,
       bundleCachePath: false,
       portFile,
@@ -233,7 +243,7 @@ test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连�
 
     // 2. 宿主重启切换 CDP 端口 -> 立即复位退避并触发同步！
     activePort = 41002;
-    fs.writeFileSync(portFile, `${activePort}\n/devtools/browser/2\n`, 'utf8');
+    writePortFile(activePort, 2);
     currentPages = [
       { id: 'P2', type: 'page', title: 'Antigravity', url: 'https://127.0.0.1:9999/', webSocketDebuggerUrl: 'ws://127.0.0.1:41002/p2' },
     ];
@@ -264,7 +274,14 @@ test('盲区 3 (sidecars/daemon/main.mjs): 端口切换、全窗口断开重连�
     assert.equal(syncCalls, 4, 'Active window count recovering from 0 -> 1 must reset 45m backoff and resync');
 
     await daemon.stop(false);
+    daemon = null;
   } finally {
+    if (daemon) {
+      // 断言失败时也要停掉 daemon，避免残留定时器/会话让测试进程挂住
+      try {
+        await daemon.stop(false);
+      } catch {}
+    }
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 });
