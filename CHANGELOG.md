@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.3] - 2026-12-04
+
+> **Antigravity Prism Viewer `v2.0.3`（macOS 标题栏按钮与 Toast 堆叠修复版）**：修复 [#2](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/2) 与 [#3](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/3) 两个实机体验缺陷（感谢 `@wysxxx` 精准定位反馈）。
+
+### 缺陷修复
+- **修复 macOS 顶部标题栏「用量统计大盘」按钮无法点击（[#2](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/2)）**：为 `#ag-prism-dashboard-nav-btn` 补充 `data-no-drag=""` 与 `-webkit-app-region: no-drag; app-region: no-drag;`，避免 macOS Electron 无边框标题栏拖拽区劫持点击事件。
+- **修复连续归档对话时右下角 Toast 堆叠错位与空白卡片溢出（[#3](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/3)）**：拆分 `style.css` 中 `.agy-toast` 与 `.toast-root` 规则，不再覆写原生堆叠容器 `.toast-root` 的 `position: absolute` 与 `overflow`，为左竖条 `::before` 补齐左侧圆角以完整保留原生堆叠折叠及 `.toast-root::after` 悬停展开桥接热区。
+
 ## [2.0.2] - 2026-12-04
 
 > **Antigravity Prism Viewer `v2.0.2`（适配 Antigravity 2.38 原生模型图标）**：移除与 Antigravity 2.38+ 官方原生彩色模型图标重复的插件侧模型图标注入。

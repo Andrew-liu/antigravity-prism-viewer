@@ -4,7 +4,7 @@
   <p><strong>Google Antigravity（Desktop + <code>agy</code> CLI）纯光学界面与本地只读用量洞察插件</strong></p>
   <p>思考流光输入框 · 底部四图标明暗自适应换色 · 全屏用量统计大盘 &amp; 52 周热力图 · 请求与缓存异常诊断 · 桌面像素伙伴 · <code>agy</code> CLI 状态栏</p>
   <p>
-    <img src="https://img.shields.io/badge/Version-2.0.2-2563eb?style=flat-square" alt="Version 2.0.2" />
+    <img src="https://img.shields.io/badge/Version-2.0.3-2563eb?style=flat-square" alt="Version 2.0.3" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-16a34a?style=flat-square" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20agy%20CLI-1e293b?style=flat-square" alt="Platform" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0" /></a>

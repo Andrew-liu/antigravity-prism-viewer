@@ -1,6 +1,6 @@
 {
   "name": "antigravity-prism-viewer",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Antigravity Prism Viewer — Pure UI & Usage Analytics Suite for Antigravity Desktop & CLI. 4-icon telemetry bar with Light/Dark custom coloring, fullscreen optical usage dashboard, request log & cache-anomaly diagnostics, and zero model/harness constraints.",
   "license": "GPL-3.0-only",
   "author": "Andrew-liu (forked from RMvdesi/obsidian-prism)",

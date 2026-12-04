@@ -4,7 +4,7 @@
   <p><strong>Pure Optical UI &amp; Local Read-Only Usage Analytics Suite for Google Antigravity (Desktop + <code>agy</code> CLI)</strong></p>
   <p>Thinking Beam Composer · Light/Dark Adaptive 4-Icon Telemetry Bar · Fullscreen Dashboard &amp; 52-Week Heatmap · Request &amp; Cache Anomalies · Pixel Companions · <code>agy</code> CLI Statusline</p>
   <p>
-    <img src="https://img.shields.io/badge/Version-2.0.2-2563eb?style=flat-square" alt="Version 2.0.2" />
+    <img src="https://img.shields.io/badge/Version-2.0.3-2563eb?style=flat-square" alt="Version 2.0.3" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-16a34a?style=flat-square" alt="Node.js >= 22.13" />
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20agy%20CLI-1e293b?style=flat-square" alt="Platform" />
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0" /></a>
