@@ -1497,7 +1497,7 @@
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
   };
 
-  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.1') => {
+  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.2') => {
     const settings = {};
     for (const [k, spec] of O.entries(PRISM_SETTINGS_SCHEMA)) {
       if (k === 'language' && String(currentSettings[k] ?? '').trim().toLowerCase() === 'auto') {
@@ -1507,7 +1507,7 @@
       const c = sanitizeKeyVal(k, currentSettings[k]);
       settings[k] = c.valid ? c.value : spec.default;
     }
-    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.1'), exportedAt: new Date().toISOString(), settings };
+    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.2'), exportedAt: new Date().toISOString(), settings };
   };
 
   const validateImportedConfigJson = (rawInput) => {

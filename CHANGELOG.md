@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.2] - 2026-12-04
+
+> **Antigravity Prism Viewer `v2.0.2`（适配 Antigravity 2.38 原生模型图标）**：移除与 Antigravity 2.38+ 官方原生彩色模型图标重复的插件侧模型图标注入。
+
+### 变更与精简
+- **移除重复的模型图标注入**：Antigravity `2.38.0` 已在底部模型选择按钮与模型下拉菜单行内置官方品牌彩色图标（`[data-testid="model-selector-icon"]`）。本版本不再向 `[data-testid="model-selector-trigger"]` 与 `[data-testid="model-selector-panel"]` 注入 `.ag-cs-model-glyph` / `.ag-cs-panel-row-glyph`（同时自动清理旧版本热重载残留节点），并精简 Channel 1 体积。
+- **保持核心视觉与交互完整**：保留模型品牌/档位解析（驱动吉祥物阵营切换、面板阵营色、思考火花与 Orchestrator 识别）、推理等级滑块与 Orchestrator 水晶条；Ultra 动效档切模型脉冲动效优先作用于官方原生模型图标。
+
 ## [2.0.1] - 2026-11-29
 
 > **Antigravity Prism Viewer `v2.0.1`（交互精修、300Hz 热路径与稳定性增强版）**：修复实机交互细节、合入上游 P0 与 300Hz A 类性能优化，并完善 Windows `agy` CLI 状态栏与开源合规细节。
