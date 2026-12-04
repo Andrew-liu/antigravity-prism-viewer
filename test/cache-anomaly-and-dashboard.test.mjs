@@ -37,7 +37,7 @@ test('cache-anomaly-analyzer detects cleared, dropped, missed anomalies and rese
 });
 
 test('summarizeAnalytics computes KPIs, 53-week gapless heatmap, speed metrics, and source breakdown', () => {
-  const now = Date.now();
+  const now = new Date(2026, 11, 5, 12, 0, 0).getTime();
   const sampleReqs = [
     {
       id: 'a1',

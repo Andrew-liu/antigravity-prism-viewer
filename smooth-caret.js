@@ -118,13 +118,18 @@
 
     function measureBox(doc, ed, refresh, hasSel, range, isCol) {
       const edR = rectOf(ed), [padL, gh, emptyTop] = getMetrics(ed, refresh), NO_BOX = { collapsed: false };
+      if (refresh) eCache.delete(ed);
       const mkBox = (left, top, height) => {
         if ((ed.scrollHeight || 0) > (ed.clientHeight || 0) + 2 && edR.height > 0 && (top < edR.top - 4 || top + height > edR.bottom + 6)) return NO_BOX;
         return { collapsed: true, left, top, height };
       };
       const mkR = (r, l) => mkBox(l ?? r.left, r.top, r.height);
+      const isPlainEmptyRoot = (n) => n === ed || (isEl(n) && n.nodeName === 'P' && n.parentNode === ed);
       const saveProbe = (r) => {
-        if (r && r.height > 0 && r.height < 36 && edR.height > 0) eCache.set(ed, [r.left - edR.left, r.top - edR.top, r.height, mEpoch]);
+        if (!r || !(r.height > 0 && r.height < 36) || !(edR.height > 0)) return;
+        const dx = r.left - edR.left, dy = r.top - edR.top;
+        if (M.abs(dx - padL) > 4 || dy < 0 || dy > emptyTop + 8) return;
+        eCache.set(ed, [dx, dy, r.height, mEpoch]);
       };
       const okR = (r, rt) => !!(r && r.height > 0 && ((rt ? r.right : r.left) > 0 || r.top > 0));
       const rRect = (rg) => { const rs = rectsOf(rg); return rs?.length ? rs[rs.length - 1] : rectOf(rg); };
@@ -204,7 +209,7 @@
           const brBox = (n, sgl) => {
             const r = isBr(n) ? rectOf(n) : null;
             if (!okR(r)) return null;
-            if ((!sgl || scn?.length <= 1) && isQuickEmpty(ed, sc)) saveProbe(r);
+            if ((!sgl || scn?.length <= 1) && isPlainEmptyRoot(sc) && isQuickEmpty(ed, sc)) saveProbe(r);
             return mkR(r);
           };
           if ((box = brBox(sc) || (scIsEl && brBox(scn?.[so], 1)))) return box;
@@ -212,7 +217,7 @@
           if (okR(br)) {
             const mg = cp.hasAttribute?.('data-lexical-managed-linebreak') || scn?.length === 1;
             const sr = rectOf(sc), left = sr?.left > 0 ? sr.left : br.left, top = mg ? br.top : br.bottom;
-            if (mg && scn?.length <= 1 && isQuickEmpty(ed, sc)) saveProbe({ left, top, height: br.height });
+            if (mg && scn?.length <= 1 && isPlainEmptyRoot(sc) && isQuickEmpty(ed, sc)) saveProbe({ left, top, height: br.height });
             return mkBox(left, top, br.height);
           }
           // Guard 4: 元素边界/空内联 span/ZWSP 前驱（折行芯片或普通文本）测距
@@ -226,7 +231,7 @@
 
       if (hasContent(ed)) return NO_BOX;
       const cached = eCache.get(ed);
-      return cached && cached[3] === mEpoch ? mkBox(edR.left + cached[0], edR.top + cached[1], cached[2]) : mkBox(edR.left + padL, edR.top + emptyTop, gh);
+      return cached && cached[3] === mEpoch && M.abs(cached[0] - padL) <= 4 ? mkBox(edR.left + cached[0], edR.top + cached[1], cached[2]) : mkBox(edR.left + padL, edR.top + emptyTop, gh);
     }
 
     function resolveEditors(doc, ae, refresh) {

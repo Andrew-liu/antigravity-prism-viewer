@@ -1607,6 +1607,30 @@ test('smooth-caret aligns trailing ZWSP/BOM text node after inline Quote pill an
     assert.equal(caret.getAttribute('data-ag-cs-caret-visible'), '1', 'Edge 2d: Truly empty ZWSP-only editor must resume smooth emptyCaretProbeCache');
     assert.equal(caret.style.transform, 'translate3d(12px, 14px, 0)');
 
+    // Edge 2e: Indented empty list item (<ul><li><br></li></ul> at dx=32) must NOT poison emptyCaretProbeCache,
+    // and focusin refresh (refresh=true) evicts cached probe back to padL (8px).
+    ed.childNodes = [];
+    const ul = makeEl('ul');
+    const li = makeEl('li');
+    const liBr = makeEl('br');
+    liBr.setAttribute('data-lexical-managed-linebreak', 'true');
+    liBr.getBoundingClientRect = () => ({ left: 632, top: 912, right: 632, bottom: 930, width: 0, height: 18 });
+    li.appendChild(liBr);
+    ul.appendChild(li);
+    ed.appendChild(ul);
+    setCollapsedSel(li, 0, []);
+    ctl.invalidateSelection();
+    ctl.sync(false, false);
+    assert.equal(caret.style.transform, 'translate3d(32px, 12px, 0)', 'Inside indented list item caret aligns to list item <br>');
+
+    ed.childNodes = [];
+    setCollapsedSel(ed, 0, []);
+    ctl.invalidateSelection();
+    ctl.sync(false, false);
+    assert.notEqual(caret.style.transform, 'translate3d(32px, 12px, 0)', 'List <br> offset (32px) must never poison emptyCaretProbeCache');
+    ctl.sync(false, true);
+    assert.equal(caret.style.transform, 'translate3d(8px, 12px, 0)', 'focusin refresh on empty editor must align caret cleanly to padL (8px)');
+
     ctl.teardown();
   } finally {
     globalThis.document = prevDoc;
