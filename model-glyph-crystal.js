@@ -18,7 +18,6 @@
       'M22 5c0 0-1 1-1 1-1 0-2 1-2 1 0-1-1-1-1-1-1 0-1-1-2-2 0 0-1 1-1 2 0 1 1 2 2 3 0 0-1 0-2 0-1-1-1-2-2-2 0 0-1-2-1-2 1 0-2 0-3 0 0 0-2 0-3 0-1 0-3 1-4 2 0 2-1 4 0 6 0 2 1 3 3 5 1 1 3 2 5 2 2-1 3-1 5-2 0 0 1 0 1 0 1 0 1 0 2 0 0 0-1-1-2-1 1-2 3-3 3-7 0 0 1-1 2-1 1-1 2-2 2-3 0 0 0 0 0-1zM12 17c-2-1-3-2-3-2-1 0 0 2 0 2 0 0-2 0-2 0-1 0-2-1-3-3-1-1-1-2-1-4 0 0 1 0 2 0 1 0 3 1 4 2 1 1 2 2 2 3 1 1 2 2 2 2 1 1-1 1-1 1zM12.5 11.6a.3.3 0 1 1 .6 0 .3.3 0 1 1-.6 0z',
   };
 
-  const PANEL_MODEL_ROW_RE = /orchestrator|编排|调度|gemini|claude|sonnet|opus|haiku|gpt|openai|\bo[134]\b|deepseek|深度求索|zcode|chatglm|zhipu|\bglm\d*|z\.ai|智谱/i;
   const ZH_EFFORT_PAREN_RE = /\s*[（(]\s*(超高|极高|超深|高思考|中思考|低思考|极低|最低|深度思考|思考中?|中等|高|中|低|自动)\s*[)）]/g;
 
   const stripTranslatedEffortSuffix = (s) => String(s || '').replace(ZH_EFFORT_PAREN_RE, '').trim();
@@ -197,59 +196,17 @@
     const buildBrandMarkSvg = (b, z = 14, t = 'auto', m = false) =>
       b === 'antigravity' ? renderSparkSvg(z, t, !!(m || readRootAccentTone() === 'mono'), '') : svgW('', z, '0 0 24 24', `<path d="${BRAND_PATHS[b] || BRAND_PATHS.gemini}" fill="currentColor" fill-rule="evenodd"/>`);
 
-    const buildModelGlyphInnerSvg = (b, t, m = false) =>
-      b === 'antigravity'
-        ? renderSparkSvg(16, t || 'auto', m, 'ag-cs-model-glyph-svg')
-        : svgW('ag-cs-model-glyph-svg', 16, '-4 -4 32 32',
-            '<g class="ag-cs-glyph-orbit-group"><ellipse class="ag-cs-glyph-orbit" cx="12" cy="12" rx="14.5" ry="6.2" transform="rotate(-24 12 12)"/><circle class="ag-cs-glyph-sat is-a" cx="25.2" cy="6.1" r="1.65"/><circle class="ag-cs-glyph-sat is-b" cx="-1.2" cy="17.9" r="1.25"/></g>' +
-            `<path class="ag-cs-glyph-body" d="${BRAND_PATHS[b] || BRAND_PATHS.gemini}" fill-rule="evenodd"/><circle class="ag-cs-glyph-core" cx="12" cy="12" r="${b === 'gemini' ? '2.7' : '2.1'}"/>` +
-            (t === 'fixed' ? '<g class="ag-cs-glyph-lock"><rect x="15.2" y="16.2" width="8.6" height="6.8" rx="1.6"/><path d="M17.3 16.2v-1.7a2.2 2.2 0 1 1 4.4 0v1.7" fill="none" stroke-width="1.5"/></g>' : ''));
-
     const syncModelGlyphOnButton = (b) => {
       if (!b) return null;
       qa(b, '.ag-cs-effort-badge, [data-ag-cs-effort]').forEach((e) => { ra(e, 'data-ag-cs-effort'); e[K_CL].remove('ag-cs-effort-badge'); });
-      const i = parseModelTriggerInfo(b);
-      if (!isComposerRestyleEnabled()) { qa(b, '.ag-cs-model-glyph').forEach((n) => n.remove()); return i; }
-      let g = qs(b, '.ag-cs-model-glyph'), cr = false;
-      if (!g) { g = mk('span', 'ag-cs-model-glyph'); sa(g, 'data-icon', '1'); sa(g, A_AH, 'true'); sa(g, A_NI); sa(g, A_OW, '1'); cr = true; }
-      if (b.firstChild !== g) b.insertBefore(g, b.firstChild);
-      const isM = readRootAccentTone() === 'mono', ms = isM ? '1' : '0', pm = ga(g, 'data-mono');
-      if (cr || ga(g, 'data-brand') !== i.brand || ga(g, 'data-tier') !== i.tier || pm !== ms) {
-        sa(g, 'data-brand', i.brand); sa(g, 'data-tier', i.tier); sa(g, 'data-mono', ms);
-        mountNode(g, cloneCachedSvgElement(`mg:${i.brand}:${i.tier}:${ms}`, buildModelGlyphInnerSvg(i.brand, i.tier, isM)));
-        if (!cr && pm === ms && !motionReduced()) { g[K_CL].remove('is-pulsing'); rAF(() => { if (g[K_IC]) g[K_CL].add('is-pulsing'); }); }
-      }
-      return i;
+      qa(b, '.ag-cs-model-glyph').forEach((n) => n.remove());
+      return parseModelTriggerInfo(b);
     };
-
-    const buildPanelRowGlyphSvg = (b, t, s, m = false) =>
-      b === 'antigravity'
-        ? renderSparkSvg(15, s ? t || 'auto' : 'low', !s || m, 'ag-cs-model-glyph-svg')
-        : svgW('ag-cs-model-glyph-svg', 15, '0 0 24 24', `<path d="${BRAND_PATHS[b] || BRAND_PATHS.gemini}" ${s && !m ? 'style="fill:var(--glyph-color-hi);fill-opacity:1"' : `fill="currentColor" fill-opacity="${s ? '0.95' : '0.72'}"`} fill-rule="evenodd"/>`);
 
     const clearPanelRowGlyphs = (r = docOf()) => qa(r, '.ag-cs-panel-row-glyph').forEach((n) => n.remove());
     const isPanelRowSelected = (r) => !r ? false : ga(r, 'data-selected') === 'true' || ga(r, 'aria-checked') === 'true' || ga(r, 'data-state') === 'checked' || (ha(r, A_MS) ? ga(r, A_MS) === 'true' : clHas(r, 'text-foreground') && !clHas(r, 'text-secondary-foreground'));
 
-    const syncPanelRowGlyphs = (p) => {
-      if (!p) return;
-      for (const r of qa(p, '[role="menuitem"], [role="option"], button')) {
-        if (cl(r, '.ces-ag-section, [data-testid="orchestrator-effort-bar"]') || cl(r[K_PE], '[role="menuitem"], [role="option"], button')) continue;
-        const lbl = readButtonLabelWithoutGlyph(r);
-        if (!PANEL_MODEL_ROW_RE.test(lbl)) { clearPanelRowGlyphs(r); continue; }
-        const i = parseModelLabelInfo(lbl), sel = isPanelRowSelected(r);
-        let fc = null; if (r.children) for (const c of r.children) if (!clHas(c, 'ag-cs-model-glyph')) { fc = c; break; }
-        const tp = fc && (qs(fc, '[data-testid="model-selector-effort-group"]') || /\bflex\b|\bitems-center\b/.test(String(fc.className || ''))) ? fc : r;
-        let g = qs(r, '.ag-cs-panel-row-glyph'), cr = false;
-        if (!g) { g = mk('span', 'ag-cs-model-glyph ag-cs-panel-row-glyph'); sa(g, A_NI); sa(g, A_AH, 'true'); sa(g, A_OW, '1'); cr = true; }
-        if (g[K_PE] !== tp || tp.firstChild !== g) tp.insertBefore(g, tp.firstChild);
-        const ss = sel ? 'true' : 'false', isM = readRootAccentTone() === 'mono', ms = isM ? '1' : '0';
-        if (cr || ga(g, 'data-brand') !== i.brand || ga(g, 'data-tier') !== i.tier || ga(g, 'data-selected') !== ss || ga(g, 'data-mono') !== ms) {
-          sa(g, 'data-brand', i.brand); sa(g, 'data-tier', i.tier); sa(g, 'data-selected', ss); sa(g, 'data-mono', ms);
-          mountNode(g, cloneCachedSvgElement(`pr:${i.brand}:${i.tier}:${ss}:${ms}`, buildPanelRowGlyphSvg(i.brand, i.tier, sel, isM)));
-          sp(g, 'opacity', sel ? '1' : '0.78'); sp(g, 'filter', sel && i.brand !== 'openai' && !isM ? 'drop-shadow(0 0 3px var(--glyph-glow))' : 'none');
-        }
-      }
-    };
+    const syncPanelRowGlyphs = (p) => { if (p) clearPanelRowGlyphs(p); };
 
     const detachSliderWake = () => {
       if (mWakeTrk && mWakeFn) try { mWakeTrk.removeEventListener('pointerdown', mWakeFn); } catch {}
@@ -350,7 +307,7 @@
       const p = qs(docOf(), '[data-testid="model-selector-panel"]'); syncModelMenuAttrs(p);
       if (!p) { clearPanelRowGlyphs(); if (mPanel || mBar) teardownCrystalMount(); return; }
       if (mPanel && mPanel !== p) { teardownCrystalMount(); syncModelMenuAttrs(p); }
-      isComposerRestyleEnabled() ? syncPanelRowGlyphs(p) : clearPanelRowGlyphs(p);
+      clearPanelRowGlyphs(p);
       if (isEffortSliderOff()) { qa(p, '[data-testid="orchestrator-effort-bar"]').forEach((b) => b.remove?.()); stopCrystalOnPanel(p); return; }
       const isO = detectPanelIsOrchestrator(p, prim), isOT = isO && ga(p, 'data-ces-orch-tunable') === 'true', cs = qs(p, '.ces-ag-section');
       if (cs) { if (ga(cs, 'data-effort-slot') !== 'true') sa(cs, 'data-effort-slot', 'true'); qs(cs, '[role="separator"]') ? setAttrIfChanged(cs, 'data-has-sep', '1') : ha(cs, 'data-has-sep') && ra(cs, 'data-has-sep'); }

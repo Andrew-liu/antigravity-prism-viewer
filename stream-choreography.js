@@ -1022,7 +1022,7 @@ states.push([r, run]);
         fiberTimer = 0;
         if (isConn(card)) ra(card, 'data-ag-cs-fiber-camp');
       }, 480);
-      const glyph = qs(modelBtn, '.ag-cs-model-glyph');
+      const glyph = qs(modelBtn, '[data-testid="model-selector-icon"], .ag-cs-model-glyph');
       if (glyph && typeof motionEngine?.spring === 'function') {
         try {
           motionEngine.spring(

@@ -327,15 +327,18 @@ test('crystal-prism-core & model-glyph-crystal honor accentTone (mono/cobalt/iri
     });
     const btn = globalThis.document.createElement('button');
     btn.setAttribute('aria-label', 'Antigravity Orchestrator');
-    ctl.syncModelGlyphOnButton(btn);
-    const glyph = btn.querySelector('.ag-cs-model-glyph');
-    assert.equal(glyph.getAttribute('data-mono'), '0');
-    assert.equal(glyph.children[0]?.children?.[0]?.getAttribute?.('fill'), '#669DF6', 'Default Orchestrator spark uses accent fill');
+    const info = ctl.syncModelGlyphOnButton(btn);
+    assert.equal(info.brand, 'antigravity');
+    assert.equal(info.tier, 'auto');
+    assert.equal(info.isOrchestrator, true);
+    assert.equal(btn.querySelector('.ag-cs-model-glyph'), null, 'Must not inject duplicate .ag-cs-model-glyph when host provides official model icons');
+
+    const defaultSpark = ctl.buildBrandMarkSvg('antigravity', 14, 'auto', false);
+    assert.ok(defaultSpark.includes('fill="#669DF6"'), 'Default Orchestrator spark uses accent fill');
 
     htmlAttrs.set('data-ag-cs-accent', 'mono');
-    ctl.syncModelGlyphOnButton(btn);
-    assert.equal(glyph.getAttribute('data-mono'), '1');
-    assert.equal(glyph.children[0]?.children?.[0]?.getAttribute?.('fill'), 'currentColor', 'mono accent switches Orchestrator spark to monochrome currentColor');
+    const monoSpark = ctl.buildBrandMarkSvg('antigravity', 14, 'auto', false);
+    assert.ok(monoSpark.includes('fill="currentColor"'), 'mono accent switches Orchestrator spark to monochrome currentColor');
   } finally {
     globalThis.document = prevDoc;
   }

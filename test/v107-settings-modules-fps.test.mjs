@@ -392,7 +392,7 @@ test('model-glyph-crystal (#2a & #8b): effortSliderModule="off" blocks/cleans or
   assert.equal(panel.querySelector('[data-testid="orchestrator-effort-bar"]'), null, 'off attr must block orchestrator-effort-bar mount');
   assert.equal(mountCount, 0, 'off attr must mount 0 crystal instances');
   assert.equal(ctl.getActiveCrystalTrack(), null);
-  assert.ok(panel.querySelectorAll('.ag-cs-panel-row-glyph').length >= 1, 'Model row brand glyphs must remain mounted');
+  assert.equal(panel.querySelectorAll('.ag-cs-panel-row-glyph').length, 0, 'Must not inject duplicate plugin model row glyphs');
 
   // 1b) getCfg().effortSliderModule === 'off' also blocks mount even when html attr is absent
   html.removeAttribute('data-ag-cs-effort-slider');
