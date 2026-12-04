@@ -963,6 +963,11 @@ test('style.css covers all 6 Wave-2 config hooks, eliminates double borders & en
   assert.equal(scrollBottomRule.includes('position:relative'), false, '.agy-scroll-bottom must never set position:relative');
   const overviewShellRule = css.split('\n').find((l) => l.includes('& [data-ag-cs-overview-shell="1"]{')) || '';
   assert.equal(overviewShellRule.includes('position:relative'), false, '[data-ag-cs-overview-shell="1"] must never override native absolute floating positioning');
+  const toastRootRule = css.split('\n').find((l) => l.includes('& :is(.agy-toast,.toast-root){')) || '';
+  assert.ok(toastRootRule.length > 0, 'Expected shared .agy-toast/.toast-root visual rule');
+  assert.equal(toastRootRule.includes('position:relative'), false, '.toast-root must never override native absolute stacking positioning');
+  assert.equal(toastRootRule.includes('overflow:hidden'), false, '.toast-root must never clip native ::after hover-expand bridge');
+  assert.ok(css.includes('& .agy-toast:not(.toast-root){position:relative!important;overflow:hidden!important}'), 'Non-stacked .agy-toast keeps relative positioning and overflow clipping');
 
   const enhancerSrc = fs.readFileSync(path.join(__dirname, '..', 'host-workbench-enhancer.js'), 'utf8');
   assert.equal(enhancerSrc.includes('doc.click'), false, 'host-workbench-enhancer.js must have 0 doc.click');

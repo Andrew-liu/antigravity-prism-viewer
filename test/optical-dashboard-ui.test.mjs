@@ -179,6 +179,11 @@ test('Ch17 optical dashboard mounts nav entry, aligns numeric table headers, swi
   });
 
   assert.equal(dash.getDebugState().navMounted, true, 'Sidebar nav entry must mount');
+  const navBtn = nav.children.find((c) => c.id === 'ag-prism-dashboard-nav-btn');
+  assert.ok(navBtn, 'Nav button must mount into nav container');
+  assert.equal(navBtn.getAttribute('data-no-drag'), '', 'Nav button must declare data-no-drag for Electron titlebars');
+  assert.ok(navBtn.style.cssText.includes('-webkit-app-region:no-drag'), 'Nav button must declare -webkit-app-region:no-drag so macOS titlebar does not hijack clicks');
+  assert.ok(navBtn.style.cssText.includes('app-region:no-drag'), 'Nav button must declare standard app-region:no-drag');
 
   let initialBackdrop = null;
   let initialShell = null;

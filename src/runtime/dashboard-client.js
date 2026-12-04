@@ -555,7 +555,8 @@
       btn.id = NAV_BTN_ID;
       btn.type = 'button';
       btn.setAttribute('data-ag-prism-dashboard-nav', '1');
-      btn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;width:auto;height:28px;margin:0 6px;padding:0 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.22);background:rgba(96,165,250,0.1);color:inherit;font:600 12px/16px inherit;cursor:pointer;white-space:nowrap;';
+      btn.setAttribute('data-no-drag', '');
+      btn.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;width:auto;height:28px;margin:0 6px;padding:0 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.22);background:rgba(96,165,250,0.1);color:inherit;font:600 12px/16px inherit;cursor:pointer;white-space:nowrap;-webkit-app-region:no-drag;app-region:no-drag;';
       const svg = D.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('width', '14');
       svg.setAttribute('height', '14');
