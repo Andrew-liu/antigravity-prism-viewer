@@ -33,35 +33,50 @@
     '.ag-santa-root[data-countdown="off"] .ag-santa-sign-wrap{display:none!important}',
     '.ag-santa-root[data-countdown="off"] .ag-santa-stage{gap:0;padding:0 2px}',
     '.ag-santa-sign-wrap{position:relative;width:98px;height:46px;flex-shrink:0;transform-origin:50% 96%;animation:ag-sign-sway 4.8s ease-in-out infinite;pointer-events:none}',
-    '.ag-santa-figure{width:108px;height:48px;flex-shrink:0;transform-origin:50% 94%;animation:ag-santa-bob 2.2s ease-in-out infinite;pointer-events:auto;cursor:pointer;image-rendering:pixelated}',
-    '.ag-santa-sleigh{transform-origin:14px 20px;animation:ag-sleigh-glide 2.2s ease-in-out infinite}',
-    '.ag-santa-deer{transform-origin:42px 20px;animation:ag-deer-trot 1.1s ease-in-out infinite}',
-    '.ag-santa-nose{animation:ag-rudolph-glow 1.8s ease-in-out infinite}',
+    '.ag-santa-figure{width:108px;height:48px;flex-shrink:0;overflow:visible;transform-origin:50% 94%;pointer-events:auto;cursor:pointer;image-rendering:pixelated}',
+    '.ag-santa-sleigh{transform-origin:14px 20px;animation:ag-sleigh-run .56s ease-in-out .1s infinite}',
+    '.ag-santa-pom{transform-origin:11px 4px;animation:ag-pom-flutter .56s ease-in-out infinite}',
+    '.ag-santa-reins{transform-origin:31px 12px;animation:ag-reins-bob .56s ease-in-out .05s infinite}',
+    '.ag-santa-deer{transform-origin:41px 17px;animation:ag-deer-gallop .56s ease-in-out infinite}',
+    '.ag-deer-leg{will-change:transform}',
+    '.ag-deer-leg-bl{transform-origin:33px 16.5px;animation:ag-leg-hind .56s ease-in-out infinite}',
+    '.ag-deer-leg-br{transform-origin:35.5px 16.5px;animation:ag-leg-hind .56s ease-in-out -.14s infinite}',
+    '.ag-deer-leg-fl{transform-origin:41.5px 16.5px;animation:ag-leg-front .56s ease-in-out infinite}',
+    '.ag-deer-leg-fr{transform-origin:44.5px 16.5px;animation:ag-leg-front .56s ease-in-out -.14s infinite}',
+    '.ag-santa-nose{animation:ag-rudolph-glow 1.6s ease-in-out infinite}',
+    '.ag-sleigh-puff{opacity:0;animation:ag-snow-puff .68s linear infinite}',
+    '.ag-sleigh-puff:nth-child(2){animation-delay:-.14s}',
+    '.ag-sleigh-puff:nth-child(3){animation-delay:-.28s}',
+    '.ag-sleigh-puff:nth-child(4){animation-delay:-.42s}',
+    '.ag-sleigh-puff:nth-child(5){animation-delay:-.56s}',
     '.ag-santa-sparkles{opacity:0;transform-origin:27px 10px}',
-    '.ag-santa-root[data-state="typing"] .ag-santa-figure{animation:ag-santa-typing-bob .42s ease-in-out infinite}',
-    '.ag-santa-root[data-state="typing"] .ag-santa-deer{animation:ag-deer-trot .42s ease-in-out infinite}',
+    '.ag-santa-root[data-state="typing"] .ag-santa-sleigh,.ag-santa-root[data-state="typing"] .ag-santa-pom,.ag-santa-root[data-state="typing"] .ag-santa-reins,.ag-santa-root[data-state="typing"] .ag-santa-deer,.ag-santa-root[data-state="typing"] .ag-deer-leg{animation-duration:.32s}',
+    '.ag-santa-root[data-state="typing"] .ag-sleigh-puff{animation-duration:.38s}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-figure{animation:ag-santa-hop .65s cubic-bezier(.22,1,.36,1) 2}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-sparkles{opacity:1;animation:ag-sparkle-pop .9s ease-out infinite}',
-    '.ag-santa-root[data-wave-burst="true"] .ag-santa-deer{animation:ag-deer-prance .45s ease-in-out 3}',
+    '.ag-santa-root[data-wave-burst="true"] .ag-santa-deer{animation:ag-deer-prance .42s ease-in-out 3}',
     '.ag-santa-fairy-bulb{animation:ag-fairy-twinkle 2.2s ease-in-out infinite}',
     '.ag-santa-fairy-bulb:nth-child(2n){animation-delay:.7s}',
     '.ag-santa-fairy-bulb:nth-child(3n){animation-delay:1.3s}',
     '[data-testid="agent-input-box"][data-ag-cs-menu-open="1"] .ag-santa-root,html[data-ag-cs-model-menu="1"] .ag-santa-root,html[data-ag-pp-open="1"] .ag-santa-root,html[data-ag-cs-takeover-open="1"] .ag-santa-root{opacity:.28!important;pointer-events:none!important}',
     '[data-testid="agent-input-box"][data-ag-cs-menu-open="1"] .ag-santa-figure,html[data-ag-cs-model-menu="1"] .ag-santa-figure,html[data-ag-pp-open="1"] .ag-santa-figure,html[data-ag-cs-takeover-open="1"] .ag-santa-figure{pointer-events:none!important}',
     'html[data-ag-cs-motion="off"] .ag-santa-snow-canvas{display:none!important}',
-    'html[data-ag-cs-motion="off"] .ag-santa-figure,html[data-ag-cs-motion="off"] .ag-santa-sleigh,html[data-ag-cs-motion="off"] .ag-santa-deer,html[data-ag-cs-motion="off"] .ag-santa-nose,html[data-ag-cs-motion="off"] .ag-santa-sign-wrap,html[data-ag-cs-motion="off"] .ag-santa-fairy-bulb{animation:none!important}',
+    'html[data-ag-cs-motion="off"] .ag-santa-root *{animation:none!important}',
     'html[data-ag-cs-style]:is([data-ag-cs-win-blur="1"],[data-ag-pp-open="1"]):is([data-ag-cs-perf-mode="performance"],[data-ag-cs-perf-mode="eco"]) .ag-santa-root *{animation-play-state:paused!important}',
-    '@keyframes ag-santa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
-    '@keyframes ag-sleigh-glide{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.8deg)}}',
-    '@keyframes ag-deer-trot{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-1.2px) rotate(-2deg)}}',
-    '@keyframes ag-deer-prance{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-2.4px) rotate(-5deg)}}',
+    '@keyframes ag-sleigh-run{0%,100%{transform:translateY(0) rotate(-.5deg)}45%{transform:translateY(-1.4px) rotate(.9deg)}75%{transform:translateY(.4px) rotate(-.7deg)}}',
+    '@keyframes ag-pom-flutter{0%,100%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(14deg) translateY(-.8px)}}',
+    '@keyframes ag-reins-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}',
+    '@keyframes ag-deer-gallop{0%,100%{transform:translateY(0) rotate(1.5deg)}42%{transform:translateY(-2.1px) rotate(-3.5deg)}72%{transform:translateY(.4px) rotate(2deg)}}',
+    '@keyframes ag-deer-prance{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-3.2px) rotate(-7deg)}}',
+    '@keyframes ag-leg-hind{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-22deg)}}',
+    '@keyframes ag-leg-front{0%,100%{transform:rotate(-28deg)}50%{transform:rotate(24deg)}}',
+    '@keyframes ag-snow-puff{0%{transform:translate(0,0) scale(1);opacity:0}18%{opacity:.88}100%{transform:translate(-9px,-2.6px) scale(.65);opacity:0}}',
     '@keyframes ag-rudolph-glow{0%,100%{opacity:.82}50%{opacity:1}}',
-    '@keyframes ag-santa-typing-bob{0%,100%{transform:translateY(.5px) rotate(1.2deg)}50%{transform:translateY(-1.5px) rotate(-1deg)}}',
     '@keyframes ag-santa-hop{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(1.5px) scale(1.04,.96)}55%{transform:translateY(-14px) scale(.98,1.04)}82%{transform:translateY(1px) scale(1.02,.98)}}',
     '@keyframes ag-sparkle-pop{0%{transform:scale(.75);opacity:0}35%{transform:scale(1.1);opacity:1}100%{transform:scale(1.28) translateY(-4px);opacity:0}}',
     '@keyframes ag-sign-sway{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}',
     '@keyframes ag-fairy-twinkle{0%,100%{opacity:.55}50%{opacity:1}}',
-    '@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-snow-canvas{display:none!important}:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-figure,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-sleigh,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-deer,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-nose,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-sign-wrap,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-fairy-bulb{animation:none!important}}',
+    '@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-snow-canvas{display:none!important}:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-root *{animation:none!important}}',
   ].join('\n');
 
   const PIXEL_PALETTE = {
@@ -88,8 +103,8 @@
     '............................',
     '.............RRR............',
     '...........RRRRRR...........',
-    '..........WRRRRRR...........',
-    '.........WW.WWWWWW..........',
+    '...........RRRRRR...........',
+    '............WWWWWW..........',
     '............SSSSSS..........',
     '............SSSSKS..........',
     '.....GEG....SSPPSS..........',
@@ -120,6 +135,7 @@
     [41, 11, 'G'],
   ];
 
+  // Reindeer torso/head (legs rendered as articulated animated limb groups below)
   const DEER_GRID = [
     '.......................',
     '.............A...A.....',
@@ -138,11 +154,11 @@
     '.BBBBBBBBBBBBBBBB......',
     '.BBBTTTTTTTTBBBBB......',
     '.bBBBTTTTTTBBBBB.......',
-    '.bBBbb....bBBbBB.......',
-    '.bB.bB....bB..bBB......',
-    'bB..bB....bB...bB......',
-    'bB..bB....bB....HH.....',
-    'HH..HH....HH...........',
+    '.......................',
+    '.......................',
+    '.......................',
+    '.......................',
+    '.......................',
     '.......................',
     '.......................',
   ];
@@ -293,18 +309,45 @@
       createSvgEl(doc, 'rect', { x: '36', y: '1', width: '2', height: '2', fill: '#9be3ff' }),
       createSvgEl(doc, 'rect', { x: '51', y: '3', width: '2', height: '2', fill: '#ffd15c' }),
     ]);
-    const sleighGroup = createSvgEl(doc, 'g', { class: 'ag-santa-sleigh' }, buildPixelRects(doc, SLEIGH_GRID, 0));
+    const trailGroup = createSvgEl(doc, 'g', { class: 'ag-santa-trail' }, [
+      createSvgEl(doc, 'rect', { class: 'ag-sleigh-puff', x: '4', y: '21', width: '1', height: '1', fill: '#eef8ff' }),
+      createSvgEl(doc, 'rect', { class: 'ag-sleigh-puff', x: '16', y: '21', width: '1', height: '1', fill: '#d6eeff' }),
+      createSvgEl(doc, 'rect', { class: 'ag-sleigh-puff', x: '27', y: '20', width: '1', height: '1', fill: '#eef8ff' }),
+      createSvgEl(doc, 'rect', { class: 'ag-sleigh-puff', x: '34', y: '21', width: '1', height: '1', fill: '#ffffff' }),
+      createSvgEl(doc, 'rect', { class: 'ag-sleigh-puff', x: '43', y: '21', width: '1', height: '1', fill: '#d6eeff' }),
+    ]);
+    const pomGroup = createSvgEl(doc, 'g', { class: 'ag-santa-pom' }, [
+      createSvgEl(doc, 'rect', { x: '10', y: '3', width: '1', height: '1', fill: '#ffffff' }),
+      createSvgEl(doc, 'rect', { x: '9', y: '4', width: '2', height: '1', fill: '#ffffff' }),
+    ]);
+    const sleighGroup = createSvgEl(doc, 'g', { class: 'ag-santa-sleigh' }, [...buildPixelRects(doc, SLEIGH_GRID, 0), pomGroup]);
     const reinsGroup = createSvgEl(
       doc,
       'g',
       { class: 'ag-santa-reins' },
       REINS_PIXELS.map(([px, py, c]) => createSvgEl(doc, 'rect', { x: String(px), y: String(py), width: '1', height: '1', fill: PIXEL_PALETTE[c] }))
     );
+    const makeDeerLeg = (cls, x, shade, hoofX) => createSvgEl(doc, 'g', { class: 'ag-deer-leg ' + cls }, [
+      createSvgEl(doc, 'rect', { x: String(x), y: '16', width: '2', height: '2', fill: shade }),
+      createSvgEl(doc, 'rect', { x: String(x), y: '18', width: '2', height: '2', fill: shade }),
+      createSvgEl(doc, 'rect', { x: String(hoofX), y: '20', width: '2', height: '1', fill: '#3B2112' }),
+    ]);
+    const legBL = makeDeerLeg('ag-deer-leg-bl', 32, '#7D4520', 32);
+    const legFL = makeDeerLeg('ag-deer-leg-fl', 41, '#7D4520', 41);
+    const legBR = makeDeerLeg('ag-deer-leg-br', 35, '#B56E3B', 35);
+    const legFR = makeDeerLeg('ag-deer-leg-fr', 44, '#B56E3B', 44);
     const noseGroup = createSvgEl(doc, 'g', { class: 'ag-santa-nose' }, [
       createSvgEl(doc, 'rect', { x: '51', y: '8', width: '2', height: '2', fill: '#ff2e43' }),
       createSvgEl(doc, 'rect', { x: '52', y: '8', width: '1', height: '1', fill: '#ffb3bc' }),
     ]);
-    const deerGroup = createSvgEl(doc, 'g', { class: 'ag-santa-deer' }, [...buildPixelRects(doc, DEER_GRID, 31), noseGroup]);
+    const deerGroup = createSvgEl(doc, 'g', { class: 'ag-santa-deer' }, [
+      legBL,
+      legFL,
+      ...buildPixelRects(doc, DEER_GRID, 31),
+      legBR,
+      legFR,
+      noseGroup,
+    ]);
 
     const santaSvg = createSvgEl(
       doc,
@@ -319,7 +362,7 @@
         role: 'button',
         'aria-label': 'Pixel Reindeer Sleigh & Santa Claus',
       },
-      [sparklesGroup, reinsGroup, sleighGroup, deerGroup]
+      [sparklesGroup, trailGroup, reinsGroup, sleighGroup, deerGroup]
     );
     if (typeof onSantaClick === 'function') {
       santaSvg.addEventListener?.('click', (ev) => {
@@ -435,11 +478,21 @@
       }
     };
 
-    const findComposerCards = () => {
+    const findComposerHosts = () => {
       if (!D?.querySelectorAll) return [];
       const cards = Array.from(D.querySelectorAll('[data-testid="agent-input-box"] .surface-composer-card'));
-      if (cards.length) return cards;
-      return Array.from(D.querySelectorAll('.surface-composer-card'));
+      const list = cards.length ? cards : Array.from(D.querySelectorAll('.surface-composer-card'));
+      // Mount on outer .surface-composer (matching native holiday-snow-overlay) so top workspace/branch bars above .surface-composer-card are never covered
+      const hosts = [];
+      const seen = new Set();
+      for (const c of list) {
+        const h = (typeof c.closest === 'function' ? c.closest('.surface-composer') : null) || c;
+        if (h && !seen.has(h)) {
+          seen.add(h);
+          hosts.push(h);
+        }
+      }
+      return hosts;
     };
 
     const syncComposerMounts = () => {
@@ -449,7 +502,7 @@
         for (const r of getRoots()) r.remove?.();
         return;
       }
-      const cards = findComposerCards();
+      const cards = findComposerHosts();
       const activeSet = new Set(cards);
       for (const r of getRoots()) {
         if (!r.parentElement || !activeSet.has(r.parentElement)) r.remove?.();

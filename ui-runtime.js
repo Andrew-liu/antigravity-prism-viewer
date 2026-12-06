@@ -905,11 +905,15 @@ if (sh && sh !== ib) {
 let seenTt = false;
 for (const ch of sh.children || []) {
 if (ch === card) break;
+if (ha(ch, 'data-ag-owned') || /^holiday-/.test(tidOf(ch))) continue;
 const p = tidOf(ch) === T_RP ? ch : qs(ch, S_RP);
 if (p) pq(ch, !!(isRunOpen(p) && !isHidEl(ch, false, m) && !isHidEl(p, false, m)));
 else {
 const tb = tidOf(ch) === 'input-box-bottom-toolbar' ? ch : qs(ch, S_TB);
-const ttOn = !!(ea && !seenTt && tb && !isHidEl(ch, getLay(), m) && !isHidEl(tb, getLay(), m));
+const pos = !tb ? styV(ch, 'position', m) : '';
+const isAbs = !tb && (pos ? pos === 'absolute' || pos === 'fixed' : /(?:^|\s)(?:absolute|fixed)(?:\s|$)/.test(ch.className || ''));
+const hdr = tb || (!isAbs && qs(ch, 'button,[role="button"]'));
+const ttOn = !!(ea && !seenTt && hdr && !isHidEl(ch, getLay(), m) && !isHidEl(hdr, getLay(), m));
 if (ttOn) seenTt = true;
 ops.push([ch, A_TT, ttOn, '46px']);
 }

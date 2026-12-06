@@ -61,6 +61,15 @@ function makeMiniEl(tag) {
       for (const fn of listeners.get(ev) || []) fn(payload);
     },
     getBoundingClientRect() { return { left: 100, top: 600, width: 720, height: 96 }; },
+    closest(sel) {
+      let cur = el;
+      const cls = sel.startsWith('.') ? sel.slice(1) : null;
+      while (cur) {
+        if (cls && String(cur.className || '').split(/\s+/).includes(cls)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
     getContext() {
       return {
         setTransform() {},
@@ -142,6 +151,7 @@ test('christmas countdown calculates days accurately with crisp English label ac
 test('christmas DOM places countdown sign far left (#1) and Santa second from left (#2), obeys ASCII CSS and 0fps sleep', () => {
   assert.equal(/[^\x00-\x7F]/.test(xmasMod.CHRISTMAS_CSS), false, 'CHRISTMAS_CSS must be 100% ASCII');
   assert.equal(/:has\s*\(/.test(xmasMod.CHRISTMAS_CSS), false, 'CHRISTMAS_CSS must have 0 :has()');
+  assert.equal(/steps\s*\(/.test(xmasMod.CHRISTMAS_CSS), false, 'CHRISTMAS_CSS must use smooth GPU transforms (0 low-fps steps())');
 
   const prevDoc = globalThis.document;
   const prevWin = globalThis.window;
@@ -153,9 +163,16 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
   const body = makeMiniEl('body');
   const inputBox = makeMiniEl('div');
   inputBox.setAttribute('data-testid', 'agent-input-box');
+  const outerComposer = makeMiniEl('div');
+  outerComposer.className = 'surface-composer';
+  const topBar = makeMiniEl('div');
+  topBar.setAttribute('data-testid', 'input-box-bottom-toolbar');
+  topBar.textContent = 'This Computer';
   const card = makeMiniEl('div');
   card.className = 'surface-composer-card';
-  inputBox.appendChild(card);
+  outerComposer.appendChild(topBar);
+  outerComposer.appendChild(card);
+  inputBox.appendChild(outerComposer);
   body.appendChild(inputBox);
   html.appendChild(head);
   html.appendChild(body);
@@ -201,18 +218,21 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     assert.equal(st1.snowRunning, true);
     assert.equal(st1.flakeCount, 72);
 
-    const roofRoot = card.querySelector('.ag-santa-root');
-    assert.ok(roofRoot, 'Santa roof root must mount inside .surface-composer-card');
+    const roofRoot = outerComposer.querySelector('.ag-santa-root');
+    assert.ok(roofRoot, 'Santa roof root must mount on outer .surface-composer above top workspace/branch bar');
+    assert.equal(roofRoot.parentElement, outerComposer, 'Must mount on .surface-composer (not .surface-composer-card) so top bar is never covered');
     const stage = roofRoot.querySelector('.ag-santa-stage');
     const slots = stage.children.filter((c) => c.hasAttribute('data-santa-slot')).map((c) => c.getAttribute('data-santa-slot'));
     assert.deepEqual(slots, ['countdown', 'santa'], 'Countdown sign must be far left (#1) and Santa must be second from left (#2)');
 
-    // Pixel-art Reindeer pulling Sleigh with Santa + clicking triggers celebrate state
+    // Pixel-art Reindeer pulling Sleigh with Santa + articulated galloping legs + snow trail + clicking triggers celebrate state
     const santaSvg = stage.querySelector('[data-santa-slot="santa"]');
     assert.equal(santaSvg.getAttribute('shape-rendering'), 'crispEdges', 'Pixel sleigh must render with crispEdges');
     assert.ok(santaSvg.querySelector('.ag-santa-sleigh'), 'Must include pixel sleigh & Santa group');
     assert.ok(santaSvg.querySelector('.ag-santa-reins'), 'Must include pixel reins group');
     assert.ok(santaSvg.querySelector('.ag-santa-deer'), 'Must include pixel reindeer group');
+    assert.equal(santaSvg.querySelectorAll('.ag-deer-leg').length, 4, 'Reindeer must have 4 articulated galloping pixel legs');
+    assert.equal(santaSvg.querySelectorAll('.ag-sleigh-puff').length, 5, 'Must include 5 kicking-up snow trail puffs for in-place running illusion');
     assert.ok(santaSvg.querySelector('.ag-santa-nose'), 'Must include Rudolph glowing nose');
     santaSvg.dispatch('click', { stopPropagation() {} });
     assert.equal(roofRoot.getAttribute('data-state'), 'celebrate');
@@ -222,7 +242,7 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     ctl.sync({ christmasCountdown: 'off' });
     assert.equal(roofRoot.getAttribute('data-countdown'), 'off');
     assert.equal(ctl.getDebugState().countdown, 'off');
-    assert.equal(card.querySelectorAll('.ag-santa-root').length, 1);
+    assert.equal(outerComposer.querySelectorAll('.ag-santa-root').length, 1);
     assert.equal(ctl.getDebugState().snowRunning, true);
     ctl.sync({ christmasCountdown: 'on' });
     assert.equal(roofRoot.getAttribute('data-countdown'), 'on');
@@ -231,7 +251,7 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     ctl.sync({ christmasModule: 'no-snow' });
     assert.equal(ctl.getDebugState().snowRunning, false);
     assert.equal(body.querySelector('.ag-santa-snow-canvas'), null);
-    assert.equal(card.querySelectorAll('.ag-santa-root').length, 1);
+    assert.equal(outerComposer.querySelectorAll('.ag-santa-root').length, 1);
 
     // motionLevel='off' enforces strict 0fps sleep even in 'on' mode
     ctl.sync({ christmasModule: 'on', motionLevel: 'off' });
@@ -240,7 +260,7 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     // destroy cleans up everything cleanly
     ctl.destroy();
     assert.equal(ctl.isDestroyed(), true);
-    assert.equal(card.querySelector('.ag-santa-root'), null);
+    assert.equal(outerComposer.querySelector('.ag-santa-root'), null);
     assert.equal(body.querySelector('.ag-santa-snow-canvas'), null);
     assert.equal(head.querySelector('#ag-prism-christmas-css'), null);
   } finally {
@@ -271,9 +291,16 @@ test('composer-frost restores native holiday-frost-overlay without duplicating a
   const body = makeMiniEl('body');
   const inputBox = makeMiniEl('div');
   inputBox.setAttribute('data-testid', 'agent-input-box');
+  const outerComposer = makeMiniEl('div');
+  outerComposer.className = 'surface-composer';
+  const topBar = makeMiniEl('div');
+  topBar.setAttribute('data-testid', 'input-box-bottom-toolbar');
+  topBar.textContent = 'This Computer';
   const card = makeMiniEl('div');
   card.className = 'surface-composer-card';
-  inputBox.appendChild(card);
+  outerComposer.appendChild(topBar);
+  outerComposer.appendChild(card);
+  inputBox.appendChild(outerComposer);
   body.appendChild(inputBox);
   html.appendChild(body);
 
