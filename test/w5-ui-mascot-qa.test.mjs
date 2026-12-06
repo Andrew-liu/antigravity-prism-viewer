@@ -421,10 +421,11 @@ test('2) PR #114 home top-toolbar clearance + ask_question frame-0 peek/pointer-
   try {
     env.flushRaf();
 
-    // PR #114: home top toolbar receives data-ag-cs-top-toolbar="1" and mascot stays full-height (NOT peek)
-    assert.equal(topToolbar.getAttribute('data-ag-cs-top-toolbar'), '1', 'Home top toolbar above composer must receive data-ag-cs-top-toolbar="1"');
-    const stage = composerCard.querySelector('.ag-cs-crab');
-    assert.ok(stage, 'Mascot stage must mount on composer card');
+    // Home top toolbar stays native (0px margin-bottom) while mascot mounts on outer .surface-composer roof without peek
+    assert.equal(topToolbar.style.getPropertyValue('margin-bottom'), '', 'Home top toolbar must preserve native spacing (no 46px gap)');
+    const stage = shell.querySelector('.ag-cs-crab');
+    assert.ok(stage, 'Mascot stage must mount on outer composer shell roof');
+    assert.equal(stage.parentElement, shell, 'Mascot stage must anchor to outer composer shell above top toolbar');
     assert.equal(stage.hasAttribute('data-ag-mascot-peek'), false, 'Home top toolbar clearance must NOT trigger mascot peek');
 
     // Switch to conversation view & simulate async React mount of ask_question takeover card with initial 0px height!

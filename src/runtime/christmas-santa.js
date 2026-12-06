@@ -23,13 +23,16 @@
 
   const CHRISTMAS_CSS = [
     '.ag-santa-snow-canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:28!important;pointer-events:none!important;opacity:.9;transition:opacity .35s ease}',
-    '.ag-santa-root{position:absolute!important;left:10px;bottom:calc(100% - 2px);z-index:8;pointer-events:none!important;user-select:none!important;transform-origin:bottom left;transform:scale(var(--ag-santa-scale,1));transition:opacity .22s ease,transform .22s ease;filter:drop-shadow(0 4px 10px rgba(0,0,0,.38))}',
+    '.ag-santa-root{position:absolute!important;left:10px;bottom:100%;z-index:8;pointer-events:none!important;user-select:none!important;transform-origin:bottom left;transform:scale(var(--ag-santa-scale,1));transition:opacity .22s ease,transform .22s ease;filter:drop-shadow(0 4px 10px rgba(0,0,0,.38))}',
+    '.ag-santa-root[data-native-snow="1"]{bottom:calc(100% + 1px)}',
     'html[data-ag-cs-theme="light"] .ag-santa-root{filter:drop-shadow(0 3px 8px rgba(15,23,42,.22))}',
     '.ag-santa-root[data-visible="false"]{opacity:0!important}',
     '.ag-santa-stage{position:relative;display:flex;align-items:flex-end;gap:6px;padding:0 4px;pointer-events:none}',
-    '.ag-santa-rim-glow{position:absolute;left:4px;right:4px;bottom:-3px;height:8px;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,198,92,.38) 0%,rgba(255,198,92,.12) 55%,transparent 100%);pointer-events:none;transition:opacity .25s ease,transform .25s ease}',
+    '.ag-santa-rim-glow{position:absolute;left:4px;right:4px;bottom:-1px;height:6px;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,198,92,.34) 0%,rgba(255,198,92,.1) 55%,transparent 100%);pointer-events:none;transition:opacity .25s ease,transform .25s ease}',
+    '.ag-santa-root[data-native-snow="1"] .ag-santa-rim-glow{opacity:.5}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-rim-glow{opacity:1;transform:scaleX(1.12)}',
-    '.ag-santa-snowdrift{position:absolute;left:0;right:0;bottom:-2px;height:8px;width:100%;pointer-events:none}',
+    '.ag-santa-snowdrift{position:absolute;left:0;right:0;bottom:0;height:7px;width:100%;pointer-events:none}',
+    '.ag-santa-root[data-native-snow="1"] .ag-santa-snowdrift{display:none!important}',
     '.ag-santa-root[data-countdown="off"] .ag-santa-sign-wrap{display:none!important}',
     '.ag-santa-root[data-countdown="off"] .ag-santa-stage{gap:0;padding:0 2px}',
     '.ag-santa-sign-wrap{position:relative;width:98px;height:46px;flex-shrink:0;transform-origin:50% 96%;animation:ag-sign-sway 4.8s ease-in-out infinite;pointer-events:none}',
@@ -495,6 +498,19 @@
       return hosts;
     };
 
+    const hasActiveNativeSnow = (host) => {
+      if (!host || typeof host.querySelector !== 'function') return false;
+      const ov = host.querySelector('[data-testid="holiday-snow-overlay"]');
+      if (!ov) return false;
+      const cv = ov.querySelector?.('canvas');
+      if (!cv || !(cv.width > 0 && cv.height > 0)) return false;
+      try {
+        const st = typeof getComputedStyle === 'function' ? getComputedStyle(ov) : null;
+        if (st && (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) <= 0.01)) return false;
+      } catch {}
+      return true;
+    };
+
     const syncComposerMounts = () => {
       if (destroyed || !D) return;
       const mode = getMode();
@@ -510,20 +526,23 @@
       const cd = getChristmasCountdown(new Date(), cfg.language || D.documentElement?.getAttribute?.('data-ag-cs-lang') || 'auto');
       const cdState = isCountdownOn() ? 'on' : 'off';
       for (const card of cards) {
+        const nativeSnow = hasActiveNativeSnow(card) ? '1' : '0';
         let rootEl = card.querySelector?.(':scope > .' + ROOT_CLASS) || card.querySelector?.('.' + ROOT_CLASS);
         if (!rootEl) {
           rootEl = createEl(D, 'div', {
             class: ROOT_CLASS,
             'data-state': currentMood,
             'data-countdown': cdState,
+            'data-native-snow': nativeSnow,
             'data-visible': 'true',
             'data-ag-no-i18n': '',
             'data-ag-i18n-skip': '1',
             [OWNED_ATTR]: '1',
           }, [buildSantaRoofDom(D, cd, triggerCelebrate)]);
           card.appendChild(rootEl);
-        } else if (rootEl.getAttribute('data-countdown') !== cdState) {
-          rootEl.setAttribute('data-countdown', cdState);
+        } else {
+          if (rootEl.getAttribute('data-countdown') !== cdState) rootEl.setAttribute('data-countdown', cdState);
+          if (rootEl.getAttribute('data-native-snow') !== nativeSnow) rootEl.setAttribute('data-native-snow', nativeSnow);
         }
         const rect = typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect() : null;
         if (rect && rect.width > 0) {

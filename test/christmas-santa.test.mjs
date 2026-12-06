@@ -239,6 +239,19 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
 
     // Independent countdown sign toggle keeps Santa + snow intact while hiding countdown sign
     assert.equal(roofRoot.getAttribute('data-countdown'), 'on');
+    assert.equal(roofRoot.getAttribute('data-native-snow'), '0', 'Without native holiday-snow-overlay, fallback snowdrift is active');
+    const nativeSnowOv = makeMiniEl('div');
+    nativeSnowOv.setAttribute('data-testid', 'holiday-snow-overlay');
+    const nativeSnowCv = makeMiniEl('canvas');
+    nativeSnowCv.width = 800;
+    nativeSnowCv.height = 124;
+    nativeSnowOv.appendChild(nativeSnowCv);
+    outerComposer.appendChild(nativeSnowOv);
+    ctl.sync({ christmasModule: 'on' });
+    assert.equal(roofRoot.getAttribute('data-native-snow'), '1', 'With active native holiday-snow-overlay, aligns onto native snow ridge and hides duplicate snowdrift');
+    nativeSnowOv.remove();
+    ctl.sync({ christmasModule: 'on' });
+    assert.equal(roofRoot.getAttribute('data-native-snow'), '0');
     ctl.sync({ christmasCountdown: 'off' });
     assert.equal(roofRoot.getAttribute('data-countdown'), 'off');
     assert.equal(ctl.getDebugState().countdown, 'off');

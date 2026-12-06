@@ -441,7 +441,7 @@ if (th && String(th[K_TC] || '').includes('...')) isThinking = true;
 return { cascadeId, isRunning, isThinking, hasError };
 };
 
-let crabRemoveAttrTimer = 0, queuedCrabAnchor = null, lastQueuedRoofH = 48, prevRoofKind = '';
+let crabRemoveAttrTimer = 0, queuedCrabAnchor = null, topToolbarCrabAnchor = null, lastQueuedRoofH = 48, prevRoofKind = '';
 const A_CA = 'data-ag-cs-crab-anchor', getMascotHop = () => gMod('__agPrismMascotHop'), syncRigPwr = () => safe(() => msRig?.syncPowerState?.());
 
 const unmountCrab = () => {
@@ -451,7 +451,7 @@ safe(() => msRig?.dispose?.());
 msRoot?.[K_PE]?.removeChild(msRoot);
 ra(msAnc, A_CA);
 if (ha(de(), 'data-ag-cs-has-crab')) ra(de(), 'data-ag-cs-has-crab');
-msRoot = msRig = msAnc = msOrch = queuedCrabAnchor = null;
+msRoot = msRig = msAnc = msOrch = queuedCrabAnchor = topToolbarCrabAnchor = null;
 msLastTier = undefined; msLastHostSleep = false; lastQueuedRoofH = 48; prevRoofKind = '';
 };
 
@@ -478,7 +478,7 @@ stage.className = 'ag-cs-crab ag-cs-dual-stage';
 sa(stage, 'data-mascot-stage', 'true'); sa(stage, 'aria-hidden', 'true'); sa(stage, 'data-ag-no-i18n'); sa(stage, 'data-ag-owned', '1');
 msRoot = stage;
 }
-const hc = queuedCrabAnchor || activeCard, ak = queuedCrabAnchor ? 'queued' : 'composer', prevP = msRoot[K_PE];
+const hc = queuedCrabAnchor || topToolbarCrabAnchor || activeCard, ak = queuedCrabAnchor ? 'queued' : 'composer', prevP = msRoot[K_PE];
 const prevAk = (prevP && ga(prevP, A_CA)) || prevRoofKind;
 const commitAnc = () => {
 if (msRoot[K_PE] !== hc) { ra(msAnc, A_CA); sa(hc, A_CA, ak); hc.appendChild(msRoot); msAnc = hc; return true; }
@@ -898,7 +898,7 @@ const measureCardClr = (card, ib, act, isPri = true, m = null, pTk = null) => {
 if (!ib) return null;
 const inSub = !!(cl(ib, S_SUB)), ea = !!(act && !inSub && ga(de(), 'data-ag-prism-mode') !== 'chat'), og = !inSub && !!isPri;
 const mo = !!(ea && qs(ib, '[role="listbox"], [role="option"], [data-testid="slash-command-menu"]'));
-let _lay, low = false, visTk = false, queuedAnchor = null, queuedRoofH = 0;
+let _lay, low = false, visTk = false, queuedAnchor = null, topToolbarAnchor = null, queuedRoofH = 0;
 const getLay = () => (_lay ??= (card?.offsetHeight || rc(card)?.height || 0) > 0), sh = cl(card, '#antigravity\\.agentSidePanelInputBox') || card[K_PE], ops = [];
 const pq = (el, ok) => { const on = ea && ok && !low; ops.push([el, A_Q, on, '46px']); if (on) low = true; };
 if (sh && sh !== ib) {
@@ -914,11 +914,11 @@ const pos = !tb ? styV(ch, 'position', m) : '';
 const isAbs = !tb && (pos ? pos === 'absolute' || pos === 'fixed' : /(?:^|\s)(?:absolute|fixed)(?:\s|$)/.test(ch.className || ''));
 const hdr = tb || (!isAbs && qs(ch, 'button,[role="button"]'));
 const ttOn = !!(ea && !seenTt && hdr && !isHidEl(ch, getLay(), m) && !isHidEl(hdr, getLay(), m));
-if (ttOn) seenTt = true;
-ops.push([ch, A_TT, ttOn, '46px']);
+if (ttOn) { seenTt = true; topToolbarAnchor = sh; }
+ops.push([ch, A_TT, false, '']);
 }
 }
-for (const oldTt of qa(sh, '[' + A_TT + ']')) if (!ops.some(([el, a]) => a === A_TT && el === oldTt)) ops.push([oldTt, A_TT, false, '46px']);
+for (const oldTt of qa(sh, '[' + A_TT + ']')) if (!ops.some(([el, a]) => a === A_TT && el === oldTt)) ops.push([oldTt, A_TT, false, '']);
 }
 let stop = sh && sh !== ib ? sh : card;
 while (stop?.[K_PE] && stop[K_PE] !== ib) stop = stop[K_PE];
@@ -964,7 +964,7 @@ seen.add(tgt);
 }
 for (const s of qa(scope, '[' + A_TK + ']')) if (!seen.has(s) && (inSub || !cl(s, S_SUB)) && (og || !pTk?.has(s))) ops.push([s, A_TK, false, '46px']);
 }
-return { ib, mo, ops, og, tko: og && ea && visTk, queuedAnchor, queuedRoofH };
+return { ib, mo, ops, og, tko: og && ea && visTk, queuedAnchor, topToolbarAnchor, queuedRoofH };
 };
 const syncCrabClearance = (card, ib, act, isPri = true, pl = null) => {
 const p = pl || measureCardClr(card, ib, act, isPri);
@@ -1142,6 +1142,7 @@ const pCov = !!(pO.openNow && (!pO.openHost || !primaryConv || primaryConv.conta
 const mascotShouldPeek = !!(cPlan.awaitingDecision || pPl?.tko || pPl?.mo || pPl?.ops?.some(([, a, o]) => o && a !== A_TT) || detectVisibleDecisionTakeover(null, primaryConv, true) || pCov || ga(de(), 'data-ag-pp-open') === '1');
 const activeInfoForCrab = getLightweightActiveInfo(primaryCard);
 queuedCrabAnchor = pPl?.queuedAnchor || null;
+topToolbarCrabAnchor = pPl?.topToolbarAnchor || null;
 syncCrab(primaryCard, activeInfoForCrab, primaryModelInfo, mascotShouldPeek ? 'peek' : 'none', pPl?.queuedRoofH || 0);
 syncConvAuraSemantics(activeInfoForCrab, cPlan.awaitingDecision);
 if (hs.pendingModelShiftNotify) { hs.pendingModelShiftNotify = false; notifyMascot('model-shift'); }

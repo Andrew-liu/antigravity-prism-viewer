@@ -434,7 +434,7 @@ return { animated: false, reason: 'same-anchor' };
 
 if (!profile.enabled) { cancelActiveTransition(); return { animated: false, reason: 'motion-disabled' }; }
 const effectiveFrom = actualParent || fromAnchor;
-if (!effectiveFrom || effectiveFrom === toAnchor) { cancelActiveTransition(); return { animated: false, reason: 'no-source-anchor' }; }
+if (!effectiveFrom || effectiveFrom === toAnchor || effectiveFrom.isConnected === false) { cancelActiveTransition(); return { animated: false, reason: 'no-source-anchor' }; }
 
 const fromRect = opts.fromRect || readRect(effectiveFrom);
 const toRect = opts.toRect || readRect(toAnchor);
