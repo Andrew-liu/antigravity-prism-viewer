@@ -170,6 +170,7 @@
     language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
     hostLocalization: S_AUTO,
     composerRestyle: S_T,
+    composerFrost: S_ON,
     placeholderStyle: mkSp(['studio', 'host']),
     smoothCaret: S_T,
     scrollBottomMotion: mkSp(['smooth', 'instant']),
@@ -177,6 +178,7 @@
     codeLigatures: S_F,
     mascot: mkSp(['crab', 'minis', 'quad', 'quad-minis', 'off'], null, { dual: 'crab' }),
     christmasModule: mkSp(['on', 'no-snow', 'off'], 'on'),
+    christmasCountdown: S_ON,
     sidebarRestyle: S_T,
     sidebarCompact: S_F,
     sidebarNavFold: mkSp(['off', 'on']),
@@ -1492,7 +1494,7 @@
         val = /^zh-(?:tw|hk|mo|hant)\b/.test(low) ? 'zh-TW' : /^zh\b/.test(low) ? 'zh-CN' : 'en';
       }
     }
-    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'christmasModule' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
+    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'christmasModule' || key === 'christmasCountdown' || key === 'composerFrost' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
     if (key === 'convRipple' && typeof val === 'boolean') val = val ? 'medium' : 'off';
     if (typeof spec.default === 'string' && typeof val === 'number' && Number.isFinite(val)) val = String(val);
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
@@ -2124,6 +2126,7 @@
             RS('language', langOpts),
             RS('hostLocalization', [['auto', U('optHostI18nAuto', 'Auto')], ['on', U('optHostI18nOn', U('onLabel', 'On'))], ['off', U('optHostI18nOff', U('offLabel', 'Off'))]], 'HostI18n'),
             RS('composerRestyle', onOff, 'Composer'),
+            R('composerFrost', 'setComposerFrostTitle', 'setComposerFrostDesc', onOffStr),
             RS('placeholderStyle', [['studio', 'Studio'], ['host', U('optPlaceholderHost')]], 'Placeholder'),
             RS('smoothCaret', onOff),
             RS('scrollBottomMotion', [['smooth', U('optScrollBottomSmooth', 'Glide')], ['instant', U('optScrollBottomInstant', 'Instant')]], 'ScrollBottom'),
@@ -2137,9 +2140,10 @@
             ]),
             R('christmasModule', 'setChristmasModuleTitle', 'setChristmasModuleDesc', [
               ['on', U('optChristmasOn', 'Santa + Snow')],
-              ['no-snow', U('optChristmasNoSnow', 'Santa & Sign Only')],
+              ['no-snow', U('optChristmasNoSnow', 'Santa Only')],
               ['off', U('optChristmasOff', U('offLabel', 'Off'))],
             ]),
+            R('christmasCountdown', 'setChristmasCountdownTitle', 'setChristmasCountdownDesc', onOffStr),
             RS('sidebarRestyle', onOff, 'Sidebar'),
             RS('sidebarCompact', onOff),
             R('sidebarNavFold', 'setSidebarNavFoldLabel', 'setSidebarNavFoldDesc', [['off', U('optSidebarNavFoldOff', 'Show All')], ['on', U('optSidebarNavFoldOn', 'Fold Extra')]]),
@@ -2248,10 +2252,10 @@
               id: 'interaction',
               title: U('grpInteraction'),
               sections: [
-                { id: 'composer', keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
+                { id: 'composer', keys: ['composerRestyle', 'composerFrost', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
                 { id: 'typography', keys: ['codeFont', 'codeLigatures'] },
                 { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
-                { id: 'mascot', keys: ['mascot', 'christmasModule'] },
+                { id: 'mascot', keys: ['mascot', 'christmasModule', 'christmasCountdown'] },
               ],
             },
             {

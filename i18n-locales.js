@@ -379,8 +379,12 @@
     "setChristmasModuleTitle": ["圣诞老人与雪花特效", "聖誕老人與雪花特效", "Christmas Santa & Snowfall"],
     "setChristmasModuleDesc": ["在输入框顶部左侧挂载节日倒计时木牌（最左）与动态招手圣诞老人（左二），并叠加全屏穿透飘雪；点击圣诞老人或发送消息会摇铃庆祝，关闭时零编译零内存。", "在輸入框頂部左側掛載節日倒數木牌（最左）與動態招手聖誕老人（左二），並疊加全螢幕穿透飄雪；點擊聖誕老人或發送訊息會搖鈴慶祝，關閉時零編譯零記憶體。", "Mounts a fairy-lit Christmas countdown sign (far left) and animated waving Santa Claus (second from left) on the composer roof with click-through snowfall. Click Santa or send a message to ring the sleigh bell; 0 B when off."],
     "optChristmasOn": ["圣诞老人 + 飘雪", "聖誕老人 + 飄雪", "Santa + Snow"],
-    "optChristmasNoSnow": ["仅圣诞老人与倒计时", "僅聖誕老人與倒數", "Santa & Sign Only"],
+    "optChristmasNoSnow": ["仅圣诞老人", "僅聖誕老人", "Santa Only"],
     "optChristmasOff": ["关闭", "關閉", "Off"],
+    "setChristmasCountdownTitle": ["圣诞节日倒计时牌", "聖誕節日倒數木牌", "Christmas Countdown Sign"],
+    "setChristmasCountdownDesc": ["独立控制输入框顶部最左侧的彩灯积雪倒计时木牌，关闭后仅保留圣诞老人与飘雪。", "獨立控制輸入框頂部最左側的彩燈積雪倒數木牌，關閉後僅保留聖誕老人與飄雪。", "Independently toggle the fairy-lit wooden Christmas countdown sign on the far left of the composer roof while keeping Santa and snowfall."],
+    "setComposerFrostTitle": ["输入框冰冻特效", "輸入框冰凍特效", "Composer Frost Crystal Overlay"],
+    "setComposerFrostDesc": ["还原 Antigravity 官方输入框冰晶结霜特效（宿主未启用季节皮肤时自动绘制同款 0fps 静态冰晶兜底），可与光学重塑、丝滑光标、思考流光等输入框特效自由多选叠加。", "還原 Antigravity 官方輸入框冰晶結霜特效（宿主未啟用季節皮膚時自動繪製同款 0fps 靜態冰晶兜底），可與光學重塑、絲滑游標、思考流光等輸入框特效自由多選疊加。", "Restores Antigravity's native composer ice-crystal frost overlay (with a matching 0fps static procedural frost fallback when seasonal host frost is inactive). Independently stackable with all other composer effects."],
   };
 
   const RUNTIME_UI_KEYS = Object.freeze([

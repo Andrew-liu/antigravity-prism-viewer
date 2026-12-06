@@ -285,6 +285,7 @@ test('FSM 2: Per-Channel circuit breaker trips to cooldown after 3 consecutive f
       effortSliderModule: 'off',
       dashboardModule: 'off',
       christmasModule: 'off',
+      composerFrost: 'off',
       sidebarRestyle: false,
       sidebarNavFold: 'off',
       scrollBottomMotion: 'instant',

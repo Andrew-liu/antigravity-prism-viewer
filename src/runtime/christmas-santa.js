@@ -30,6 +30,8 @@
     '.ag-santa-rim-glow{position:absolute;left:4px;right:4px;bottom:-3px;height:9px;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,198,92,.42) 0%,rgba(255,198,92,.14) 55%,transparent 100%);pointer-events:none;transition:opacity .25s ease,transform .25s ease}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-rim-glow{opacity:1;transform:scaleX(1.14)}',
     '.ag-santa-snowdrift{position:absolute;left:0;right:0;bottom:-2px;height:10px;width:100%;pointer-events:none}',
+    '.ag-santa-root[data-countdown="off"] .ag-santa-sign-wrap{display:none!important}',
+    '.ag-santa-root[data-countdown="off"] .ag-santa-stage{gap:0;padding:0 4px}',
     '.ag-santa-sign-wrap{position:relative;width:146px;height:70px;flex-shrink:0;transform-origin:50% 95%;animation:ag-sign-sway 4.4s ease-in-out infinite;pointer-events:none}',
     '.ag-santa-figure{width:72px;height:76px;flex-shrink:0;transform-origin:50% 94%;animation:ag-santa-bob 2.8s ease-in-out infinite;pointer-events:auto;cursor:pointer}',
     '.ag-santa-head{transform-origin:48px 34px;transition:transform .22s cubic-bezier(.22,1,.36,1)}',
@@ -269,7 +271,7 @@
     const D = typeof document !== 'undefined' ? document : null;
     const W = typeof window !== 'undefined' ? window : G;
     let destroyed = false;
-    let cfg = Object.assign({ christmasModule: 'on', language: 'auto', motionLevel: 'ultra', performanceMode: 'balanced' }, bootCfg || {});
+    let cfg = Object.assign({ christmasModule: 'on', christmasCountdown: 'on', language: 'auto', motionLevel: 'ultra', performanceMode: 'balanced' }, bootCfg || {});
     let snowCanvas = null;
     let snowCtx = null;
     let flakes = [];
@@ -289,6 +291,8 @@
       if (m === 'off' || m === false) return 'off';
       return m === 'no-snow' ? 'no-snow' : 'on';
     };
+
+    const isCountdownOn = () => cfg.christmasCountdown !== 'off' && cfg.christmasCountdown !== false;
 
     const isMotionOff = () => {
       const h = D?.documentElement;
@@ -386,18 +390,22 @@
         if (!r.parentElement || !activeSet.has(r.parentElement)) r.remove?.();
       }
       const cd = getChristmasCountdown(new Date(), cfg.language || D.documentElement?.getAttribute?.('data-ag-cs-lang') || 'auto');
+      const cdState = isCountdownOn() ? 'on' : 'off';
       for (const card of cards) {
         let rootEl = card.querySelector?.(':scope > .' + ROOT_CLASS) || card.querySelector?.('.' + ROOT_CLASS);
         if (!rootEl) {
           rootEl = createEl(D, 'div', {
             class: ROOT_CLASS,
             'data-state': currentMood,
+            'data-countdown': cdState,
             'data-visible': 'true',
             'data-ag-no-i18n': '',
             'data-ag-i18n-skip': '1',
             [OWNED_ATTR]: '1',
           }, [buildSantaRoofDom(D, cd, triggerCelebrate)]);
           card.appendChild(rootEl);
+        } else if (rootEl.getAttribute('data-countdown') !== cdState) {
+          rootEl.setAttribute('data-countdown', cdState);
         }
         const rect = typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect() : null;
         if (rect && rect.width > 0) {
@@ -628,6 +636,7 @@
       getDebugState: () => ({
         destroyed,
         mode: getMode(),
+        countdown: isCountdownOn() ? 'on' : 'off',
         mood: currentMood,
         snowRunning: Boolean(snowRaf),
         flakeCount: flakes.length,

@@ -282,10 +282,13 @@ const DASHBOARD_REMOVE_EXPRESSION = `(() => {
 
 const CHRISTMAS_REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrismChristmas || globalThis.__agPrismChristmas)?.destroy?.(); } catch {}
+  try { (window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)?.destroy?.(); } catch {}
   try { document.getElementById?.('ag-prism-christmas-css')?.remove?.(); } catch {}
-  try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root')?.forEach?.((n) => n.remove()); } catch {}
+  try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root, .ag-cs-frost-overlay')?.forEach?.((n) => n.remove()); } catch {}
   try { delete window.__agPrismChristmas; } catch {}
   try { delete globalThis.__agPrismChristmas; } catch {}
+  try { delete window.__agPrismComposerFrost; } catch {}
+  try { delete globalThis.__agPrismComposerFrost; } catch {}
   return { ok: true, status: 'off' };
 })()`;
 

@@ -133,7 +133,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     label: 'Settings Panel & Locales',
     configKeys: [
       'language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom',
-      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule',
+      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule', 'christmasCountdown', 'composerFrost',
       'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
       'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
     ],
@@ -263,9 +263,9 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   defineSpec({
     id: 'christmas', channelNumber: 18, order: 180, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
-    label: 'Christmas Santa, Countdown & Snowfall',
-    configKeys: ['christmasModule', 'language', 'motionLevel', 'performanceMode'],
-    files: ['src/runtime/christmas-santa.js'],
+    label: 'Christmas Santa, Countdown & Composer Frost',
+    configKeys: ['christmasModule', 'christmasCountdown', 'composerFrost', 'language', 'motionLevel', 'performanceMode'],
+    files: ['src/runtime/christmas-santa.js', 'src/runtime/composer-frost.js'],
     mountGlobal: '__agPrismChristmas',
     respectSkippedByLiveCfg: true,
     budgetBytes: 48 * 1024,
@@ -273,8 +273,15 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'hasChristmas: Boolean(window.__agPrismChristmas || globalThis.__agPrismChristmas)',
       "christmasCodeHash: String((window.__agPrismChristmas || globalThis.__agPrismChristmas)?.__prismCodeHash || '')",
     ],
-    defaultShouldEnable: (cfg) => cfg?.christmasModule !== 'off' && cfg?.christmasModule !== false,
-    cfgSig: (cfg) => (cfg?.christmasModule === 'off' || cfg?.christmasModule === false ? 'off' : String(cfg?.christmasModule || 'on')),
+    defaultShouldEnable: (cfg) =>
+      (cfg?.christmasModule !== 'off' && cfg?.christmasModule !== false) ||
+      (cfg?.composerFrost !== 'off' && cfg?.composerFrost !== false),
+    cfgSig: (cfg) => {
+      const xm = cfg?.christmasModule === 'off' || cfg?.christmasModule === false ? 'off' : String(cfg?.christmasModule || 'on');
+      const cd = cfg?.christmasCountdown === 'off' || cfg?.christmasCountdown === false ? 'off' : 'on';
+      const fr = cfg?.composerFrost === 'off' || cfg?.composerFrost === false ? 'off' : 'on';
+      return xm === 'off' && fr === 'off' ? 'off' : `${xm}:${cd}:${fr}`;
+    },
   }),
 ]);
 

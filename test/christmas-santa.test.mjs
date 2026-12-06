@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -7,6 +8,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const xmasMod = require(path.join(ROOT, 'src', 'runtime', 'christmas-santa.js'));
+const frostMod = require(path.join(ROOT, 'src', 'runtime', 'composer-frost.js'));
 
 function makeMiniEl(tag) {
   const attrs = new Map();
@@ -64,9 +66,16 @@ function makeMiniEl(tag) {
         setTransform() {},
         clearRect() {},
         beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() {},
         arc() {},
         fill() {},
+        fillRect() {},
+        createRadialGradient() { return { addColorStop() {} }; },
         fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
       };
     },
     querySelectorAll(sel) {
@@ -203,6 +212,16 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     santaSvg.dispatch('click', { stopPropagation() {} });
     assert.equal(roofRoot.getAttribute('data-state'), 'celebrate');
 
+    // Independent countdown sign toggle keeps Santa + snow intact while hiding countdown sign
+    assert.equal(roofRoot.getAttribute('data-countdown'), 'on');
+    ctl.sync({ christmasCountdown: 'off' });
+    assert.equal(roofRoot.getAttribute('data-countdown'), 'off');
+    assert.equal(ctl.getDebugState().countdown, 'off');
+    assert.equal(card.querySelectorAll('.ag-santa-root').length, 1);
+    assert.equal(ctl.getDebugState().snowRunning, true);
+    ctl.sync({ christmasCountdown: 'on' });
+    assert.equal(roofRoot.getAttribute('data-countdown'), 'on');
+
     // no-snow keeps roof Santa + sign but stops and removes snow canvas
     ctl.sync({ christmasModule: 'no-snow' });
     assert.equal(ctl.getDebugState().snowRunning, false);
@@ -227,13 +246,97 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
   }
 });
 
-test('Channel 18 christmas compiles within budget when enabled and returns 0 B when off', () => {
+test('composer-frost restores native holiday-frost-overlay without duplicating and draws 0fps fallback when absent', () => {
+  const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(styleCss.includes('& .surface-composer-card{z-index:auto!important}'), 'surface-composer-card must stay unsealed');
+  assert.ok(
+    styleCss.includes('html[data-ag-cs-style][data-ag-cs-frost="on"]{& .surface-composer-card>[data-testid="holiday-frost-overlay"],& .surface-composer-card>.ag-cs-frost-overlay{z-index:1!important'),
+    'style.css must lift native holiday-frost-overlay to z-index 1 when composerFrost is on'
+  );
+  assert.ok(
+    styleCss.includes('html[data-ag-cs-style][data-ag-cs-frost="off"] .surface-composer-card>:is([data-testid="holiday-frost-overlay"],.ag-cs-frost-overlay){display:none!important}'),
+    'style.css must hide frost overlays when composerFrost is off'
+  );
+
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+
+  const html = makeMiniEl('html');
+  html.setAttribute('data-ag-cs-theme', 'dark');
+  const body = makeMiniEl('body');
+  const inputBox = makeMiniEl('div');
+  inputBox.setAttribute('data-testid', 'agent-input-box');
+  const card = makeMiniEl('div');
+  card.className = 'surface-composer-card';
+  inputBox.appendChild(card);
+  body.appendChild(inputBox);
+  html.appendChild(body);
+
+  const doc = {
+    documentElement: html,
+    body,
+    hidden: false,
+    createElement: (t) => makeMiniEl(t),
+    querySelectorAll: (sel) => html.querySelectorAll(sel),
+    querySelector: (sel) => html.querySelector(sel),
+  };
+  globalThis.document = doc;
+  globalThis.window = {
+    document: doc,
+    devicePixelRatio: 2,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    // 1. Without native frost overlay -> draws deterministic static fallback canvas
+    const ctl = frostMod.createComposerFrostController({ composerFrost: 'on' });
+    assert.equal(ctl.getDebugState().enabled, true);
+    assert.equal(ctl.getDebugState().fallbackCount, 1);
+    const fb = card.querySelector('.' + frostMod.FROST_CLASS);
+    assert.ok(fb && fb.width > 0 && fb.height > 0);
+    assert.equal(fb.getAttribute('data-ag-frost-sig'), '720x96:D');
+
+    // 2. Theme switch to light updates signature
+    html.setAttribute('data-ag-cs-theme', 'light');
+    ctl.sync({ composerFrost: 'on' });
+    assert.equal(fb.getAttribute('data-ag-frost-sig'), '720x96:L');
+
+    // 3. When native [data-testid="holiday-frost-overlay"] with non-empty canvas exists -> removes fallback (0 duplication)
+    const nativeOv = makeMiniEl('div');
+    nativeOv.setAttribute('data-testid', 'holiday-frost-overlay');
+    const nativeCv = makeMiniEl('canvas');
+    nativeCv.width = 766;
+    nativeCv.height = 97;
+    nativeOv.appendChild(nativeCv);
+    card.appendChild(nativeOv);
+    ctl.sync({ composerFrost: 'on' });
+    assert.equal(frostMod.hasActiveNativeFrost(card), true);
+    assert.equal(ctl.getDebugState().fallbackCount, 0);
+
+    // 4. Turning composerFrost off keeps fallback removed and destroys cleanly
+    nativeOv.remove();
+    ctl.sync({ composerFrost: 'off' });
+    assert.equal(ctl.getDebugState().enabled, false);
+    assert.equal(ctl.getDebugState().fallbackCount, 0);
+
+    ctl.destroy();
+    assert.equal(ctl.isDestroyed(), true);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+  }
+});
+
+test('Channel 18 christmas compiles within budget for independent Santa/Frost toggles and returns 0 B when both off', () => {
   const ch = cdp.findChannel('christmas');
   assert.ok(ch, 'Channel 18 christmas must be registered in CHANNEL_REGISTRY');
   assert.equal(ch.channelNumber, 18);
-  assert.equal(ch.shouldEnable({ ...cdp.DEFAULT_CONFIG, christmasModule: 'off' }), false);
-  assert.equal(ch.build({ ...cdp.DEFAULT_CONFIG, christmasModule: 'off' }, { noDiskCache: true }), '');
-  const expr = ch.build({ ...cdp.DEFAULT_CONFIG, christmasModule: 'on' }, { noDiskCache: true });
+  assert.equal(ch.shouldEnable({ ...cdp.DEFAULT_CONFIG, christmasModule: 'off', composerFrost: 'off' }), false);
+  assert.equal(ch.build({ ...cdp.DEFAULT_CONFIG, christmasModule: 'off', composerFrost: 'off' }, { noDiskCache: true }), '');
+  assert.equal(ch.shouldEnable({ ...cdp.DEFAULT_CONFIG, christmasModule: 'off', composerFrost: 'on' }), true);
+  assert.equal(ch.shouldEnable({ ...cdp.DEFAULT_CONFIG, christmasModule: 'on', composerFrost: 'off' }), true);
+  const expr = ch.build({ ...cdp.DEFAULT_CONFIG, christmasModule: 'on', composerFrost: 'on' }, { noDiskCache: true });
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes > 0 && bytes <= ch.budgetBytes, `Channel 18 size ${bytes}B must be within ${ch.budgetBytes}B`);
 });

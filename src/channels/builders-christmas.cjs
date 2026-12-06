@@ -16,12 +16,15 @@ const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 
 const CHRISTMAS_FILES = Object.freeze([
   'src/runtime/christmas-santa.js',
+  'src/runtime/composer-frost.js',
 ]);
 
 function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
   function shouldEnableChristmas(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    return cfg.christmasModule !== 'off' && cfg.christmasModule !== false;
+    const xmasOn = cfg.christmasModule !== 'off' && cfg.christmasModule !== false;
+    const frostOn = cfg.composerFrost !== 'off' && cfg.composerFrost !== false;
+    return xmasOn || frostOn;
   }
 
   function readCompiledChristmasAssets(opts = null) {
@@ -69,7 +72,9 @@ function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
       config &&
       typeof config === 'object' &&
       ('cachePath' in config || 'noDiskCache' in config || 'deferCacheWrite' in config) &&
-      !('christmasModule' in config)
+      !('christmasModule' in config) &&
+      !('christmasCountdown' in config) &&
+      !('composerFrost' in config)
     ) {
       resolvedOpts = config;
       resolvedCfg = null;
@@ -88,10 +93,13 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 
     const cleanupChristmas = () => {
       try { (window.__agPrismChristmas || globalThis.__agPrismChristmas)?.destroy?.(); } catch {}
+      try { (window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)?.destroy?.(); } catch {}
       try { document.getElementById?.('ag-prism-christmas-css')?.remove?.(); } catch {}
-      try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root')?.forEach?.((n) => n.remove()); } catch {}
+      try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root, .ag-cs-frost-overlay')?.forEach?.((n) => n.remove()); } catch {}
       try { delete window.__agPrismChristmas; } catch {}
       try { delete globalThis.__agPrismChristmas; } catch {}
+      try { delete window.__agPrismComposerFrost; } catch {}
+      try { delete globalThis.__agPrismComposerFrost; } catch {}
     };
     const getLiveCfg = () => {
       try {
@@ -107,19 +115,24 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
         return { ok: false, status: 'skipped-non-host' };
       }
       const liveCfg = getLiveCfg();
-      if (liveCfg && (liveCfg.christmasModule === 'off' || liveCfg.christmasModule === false)) {
+      const effectiveCfg = liveCfg || bootCfg;
+      const xmasOff = effectiveCfg.christmasModule === 'off' || effectiveCfg.christmasModule === false;
+      const frostOff = effectiveCfg.composerFrost === 'off' || effectiveCfg.composerFrost === false;
+      if (liveCfg && xmasOff && frostOff) {
         cleanupChristmas();
         return { ok: true, status: 'off', skippedByLiveCfg: true };
       }
-      const effectiveCfg = liveCfg || bootCfg;
       const existing = window.__agPrismChristmas || globalThis.__agPrismChristmas;
+      const existingFrost = window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost;
       if (existing && !existing.isDestroyed?.() && existing.__prismCodeHash === targetHash) {
         try { existing.sync?.(effectiveCfg); } catch {}
+        try { existingFrost?.sync?.(effectiveCfg); } catch {}
         return { ok: true, reused: true, codeHash: targetHash };
       }
       cleanupChristmas();
       ${minRuntime}
       const mod = window.__agPrismChristmas || globalThis.__agPrismChristmas;
+      const frostMod = window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost;
       if (!mod || typeof mod.createChristmasController !== 'function') {
         return { ok: false, error: 'christmas_factory_missing' };
       }
@@ -127,6 +140,12 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       ctl.__prismCodeHash = targetHash;
       window.__agPrismChristmas = ctl;
       globalThis.__agPrismChristmas = ctl;
+      if (frostMod && typeof frostMod.createComposerFrostController === 'function') {
+        const fCtl = frostMod.createComposerFrostController(effectiveCfg);
+        fCtl.__prismCodeHash = targetHash;
+        window.__agPrismComposerFrost = fCtl;
+        globalThis.__agPrismComposerFrost = fCtl;
+      }
       return { ok: true, mounted: true, codeHash: targetHash };
     };
 
