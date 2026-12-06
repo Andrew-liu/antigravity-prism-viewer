@@ -113,27 +113,27 @@ function makeMiniEl(tag) {
   return el;
 }
 
-test('christmas countdown calculates days accurately across 3 locales and year rollover', () => {
+test('christmas countdown calculates days accurately with crisp English label across locales and year rollover', () => {
   const dec6 = new Date(2026, 11, 6, 13, 0, 0);
   const en = xmasMod.getChristmasCountdown(dec6, 'en');
   assert.equal(en.days, 19);
   assert.equal(en.numberText, '19');
-  assert.equal(en.labelText, 'DAYS TO CHRISTMAS');
-  assert.equal(/[\u4e00-\u9fff]/.test(en.labelText), false, 'en countdown must have 0 CJK chars');
+  assert.equal(en.labelText, 'TO CHRISTMAS');
+  assert.equal(/[\u4e00-\u9fff]/.test(en.labelText), false, 'countdown label must be crisp English with 0 CJK chars');
 
   const zhCn = xmasMod.getChristmasCountdown(dec6, 'zh-CN');
   assert.equal(zhCn.days, 19);
-  assert.equal(zhCn.labelText, '天后圣诞节');
+  assert.equal(zhCn.labelText, 'TO CHRISTMAS');
 
   const zhTw = xmasMod.getChristmasCountdown(dec6, 'zh-TW');
   assert.equal(zhTw.days, 19);
-  assert.equal(zhTw.labelText, '天後聖誕節');
+  assert.equal(zhTw.labelText, 'TO CHRISTMAS');
 
   const dec25 = new Date(2026, 11, 25, 10, 0, 0);
   const dayOf = xmasMod.getChristmasCountdown(dec25, 'en');
   assert.equal(dayOf.isChristmas, true);
   assert.equal(dayOf.numberText, '★');
-  assert.equal(dayOf.labelText, 'MERRY CHRISTMAS!');
+  assert.equal(dayOf.labelText, 'CHRISTMAS!');
 
   const dec26 = new Date(2026, 11, 26, 10, 0, 0);
   assert.equal(xmasMod.getChristmasCountdown(dec26, 'en').days, 364);
@@ -207,8 +207,13 @@ test('christmas DOM places countdown sign far left (#1) and Santa second from le
     const slots = stage.children.filter((c) => c.hasAttribute('data-santa-slot')).map((c) => c.getAttribute('data-santa-slot'));
     assert.deepEqual(slots, ['countdown', 'santa'], 'Countdown sign must be far left (#1) and Santa must be second from left (#2)');
 
-    // Clicking Santa triggers celebrate state
+    // Pixel-art Reindeer pulling Sleigh with Santa + clicking triggers celebrate state
     const santaSvg = stage.querySelector('[data-santa-slot="santa"]');
+    assert.equal(santaSvg.getAttribute('shape-rendering'), 'crispEdges', 'Pixel sleigh must render with crispEdges');
+    assert.ok(santaSvg.querySelector('.ag-santa-sleigh'), 'Must include pixel sleigh & Santa group');
+    assert.ok(santaSvg.querySelector('.ag-santa-reins'), 'Must include pixel reins group');
+    assert.ok(santaSvg.querySelector('.ag-santa-deer'), 'Must include pixel reindeer group');
+    assert.ok(santaSvg.querySelector('.ag-santa-nose'), 'Must include Rudolph glowing nose');
     santaSvg.dispatch('click', { stopPropagation() {} });
     assert.equal(roofRoot.getAttribute('data-state'), 'celebrate');
 

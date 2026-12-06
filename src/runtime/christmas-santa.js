@@ -23,65 +23,149 @@
 
   const CHRISTMAS_CSS = [
     '.ag-santa-snow-canvas{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:28!important;pointer-events:none!important;opacity:.9;transition:opacity .35s ease}',
-    '.ag-santa-root{position:absolute!important;left:10px;bottom:calc(100% - 2px);z-index:8;pointer-events:none!important;user-select:none!important;transform-origin:bottom left;transform:scale(var(--ag-santa-scale,.84));transition:opacity .22s ease,transform .22s ease;filter:drop-shadow(0 6px 12px rgba(0,0,0,.38))}',
-    'html[data-ag-cs-theme="light"] .ag-santa-root{filter:drop-shadow(0 4px 10px rgba(15,23,42,.2))}',
+    '.ag-santa-root{position:absolute!important;left:10px;bottom:calc(100% - 2px);z-index:8;pointer-events:none!important;user-select:none!important;transform-origin:bottom left;transform:scale(var(--ag-santa-scale,1));transition:opacity .22s ease,transform .22s ease;filter:drop-shadow(0 4px 10px rgba(0,0,0,.38))}',
+    'html[data-ag-cs-theme="light"] .ag-santa-root{filter:drop-shadow(0 3px 8px rgba(15,23,42,.22))}',
     '.ag-santa-root[data-visible="false"]{opacity:0!important}',
-    '.ag-santa-stage{position:relative;display:flex;align-items:flex-end;gap:4px;padding:0 6px;pointer-events:none}',
-    '.ag-santa-rim-glow{position:absolute;left:4px;right:4px;bottom:-3px;height:9px;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,198,92,.42) 0%,rgba(255,198,92,.14) 55%,transparent 100%);pointer-events:none;transition:opacity .25s ease,transform .25s ease}',
-    '.ag-santa-root[data-state="celebrate"] .ag-santa-rim-glow{opacity:1;transform:scaleX(1.14)}',
-    '.ag-santa-snowdrift{position:absolute;left:0;right:0;bottom:-2px;height:10px;width:100%;pointer-events:none}',
+    '.ag-santa-stage{position:relative;display:flex;align-items:flex-end;gap:6px;padding:0 4px;pointer-events:none}',
+    '.ag-santa-rim-glow{position:absolute;left:4px;right:4px;bottom:-3px;height:8px;border-radius:999px;background:radial-gradient(ellipse at center,rgba(255,198,92,.38) 0%,rgba(255,198,92,.12) 55%,transparent 100%);pointer-events:none;transition:opacity .25s ease,transform .25s ease}',
+    '.ag-santa-root[data-state="celebrate"] .ag-santa-rim-glow{opacity:1;transform:scaleX(1.12)}',
+    '.ag-santa-snowdrift{position:absolute;left:0;right:0;bottom:-2px;height:8px;width:100%;pointer-events:none}',
     '.ag-santa-root[data-countdown="off"] .ag-santa-sign-wrap{display:none!important}',
-    '.ag-santa-root[data-countdown="off"] .ag-santa-stage{gap:0;padding:0 4px}',
-    '.ag-santa-sign-wrap{position:relative;width:146px;height:70px;flex-shrink:0;transform-origin:50% 95%;animation:ag-sign-sway 4.4s ease-in-out infinite;pointer-events:none}',
-    '.ag-santa-figure{width:72px;height:76px;flex-shrink:0;transform-origin:50% 94%;animation:ag-santa-bob 2.8s ease-in-out infinite;pointer-events:auto;cursor:pointer}',
-    '.ag-santa-head{transform-origin:48px 34px;transition:transform .22s cubic-bezier(.22,1,.36,1)}',
-    '.ag-santa-pom{transform-origin:64px 14px;animation:ag-santa-pom-sway 2.8s ease-in-out infinite}',
-    '.ag-santa-eyes{transform-origin:48px 33px;animation:ag-santa-blink 4.6s ease-in-out infinite}',
-    '.ag-santa-arm-wave{transform-origin:64px 52px;animation:ag-santa-wave 5.2s ease-in-out infinite}',
-    '.ag-santa-bell{opacity:0;transform-origin:70px 44px;transition:opacity .18s ease}',
-    '.ag-santa-sparkles{opacity:0;transform-origin:50% 50%}',
-    '.ag-santa-root[data-state="typing"] .ag-santa-figure{animation:ag-santa-typing-bob .45s ease-in-out infinite}',
-    '.ag-santa-root[data-state="typing"] .ag-santa-head{transform:translate(2px,4px) rotate(10deg)}',
+    '.ag-santa-root[data-countdown="off"] .ag-santa-stage{gap:0;padding:0 2px}',
+    '.ag-santa-sign-wrap{position:relative;width:98px;height:46px;flex-shrink:0;transform-origin:50% 96%;animation:ag-sign-sway 4.8s ease-in-out infinite;pointer-events:none}',
+    '.ag-santa-figure{width:108px;height:48px;flex-shrink:0;transform-origin:50% 94%;animation:ag-santa-bob 2.2s ease-in-out infinite;pointer-events:auto;cursor:pointer;image-rendering:pixelated}',
+    '.ag-santa-sleigh{transform-origin:14px 20px;animation:ag-sleigh-glide 2.2s ease-in-out infinite}',
+    '.ag-santa-deer{transform-origin:42px 20px;animation:ag-deer-trot 1.1s ease-in-out infinite}',
+    '.ag-santa-nose{animation:ag-rudolph-glow 1.8s ease-in-out infinite}',
+    '.ag-santa-sparkles{opacity:0;transform-origin:27px 10px}',
+    '.ag-santa-root[data-state="typing"] .ag-santa-figure{animation:ag-santa-typing-bob .42s ease-in-out infinite}',
+    '.ag-santa-root[data-state="typing"] .ag-santa-deer{animation:ag-deer-trot .42s ease-in-out infinite}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-figure{animation:ag-santa-hop .65s cubic-bezier(.22,1,.36,1) 2}',
-    '.ag-santa-root[data-state="celebrate"] .ag-santa-bell{opacity:1;animation:ag-bell-ring .22s ease-in-out infinite alternate}',
     '.ag-santa-root[data-state="celebrate"] .ag-santa-sparkles{opacity:1;animation:ag-sparkle-pop .9s ease-out infinite}',
-    '.ag-santa-root[data-wave-burst="true"] .ag-santa-arm-wave{animation:ag-santa-wave-fast .42s ease-in-out 4}',
+    '.ag-santa-root[data-wave-burst="true"] .ag-santa-deer{animation:ag-deer-prance .45s ease-in-out 3}',
     '.ag-santa-fairy-bulb{animation:ag-fairy-twinkle 2.2s ease-in-out infinite}',
     '.ag-santa-fairy-bulb:nth-child(2n){animation-delay:.7s}',
     '.ag-santa-fairy-bulb:nth-child(3n){animation-delay:1.3s}',
     '[data-testid="agent-input-box"][data-ag-cs-menu-open="1"] .ag-santa-root,html[data-ag-cs-model-menu="1"] .ag-santa-root,html[data-ag-pp-open="1"] .ag-santa-root,html[data-ag-cs-takeover-open="1"] .ag-santa-root{opacity:.28!important;pointer-events:none!important}',
     '[data-testid="agent-input-box"][data-ag-cs-menu-open="1"] .ag-santa-figure,html[data-ag-cs-model-menu="1"] .ag-santa-figure,html[data-ag-pp-open="1"] .ag-santa-figure,html[data-ag-cs-takeover-open="1"] .ag-santa-figure{pointer-events:none!important}',
     'html[data-ag-cs-motion="off"] .ag-santa-snow-canvas{display:none!important}',
-    'html[data-ag-cs-motion="off"] .ag-santa-figure,html[data-ag-cs-motion="off"] .ag-santa-pom,html[data-ag-cs-motion="off"] .ag-santa-eyes,html[data-ag-cs-motion="off"] .ag-santa-arm-wave,html[data-ag-cs-motion="off"] .ag-santa-sign-wrap,html[data-ag-cs-motion="off"] .ag-santa-fairy-bulb{animation:none!important}',
+    'html[data-ag-cs-motion="off"] .ag-santa-figure,html[data-ag-cs-motion="off"] .ag-santa-sleigh,html[data-ag-cs-motion="off"] .ag-santa-deer,html[data-ag-cs-motion="off"] .ag-santa-nose,html[data-ag-cs-motion="off"] .ag-santa-sign-wrap,html[data-ag-cs-motion="off"] .ag-santa-fairy-bulb{animation:none!important}',
     'html[data-ag-cs-style]:is([data-ag-cs-win-blur="1"],[data-ag-pp-open="1"]):is([data-ag-cs-perf-mode="performance"],[data-ag-cs-perf-mode="eco"]) .ag-santa-root *{animation-play-state:paused!important}',
-    '@keyframes ag-santa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}',
-    '@keyframes ag-santa-typing-bob{0%,100%{transform:translateY(1px) rotate(2deg)}50%{transform:translateY(-1.5px) rotate(-1deg)}}',
-    '@keyframes ag-santa-hop{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(2px) scale(1.06,.94)}55%{transform:translateY(-16px) scale(.97,1.05)}82%{transform:translateY(1px) scale(1.03,.97)}}',
-    '@keyframes ag-santa-pom-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(8deg)}}',
-    '@keyframes ag-santa-blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}',
-    '@keyframes ag-santa-wave{0%,70%,100%{transform:rotate(0deg)}76%{transform:rotate(-28deg)}82%{transform:rotate(10deg)}88%{transform:rotate(-24deg)}94%{transform:rotate(6deg)}}',
-    '@keyframes ag-santa-wave-fast{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(-34deg)}}',
-    '@keyframes ag-bell-ring{0%{transform:rotate(-18deg)}100%{transform:rotate(22deg)}}',
-    '@keyframes ag-sparkle-pop{0%{transform:scale(.7);opacity:0}35%{transform:scale(1.12);opacity:1}100%{transform:scale(1.35) translateY(-10px);opacity:0}}',
-    '@keyframes ag-sign-sway{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.9deg)}}',
+    '@keyframes ag-santa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
+    '@keyframes ag-sleigh-glide{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.8deg)}}',
+    '@keyframes ag-deer-trot{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-1.2px) rotate(-2deg)}}',
+    '@keyframes ag-deer-prance{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-2.4px) rotate(-5deg)}}',
+    '@keyframes ag-rudolph-glow{0%,100%{opacity:.82}50%{opacity:1}}',
+    '@keyframes ag-santa-typing-bob{0%,100%{transform:translateY(.5px) rotate(1.2deg)}50%{transform:translateY(-1.5px) rotate(-1deg)}}',
+    '@keyframes ag-santa-hop{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(1.5px) scale(1.04,.96)}55%{transform:translateY(-14px) scale(.98,1.04)}82%{transform:translateY(1px) scale(1.02,.98)}}',
+    '@keyframes ag-sparkle-pop{0%{transform:scale(.75);opacity:0}35%{transform:scale(1.1);opacity:1}100%{transform:scale(1.28) translateY(-4px);opacity:0}}',
+    '@keyframes ag-sign-sway{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}',
     '@keyframes ag-fairy-twinkle{0%,100%{opacity:.55}50%{opacity:1}}',
-    '@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-snow-canvas{display:none!important}:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-figure,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-pom,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-eyes,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-arm-wave,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-sign-wrap,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-fairy-bulb{animation:none!important}}',
+    '@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-snow-canvas{display:none!important}:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-figure,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-sleigh,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-deer,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-nose,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-sign-wrap,:root:not([data-ag-cs-ignore-rm="1"]) .ag-santa-fairy-bulb{animation:none!important}}',
   ].join('\n');
 
-  function normalizeLang(raw) {
-    const s = String(raw || '').trim().toLowerCase().replace(/_/g, '-');
-    if (!s || s === 'auto') {
-      const nav = typeof navigator !== 'undefined' ? String(navigator.language || '').toLowerCase().replace(/_/g, '-') : '';
-      if (nav.startsWith('zh-tw') || nav.startsWith('zh-hk') || nav.startsWith('zh-mo') || nav.includes('hant')) return 'zh-TW';
-      if (nav.startsWith('zh')) return 'zh-CN';
-      return 'en';
+  const PIXEL_PALETTE = {
+    R: '#E0283A',
+    r: '#9E1625',
+    W: '#FFFFFF',
+    w: '#D8E4F2',
+    S: '#FFD4B5',
+    P: '#FF8C94',
+    K: '#181C24',
+    G: '#F7C948',
+    g: '#C28316',
+    E: '#2BA863',
+    e: '#1C7A46',
+    B: '#B56E3B',
+    b: '#7D4520',
+    T: '#E5C39E',
+    A: '#D9A76A',
+    H: '#3B2112',
+  };
+
+  // 54x24 crisp pixel-art Reindeer pulling Sleigh with Santa sitting inside (facing right)
+  const SLEIGH_GRID = [
+    '............................',
+    '.............RRR............',
+    '...........RRRRRR...........',
+    '..........WRRRRRR...........',
+    '.........WW.WWWWWW..........',
+    '............SSSSSS..........',
+    '............SSSSKS..........',
+    '.....GEG....SSPPSS..........',
+    '....EEEEE...WWWWWWW.........',
+    '....EeGeE..WWWWWWWW.........',
+    '....EEEEE..RRWRRWW..W.......',
+    '..G.EeGeE..RRRRRWW.RR.......',
+    '.GGRRRRRR..RRRRRR..R....G...',
+    '.GRRRRRRRRRRRRRRRRRRRRRRG...',
+    '..GRRRRRRRGGGGGGGGGGGRRG....',
+    '..rRRRRRRRRRRRRRRRRRRRR.....',
+    '...rRRRRRRRRRRRRRRRRRR......',
+    '....rRRRRRRRRRRRRRRRR.......',
+    '.....rrrrrrrrrrrrrrr........',
+    '.......g..........g......G..',
+    '.......G..........G.....GG..',
+    '..GGGGGGGGGGGGGGGGGGGGGGG...',
+    '..gggggggggggggggggggggg....',
+    '............................',
+  ];
+
+  const REINS_PIXELS = [
+    [21, 10, 'G'], [22, 11, 'G'], [23, 11, 'G'], [24, 11, 'g'],
+    [25, 12, 'G'], [26, 12, 'G'], [27, 12, 'g'], [28, 12, 'G'],
+    [29, 12, 'G'], [30, 12, 'g'], [31, 12, 'G'], [32, 12, 'G'],
+    [33, 12, 'g'], [34, 12, 'G'], [35, 12, 'G'], [36, 11, 'g'],
+    [37, 11, 'G'], [38, 11, 'G'], [39, 11, 'g'], [40, 11, 'G'],
+    [41, 11, 'G'],
+  ];
+
+  const DEER_GRID = [
+    '.......................',
+    '.............A...A.....',
+    '............A.A.A.A....',
+    '.............AA.AA.....',
+    '..............A.A......',
+    '...........b..BBBB.....',
+    '...........bBBBBBBB....',
+    '............BBBBKBBB...',
+    '............BBBBBBBB...',
+    '............BBBBBBTT...',
+    '............bBBBB......',
+    '...........RRGRR.......',
+    '.W.........BBGBB.......',
+    'WWBBBBBBBBBBBBBB.......',
+    '.BBBBBBBBBBBBBBBB......',
+    '.BBBTTTTTTTTBBBBB......',
+    '.bBBBTTTTTTBBBBB.......',
+    '.bBBbb....bBBbBB.......',
+    '.bB.bB....bB..bBB......',
+    'bB..bB....bB...bB......',
+    'bB..bB....bB....HH.....',
+    'HH..HH....HH...........',
+    '.......................',
+    '.......................',
+  ];
+
+  function buildPixelRects(doc, grid, offsetX) {
+    const rects = [];
+    for (let y = 0; y < grid.length; y++) {
+      const row = grid[y];
+      let x = 0;
+      while (x < row.length) {
+        const ch = row[x];
+        const fill = PIXEL_PALETTE[ch];
+        if (!fill) { x++; continue; }
+        let len = 1;
+        while (x + len < row.length && row[x + len] === ch) len++;
+        rects.push(createSvgEl(doc, 'rect', { x: String(offsetX + x), y: String(y), width: String(len), height: '1', fill }));
+        x += len;
+      }
     }
-    if (s === 'zh-tw' || s === 'zh-hk' || s === 'zh-mo' || s.includes('hant')) return 'zh-TW';
-    if (s.startsWith('zh') || s.startsWith('yue')) return 'zh-CN';
-    return 'en';
+    return rects;
   }
 
-  function getChristmasCountdown(now, lang) {
+  function getChristmasCountdown(now) {
     const d = now instanceof Date ? now : new Date();
     const year = d.getFullYear();
     const todayUtc = Date.UTC(year, d.getMonth(), d.getDate());
@@ -92,16 +176,10 @@
       christmasUtc = Date.UTC(targetYear, 11, 25);
     }
     const days = Math.round((christmasUtc - todayUtc) / 86400000);
-    const loc = normalizeLang(lang);
     if (days === 0) {
-      const labelText = loc === 'zh-CN' ? '\u5723\u8bde\u5feb\u4e50!' : loc === 'zh-TW' ? '\u8056\u8a95\u5feb\u6a02!' : 'MERRY CHRISTMAS!';
-      return { days: 0, numberText: '\u2605', labelText, isChristmas: true };
+      return { days: 0, numberText: '\u2605', labelText: 'CHRISTMAS!', isChristmas: true };
     }
-    let labelText;
-    if (loc === 'zh-CN') labelText = days === 1 ? '\u660e\u5929\u5c31\u662f\u5723\u8bde\u8282' : '\u5929\u540e\u5723\u8bde\u8282';
-    else if (loc === 'zh-TW') labelText = days === 1 ? '\u660e\u5929\u5c31\u662f\u8056\u8a95\u7bc0' : '\u5929\u5f8c\u8056\u8a95\u7bc0';
-    else labelText = days === 1 ? 'DAY TO CHRISTMAS' : 'DAYS TO CHRISTMAS';
-    return { days, numberText: String(days), labelText, isChristmas: false };
+    return { days, numberText: String(days), labelText: 'TO CHRISTMAS', isChristmas: false };
   }
 
   function createEl(doc, tag, attrs, children) {
@@ -151,13 +229,17 @@
       'text',
       {
         'data-santa-number': '',
-        x: '78',
-        y: '34',
+        x: '49',
+        y: '21.5',
         'text-anchor': 'middle',
-        fill: '#ffe699',
-        'font-family': 'system-ui, -apple-system, sans-serif',
-        'font-size': '21',
-        'font-weight': '800',
+        fill: '#fff0a6',
+        stroke: '#1e0c04',
+        'stroke-width': '2.2',
+        'paint-order': 'stroke',
+        'text-rendering': 'geometricPrecision',
+        'font-family': "'Segoe UI', system-ui, -apple-system, sans-serif",
+        'font-size': '15.5',
+        'font-weight': '900',
       },
       null,
       countdown.numberText
@@ -167,14 +249,18 @@
       'text',
       {
         'data-santa-label': '',
-        x: '78',
-        y: '47',
+        x: '49',
+        y: '32',
         'text-anchor': 'middle',
-        fill: '#f7d9b4',
-        'font-family': 'system-ui, -apple-system, sans-serif',
-        'font-size': '8.6',
-        'font-weight': '700',
-        'letter-spacing': '0.8',
+        fill: '#ffffff',
+        stroke: '#1e0c04',
+        'stroke-width': '1.8',
+        'paint-order': 'stroke',
+        'text-rendering': 'geometricPrecision',
+        'font-family': "'Segoe UI', system-ui, -apple-system, sans-serif",
+        'font-size': '8.4',
+        'font-weight': '800',
+        'letter-spacing': '0.4',
       },
       null,
       countdown.labelText
@@ -183,18 +269,18 @@
     const signSvg = createSvgEl(
       doc,
       'svg',
-      { viewBox: '0 0 156 76', width: '146', height: '70', 'aria-hidden': 'true' },
+      { viewBox: '0 0 98 46', width: '98', height: '46', 'aria-hidden': 'true' },
       [
-        createSvgEl(doc, 'rect', { x: '73', y: '54', width: '10', height: '22', rx: '3', fill: '#fff8ee' }),
-        createSvgEl(doc, 'path', { d: 'M73 59 L83 55 M73 66 L83 62 M73 73 L83 69', stroke: '#d62839', 'stroke-width': '3' }),
-        createSvgEl(doc, 'rect', { x: '6', y: '7', width: '144', height: '50', rx: '10', fill: '#4f2915', stroke: '#8c4e27', 'stroke-width': '2.5' }),
-        createSvgEl(doc, 'rect', { x: '10', y: '11', width: '136', height: '42', rx: '7', fill: '#3a1d0e' }),
-        createSvgEl(doc, 'path', { d: 'M12 10 Q32 2 56 8 Q82 2 108 8 Q132 2 145 10 Q138 14 126 11 Q96 15 68 11 Q36 15 12 10 Z', fill: '#eef8ff' }),
-        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '20', cy: '12', r: '2.7', fill: '#ffd970' }),
-        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '48', cy: '10', r: '2.7', fill: '#ff7d7d' }),
-        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '78', cy: '10', r: '2.7', fill: '#7cf5b7' }),
-        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '108', cy: '10', r: '2.7', fill: '#ffd970' }),
-        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '136', cy: '12', r: '2.7', fill: '#8bd6ff' }),
+        createSvgEl(doc, 'rect', { x: '45', y: '36', width: '8', height: '10', rx: '2', fill: '#fff8ee' }),
+        createSvgEl(doc, 'path', { d: 'M45 39 L53 36.5 M45 43.5 L53 41', stroke: '#d62839', 'stroke-width': '2.2' }),
+        createSvgEl(doc, 'rect', { x: '2', y: '4', width: '94', height: '34', rx: '6', fill: '#522b16', stroke: '#96562b', 'stroke-width': '1.8' }),
+        createSvgEl(doc, 'rect', { x: '5', y: '7', width: '88', height: '28', rx: '4', fill: '#2b1409' }),
+        createSvgEl(doc, 'path', { d: 'M6 5.5 Q22 1 39 5 Q56 1 73 5 Q86 2 92 5.5 Q86 8.5 76 6.5 Q56 9 36 6.5 Q18 9 6 5.5 Z', fill: '#eef8ff' }),
+        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '13', cy: '6.5', r: '1.8', fill: '#ffd970' }),
+        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '31', cy: '5.5', r: '1.8', fill: '#ff7d7d' }),
+        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '49', cy: '5.5', r: '1.8', fill: '#7cf5b7' }),
+        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '67', cy: '5.5', r: '1.8', fill: '#ffd970' }),
+        createSvgEl(doc, 'circle', { class: 'ag-santa-fairy-bulb', cx: '85', cy: '6.5', r: '1.8', fill: '#8bd6ff' }),
         numberEl,
         labelEl,
       ]
@@ -202,59 +288,38 @@
     const signWrap = createEl(doc, 'div', { class: 'ag-santa-sign-wrap', 'data-santa-slot': 'countdown' }, [signSvg]);
 
     const sparklesGroup = createSvgEl(doc, 'g', { class: 'ag-santa-sparkles' }, [
-      createSvgEl(doc, 'circle', { cx: '14', cy: '22', r: '2.6', fill: '#ffd970' }),
-      createSvgEl(doc, 'circle', { cx: '84', cy: '18', r: '3', fill: '#fff0a8' }),
-      createSvgEl(doc, 'path', { d: 'M80 34 L82 29 L84 34 L89 36 L84 38 L82 43 L80 38 L75 36 Z', fill: '#ffd15c' }),
-      createSvgEl(doc, 'path', { d: 'M16 42 L17.5 38 L19 42 L23 43.5 L19 45 L17.5 49 L16 45 L12 43.5 Z', fill: '#9be3ff' }),
+      createSvgEl(doc, 'rect', { x: '7', y: '2', width: '2', height: '2', fill: '#ffd970' }),
+      createSvgEl(doc, 'rect', { x: '25', y: '3', width: '2', height: '2', fill: '#fff0a8' }),
+      createSvgEl(doc, 'rect', { x: '36', y: '1', width: '2', height: '2', fill: '#9be3ff' }),
+      createSvgEl(doc, 'rect', { x: '51', y: '3', width: '2', height: '2', fill: '#ffd15c' }),
     ]);
-    const bellGroup = createSvgEl(doc, 'g', { class: 'ag-santa-bell' }, [
-      createSvgEl(doc, 'path', { d: 'M75 30 Q82 22 88 30 L85 38 L76 38 Z', fill: '#f7c948', stroke: '#b87d14', 'stroke-width': '1.4' }),
-      createSvgEl(doc, 'circle', { cx: '81', cy: '39', r: '2.2', fill: '#b87d14' }),
+    const sleighGroup = createSvgEl(doc, 'g', { class: 'ag-santa-sleigh' }, buildPixelRects(doc, SLEIGH_GRID, 0));
+    const reinsGroup = createSvgEl(
+      doc,
+      'g',
+      { class: 'ag-santa-reins' },
+      REINS_PIXELS.map(([px, py, c]) => createSvgEl(doc, 'rect', { x: String(px), y: String(py), width: '1', height: '1', fill: PIXEL_PALETTE[c] }))
+    );
+    const noseGroup = createSvgEl(doc, 'g', { class: 'ag-santa-nose' }, [
+      createSvgEl(doc, 'rect', { x: '51', y: '8', width: '2', height: '2', fill: '#ff2e43' }),
+      createSvgEl(doc, 'rect', { x: '52', y: '8', width: '1', height: '1', fill: '#ffb3bc' }),
     ]);
-    const armWaveGroup = createSvgEl(doc, 'g', { class: 'ag-santa-arm-wave' }, [
-      createSvgEl(doc, 'path', { d: 'M66 56 Q78 48 77 37', fill: 'none', stroke: '#d62839', 'stroke-width': '9', 'stroke-linecap': 'round' }),
-      createSvgEl(doc, 'circle', { cx: '77', cy: '36', r: '5.2', fill: '#fff8ee' }),
-      bellGroup,
-    ]);
-    const eyesGroup = createSvgEl(doc, 'g', { class: 'ag-santa-eyes' }, [
-      createSvgEl(doc, 'circle', { cx: '42.5', cy: '32', r: '2.2', fill: '#181c24' }),
-      createSvgEl(doc, 'circle', { cx: '53.5', cy: '32', r: '2.2', fill: '#181c24' }),
-      createSvgEl(doc, 'circle', { cx: '43.2', cy: '31.2', r: '0.75', fill: '#ffffff' }),
-      createSvgEl(doc, 'circle', { cx: '54.2', cy: '31.2', r: '0.75', fill: '#ffffff' }),
-    ]);
-    const pomGroup = createSvgEl(doc, 'g', { class: 'ag-santa-pom' }, [
-      createSvgEl(doc, 'circle', { cx: '66', cy: '14', r: '5', fill: '#fff8ee' }),
-    ]);
-    const headGroup = createSvgEl(doc, 'g', { class: 'ag-santa-head' }, [
-      createSvgEl(doc, 'circle', { cx: '48', cy: '34', r: '15', fill: '#ffd8be' }),
-      createSvgEl(doc, 'path', { d: 'M31 37 Q30 58 48 61 Q66 58 65 37 Q57 44 48 43 Q39 44 31 37 Z', fill: '#fffdf9' }),
-      createSvgEl(doc, 'circle', { cx: '38', cy: '37', r: '3.1', fill: '#ff9494', 'fill-opacity': '0.65' }),
-      createSvgEl(doc, 'circle', { cx: '58', cy: '37', r: '3.1', fill: '#ff9494', 'fill-opacity': '0.65' }),
-      createSvgEl(doc, 'ellipse', { cx: '48', cy: '36.5', rx: '3.4', ry: '2.4', fill: '#f08c7d' }),
-      createSvgEl(doc, 'path', { d: 'M40 41 Q44 45 48 41 Q52 45 56 41', fill: '#fffdf9', stroke: '#e5ddd2', 'stroke-width': '1' }),
-      eyesGroup,
-      createSvgEl(doc, 'path', { d: 'M32 25 Q42 5 64 13 Q57 20 63 26 Z', fill: '#d62839' }),
-      createSvgEl(doc, 'rect', { x: '30', y: '21.5', width: '36', height: '6.8', rx: '3.4', fill: '#fff8ee' }),
-      pomGroup,
-    ]);
+    const deerGroup = createSvgEl(doc, 'g', { class: 'ag-santa-deer' }, [...buildPixelRects(doc, DEER_GRID, 31), noseGroup]);
+
     const santaSvg = createSvgEl(
       doc,
       'svg',
-      { class: 'ag-santa-figure', 'data-santa-slot': 'santa', viewBox: '0 0 96 100', role: 'button', 'aria-label': 'Santa Claus' },
-      [
-        sparklesGroup,
-        createSvgEl(doc, 'ellipse', { cx: '38', cy: '91', rx: '9', ry: '5', fill: '#1e222a' }),
-        createSvgEl(doc, 'ellipse', { cx: '58', cy: '91', rx: '9', ry: '5', fill: '#1e222a' }),
-        createSvgEl(doc, 'path', { d: 'M26 52 Q24 85 48 86 Q72 85 70 52 Z', fill: '#d62839' }),
-        createSvgEl(doc, 'rect', { x: '26', y: '79', width: '44', height: '8', rx: '4', fill: '#fff8ee' }),
-        createSvgEl(doc, 'rect', { x: '44', y: '52', width: '8', height: '32', rx: '3', fill: '#fff8ee' }),
-        createSvgEl(doc, 'rect', { x: '25', y: '67', width: '46', height: '7', rx: '3', fill: '#1f232b' }),
-        createSvgEl(doc, 'rect', { x: '41', y: '65.5', width: '14', height: '10', rx: '2.5', fill: 'none', stroke: '#f7c948', 'stroke-width': '2.6' }),
-        createSvgEl(doc, 'path', { d: 'M28 56 Q16 62 20 71', fill: 'none', stroke: '#d62839', 'stroke-width': '9', 'stroke-linecap': 'round' }),
-        createSvgEl(doc, 'circle', { cx: '19', cy: '71', r: '5', fill: '#fff8ee' }),
-        armWaveGroup,
-        headGroup,
-      ]
+      {
+        class: 'ag-santa-figure',
+        'data-santa-slot': 'santa',
+        viewBox: '0 0 54 24',
+        width: '108',
+        height: '48',
+        'shape-rendering': 'crispEdges',
+        role: 'button',
+        'aria-label': 'Pixel Reindeer Sleigh & Santa Claus',
+      },
+      [sparklesGroup, reinsGroup, sleighGroup, deerGroup]
     );
     if (typeof onSantaClick === 'function') {
       santaSvg.addEventListener?.('click', (ev) => {
@@ -263,7 +328,7 @@
       });
     }
 
-    // Order strictly: Countdown Sign on far left (#1), Santa Claus second from left (#2)
+    // Order strictly: Countdown Sign on far left (#1), Pixel Reindeer Sleigh + Santa second from left (#2)
     return createEl(doc, 'div', { class: 'ag-santa-stage' }, [rimGlow, snowdrift, signWrap, santaSvg]);
   }
 
@@ -409,7 +474,7 @@
         }
         const rect = typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect() : null;
         if (rect && rect.width > 0) {
-          const scale = rect.width < 380 ? '0.62' : rect.width < 520 ? '0.74' : '0.84';
+          const scale = rect.width < 380 ? '0.72' : rect.width < 520 ? '0.86' : '1';
           const vis = rect.width < 260 ? 'false' : 'true';
           const sk = `${scale}:${vis}`;
           if (rootEl.getAttribute('data-ag-santa-sk') !== sk) {
