@@ -35,6 +35,7 @@ const { createI18nChannelBuilders } = require('./src/channels/builders-i18n.cjs'
 const { createAddonChannelBuilders } = require('./src/channels/builders-addons.cjs');
 const { createRuntimeChannelBuilders } = require('./src/channels/builders-runtime.cjs');
 const { createDashboardChannelBuilder } = require('./src/channels/builders-dashboard.cjs');
+const { createChristmasChannelBuilder } = require('./src/channels/builders-christmas.cjs');
 const { createChannelRegistry } = require('./src/channels/registry.cjs');
 
 const PLUGIN_VERSION = fsSafe.readPkgVersionSafe(ROOT_DIR);
@@ -90,8 +91,9 @@ const i18nBuilders = createI18nChannelBuilders({
 const addonBuilders = createAddonChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const runtimeBuilders = createRuntimeChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const dashboardBuilders = createDashboardChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
+const christmasBuilders = createChristmasChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const channelRegistry = createChannelRegistry({
-  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders },
+  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...christmasBuilders },
   readConfig: configStore.readConfig,
 });
 
@@ -101,6 +103,7 @@ const {
   EFFORT_SLIDER_REMOVE_EXPRESSION: _dropEffortRemove,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION: _dropWorkbenchRemove,
   DASHBOARD_REMOVE_EXPRESSION: _dropDashboardRemove,
+  CHRISTMAS_REMOVE_EXPRESSION: _dropChristmasRemove,
   getChannelTeardownExpression: _dropGetChannelTeardown,
   ...publicTeardown
 } = teardown;
@@ -223,6 +226,7 @@ module.exports = {
   ...i18nBuilders,
   ...addonBuilders,
   ...dashboardBuilders,
+  ...christmasBuilders,
   readWindowsPreferredUiLanguage: localeDialog.readWindowsPreferredUiLanguage,
   detectSystemUiLocale: localeDialog.detectSystemUiLocale,
   resolveSystemLangNode: ch1Templates.resolveSystemLangNode,

@@ -376,6 +376,11 @@
     "optDensityMinimal": ["极简", "極簡", "Minimal"],
     "setBarColorsTitle": ["底部四图标浅/深色自由换色", "底部四圖示淺/深色自由換色", "Bottom 4-Icon Light/Dark Colors"],
     "setBarColorsDesc": ["分别为浅色与深色模式独立定制 Token、缓存、上下文、5h 额度四项的强调色，并与底部快捷换色面板双向实时同步。", "分別為淺色與深色模式獨立自訂 Token、快取、上下文、5h 額度四項的強調色，並與底部快捷換色面板雙向即時同步。", "Customize independent accent colors for Token, Cache, Context, and 5h Quota across Light and Dark modes, synced live with the bottom bar color popover."],
+    "setChristmasModuleTitle": ["圣诞老人与雪花特效", "聖誕老人與雪花特效", "Christmas Santa & Snowfall"],
+    "setChristmasModuleDesc": ["在输入框顶部左侧挂载节日倒计时木牌（最左）与动态招手圣诞老人（左二），并叠加全屏穿透飘雪；点击圣诞老人或发送消息会摇铃庆祝，关闭时零编译零内存。", "在輸入框頂部左側掛載節日倒數木牌（最左）與動態招手聖誕老人（左二），並疊加全螢幕穿透飄雪；點擊聖誕老人或發送訊息會搖鈴慶祝，關閉時零編譯零記憶體。", "Mounts a fairy-lit Christmas countdown sign (far left) and animated waving Santa Claus (second from left) on the composer roof with click-through snowfall. Click Santa or send a message to ring the sleigh bell; 0 B when off."],
+    "optChristmasOn": ["圣诞老人 + 飘雪", "聖誕老人 + 飄雪", "Santa + Snow"],
+    "optChristmasNoSnow": ["仅圣诞老人与倒计时", "僅聖誕老人與倒數", "Santa & Sign Only"],
+    "optChristmasOff": ["关闭", "關閉", "Off"],
   };
 
   const RUNTIME_UI_KEYS = Object.freeze([

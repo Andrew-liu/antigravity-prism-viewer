@@ -37,6 +37,12 @@ Any derivative work or modified redistribution MUST remain open-source under **G
 - **Original License**: MIT License (compatible with `GPL-3.0-only`)
 - **Scope in Antigravity Prism Viewer**: Fullscreen single-page optical usage dashboard visual layout (5h/7d shared quota pool cards, 5-slot KPI bar, interactive 5-dimension stacked bar/line trend chart, model speed diagnostic table, and 53-week gapless heatmap) cleanly re-implemented with zero MCP/harness hooks in `Ch17 dashboard`.
 
+### 1.0d `Rehat98/Antigravity-Christmas`
+- **Repository**: <https://github.com/Rehat98/Antigravity-Christmas>
+- **Copyright**: `Copyright (c) 2026 Rehat98`
+- **Original License**: MIT License (compatible with `GPL-3.0-only`)
+- **Scope in Antigravity Prism Viewer**: Animated waving Santa Claus SVG, wooden fairy-lit Christmas countdown sign, and full-screen click-through snowfall canvas adapted for composer roof mounting with 3-locale countdown, light/dark adaptive flakes, and strict 0fps sleep in `Ch18 christmas` (`src/runtime/christmas-santa.js`).
+
 ### 1.1 `0DNANCY/agy-claude-style`
 - **Repository**: <https://github.com/0DNANCY/agy-claude-style>
 - **Copyright**: `Copyright (c) 2026 0DNANCY`

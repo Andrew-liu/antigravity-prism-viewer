@@ -185,6 +185,12 @@ export class PrismDaemonCompatBase {
   set dashboardCodeHash(v) { this._s().channelOrchestrator.setChannelHash('dashboard', v); }
   get _dashboardHashSource() { return this._s().channelOrchestrator.getChannelHashSource('dashboard'); }
   set _dashboardHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('dashboard', v); }
+  get christmasExpr() { return this._s().channelOrchestrator.getChannelExpr('christmas'); }
+  set christmasExpr(v) { this._s().channelOrchestrator.setChannelExpr('christmas', v); }
+  get christmasCodeHash() { return this._s().channelOrchestrator.getChannelHash('christmas'); }
+  set christmasCodeHash(v) { this._s().channelOrchestrator.setChannelHash('christmas', v); }
+  get _christmasHashSource() { return this._s().channelOrchestrator.getChannelHashSource('christmas'); }
+  set _christmasHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('christmas', v); }
 
   // ---- TelemetrySubsystem ----
   get _lazyStore() { return this._s().telemetrySubsystem._lazyStore; }

@@ -133,7 +133,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     label: 'Settings Panel & Locales',
     configKeys: [
       'language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom',
-      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule',
+      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule',
       'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
       'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
     ],
@@ -261,6 +261,21 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     defaultShouldEnable: (cfg) => cfg?.dashboardModule !== 'off' && cfg?.dashboardModule !== false,
     cfgSig: (cfg) => (cfg?.dashboardModule === 'off' || cfg?.dashboardModule === false ? 'off' : 'on'),
   }),
+  defineSpec({
+    id: 'christmas', channelNumber: 18, order: 180, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
+    label: 'Christmas Santa, Countdown & Snowfall',
+    configKeys: ['christmasModule', 'language', 'motionLevel', 'performanceMode'],
+    files: ['src/runtime/christmas-santa.js'],
+    mountGlobal: '__agPrismChristmas',
+    respectSkippedByLiveCfg: true,
+    budgetBytes: 48 * 1024,
+    probeLines: [
+      'hasChristmas: Boolean(window.__agPrismChristmas || globalThis.__agPrismChristmas)',
+      "christmasCodeHash: String((window.__agPrismChristmas || globalThis.__agPrismChristmas)?.__prismCodeHash || '')",
+    ],
+    defaultShouldEnable: (cfg) => cfg?.christmasModule !== 'off' && cfg?.christmasModule !== false,
+    cfgSig: (cfg) => (cfg?.christmasModule === 'off' || cfg?.christmasModule === false ? 'off' : String(cfg?.christmasModule || 'on')),
+  }),
 ]);
 
 const CHANNEL_CACHE_NAMES = Object.freeze(CHANNEL_STATIC_SPECS.map((s) => s.cacheKey));
@@ -353,6 +368,7 @@ function createChannelRegistry({ builders, readConfig }) {
     bindEntry('effortSlider', builders.shouldEnableEffortSlider, builders.buildEffortSliderChannelExpression),
     bindEntry('workbenchEnhancer', builders.shouldEnableWorkbenchEnhancer, builders.buildWorkbenchEnhancerChannelExpression),
     bindEntry('dashboard', builders.shouldEnableDashboard, builders.buildDashboardChannelExpression),
+    bindEntry('christmas', builders.shouldEnableChristmas, builders.buildChristmasChannelExpression),
   ]);
 
   const registryById = new Map(CHANNEL_REGISTRY.map((ch) => [ch.id, ch]));

@@ -176,6 +176,7 @@
     codeFont: mkSp(['default', 'jetbrains', 'cascadia', 'sfmono']),
     codeLigatures: S_F,
     mascot: mkSp(['crab', 'minis', 'quad', 'quad-minis', 'off'], null, { dual: 'crab' }),
+    christmasModule: mkSp(['on', 'no-snow', 'off'], 'on'),
     sidebarRestyle: S_T,
     sidebarCompact: S_F,
     sidebarNavFold: mkSp(['off', 'on']),
@@ -1491,7 +1492,7 @@
         val = /^zh-(?:tw|hk|mo|hant)\b/.test(low) ? 'zh-TW' : /^zh\b/.test(low) ? 'zh-CN' : 'en';
       }
     }
-    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
+    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'christmasModule' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
     if (key === 'convRipple' && typeof val === 'boolean') val = val ? 'medium' : 'off';
     if (typeof spec.default === 'string' && typeof val === 'number' && Number.isFinite(val)) val = String(val);
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
@@ -2134,6 +2135,11 @@
               ['quad-minis', U('optMascotQuadMinis', 'Quad + Crabs')],
               ['off', U('optMascotOff', U('offLabel', 'Off'))],
             ]),
+            R('christmasModule', 'setChristmasModuleTitle', 'setChristmasModuleDesc', [
+              ['on', U('optChristmasOn', 'Santa + Snow')],
+              ['no-snow', U('optChristmasNoSnow', 'Santa & Sign Only')],
+              ['off', U('optChristmasOff', U('offLabel', 'Off'))],
+            ]),
             RS('sidebarRestyle', onOff, 'Sidebar'),
             RS('sidebarCompact', onOff),
             R('sidebarNavFold', 'setSidebarNavFoldLabel', 'setSidebarNavFoldDesc', [['off', U('optSidebarNavFoldOff', 'Show All')], ['on', U('optSidebarNavFoldOn', 'Fold Extra')]]),
@@ -2245,7 +2251,7 @@
                 { id: 'composer', keys: ['composerRestyle', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
                 { id: 'typography', keys: ['codeFont', 'codeLigatures'] },
                 { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
-                { id: 'mascot', keys: ['mascot'] },
+                { id: 'mascot', keys: ['mascot', 'christmasModule'] },
               ],
             },
             {

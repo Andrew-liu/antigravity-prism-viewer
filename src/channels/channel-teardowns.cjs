@@ -280,6 +280,15 @@ const DASHBOARD_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
+const CHRISTMAS_REMOVE_EXPRESSION = `(() => {
+  try { (window.__agPrismChristmas || globalThis.__agPrismChristmas)?.destroy?.(); } catch {}
+  try { document.getElementById?.('ag-prism-christmas-css')?.remove?.(); } catch {}
+  try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root')?.forEach?.((n) => n.remove()); } catch {}
+  try { delete window.__agPrismChristmas; } catch {}
+  try { delete globalThis.__agPrismChristmas; } catch {}
+  return { ok: true, status: 'off' };
+})()`;
+
 const CHANNEL_TEARDOWN_MAP = Object.freeze({
   omni: OMNI_REMOVE_EXPRESSION,
   hostI18n: HOST_I18N_REMOVE_EXPRESSION,
@@ -291,6 +300,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   effortSlider: EFFORT_SLIDER_REMOVE_EXPRESSION,
   workbenchEnhancer: WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   dashboard: DASHBOARD_REMOVE_EXPRESSION,
+  christmas: CHRISTMAS_REMOVE_EXPRESSION,
 });
 
 module.exports = {
@@ -306,5 +316,6 @@ module.exports = {
   EFFORT_SLIDER_REMOVE_EXPRESSION,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   DASHBOARD_REMOVE_EXPRESSION,
+  CHRISTMAS_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

@@ -83,6 +83,13 @@ const REMOVE_EXPRESSION = `(() => {
     delete globalThis.__agPrismDashboard;
   } catch (e) {}
   try {
+    (window.__agPrismChristmas || globalThis.__agPrismChristmas)?.destroy?.();
+    document.getElementById?.('ag-prism-christmas-css')?.remove?.();
+    document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root')?.forEach?.((n) => n.remove());
+    delete window.__agPrismChristmas;
+    delete globalThis.__agPrismChristmas;
+  } catch (e) {}
+  try {
     (window.__agPrismMascotHop || globalThis.__agPrismMascotHop)?.dispose?.();
   } catch (e) {}
   if (Array.isArray(globalThis.__agCsCleanups)) {

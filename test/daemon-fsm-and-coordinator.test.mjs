@@ -284,6 +284,7 @@ test('FSM 2: Per-Channel circuit breaker trips to cooldown after 3 consecutive f
       telemetryModule: 'off',
       effortSliderModule: 'off',
       dashboardModule: 'off',
+      christmasModule: 'off',
       sidebarRestyle: false,
       sidebarNavFold: 'off',
       scrollBottomMotion: 'instant',
@@ -852,6 +853,7 @@ test('Phase 4D: all 10 active channel builders wrap execution in structured try/
       __agPrismEffortSlider: trapExisting,
       __agPrismHostEnhancer: trapExisting,
       __agPrismDashboard: trapExisting,
+      __agPrismChristmas: trapExisting,
     };
     hostileWin.self = hostileWin;
     hostileWin.top = hostileWin;
