@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.4] - 2026-12-06
+
+> **Antigravity Prism Viewer `v2.0.4`（圣诞像素雪橇、官方冰冻特效还原与输入框顶栏/光滑光标修复版）**：新增可独立开关的像素驯鹿拉雪橇＋圣诞倒计时与全屏飘雪（Channel 18），还原 Antigravity 官方输入框冰晶特效，并修复新建对话顶栏样式与光滑光标初始偏移问题。
+
+### 新增功能
+- **圣诞像素驯鹿拉雪橇、倒计时木牌与全屏飘雪（Channel 18，移植自 MIT 开源项目 `Rehat98/Antigravity-Christmas`）**：
+  - 在输入框屋顶最左侧放置紧凑清晰的英文倒计时木牌（`TO CHRISTMAS` / `CHRISTMAS!`），紧邻左侧第二位放置 `54×24` 纯像素**驯鹿拉雪橇＋坐姿圣诞老人**（四蹄独立关节原地奔跑＋雪花尾迹，打字加速冲刺，点击/发送欢呼跳跃，支持 `christmasModule` 与独立倒计时开关 `christmasCountdown`）。
+  - 全屏鼠标穿透飘雪 Canvas 严格遵循 `motionLevel="off"` 与失焦省电 0fps 休眠；与 Antigravity 官方 `[data-testid="holiday-snow-overlay"]` 积雪精准对齐并自动隐藏重复自绘积雪。
+- **还原 Antigravity 官方输入框冰冻特效（`composerFrost`）**：在保持 `.surface-composer-card` 层级解封不破坏悬浮卡与脉冲条的前提下，抬升官方 `[data-testid="holiday-frost-overlay"]` 至可见层并附带 0fps 静态冰晶回退层，支持在设置页「交互 → 输入框」中与其他输入框特效自由多选。
+
+### 缺陷修复
+- **恢复新建会话 `This Computer / 目录 / 分支` 原生顶栏样式**：移除对 `[data-testid="input-box-bottom-toolbar"]` 的 46px 底部撑开与胶囊按钮样式覆写，将桌宠与圣诞雪橇统一锚定至最外层 `.surface-composer` 屋顶，彻底消除顶栏下方黑色空隙与元素重叠，并修复离树旧锚点导致的桌宠跃迁延迟。
+- **修复光滑光标初始空行偏移**：加固 `smooth-caret.js` 空行探针缓存（`eCache`）防止缩进块（如 `32px`）污染起始 X 坐标，并在 `focusin` 刷新时主动失效旧缓存。
+
 ## [2.0.3] - 2026-12-04
 
 > **Antigravity Prism Viewer `v2.0.3`（macOS 标题栏按钮与 Toast 堆叠修复版）**：修复 [#2](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/2) 与 [#3](https://github.com/Andrew-liu/antigravity-prism-viewer/issues/3) 两个实机体验缺陷（感谢 `@wysxxx` 精准定位反馈）。
