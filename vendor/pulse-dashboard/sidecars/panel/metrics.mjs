@@ -558,7 +558,11 @@ export function quotaMetrics(response, now = Date.now()) {
   const bucketFamily=bucket=>text(bucket?.bucketId).replace(SUFFIX_RE, '');
   const cadence=bucket=>{
     // Do not reinterpret an explicitly different cadence from its name.
-    if(Object.hasOwn(bucket,'window'))return normWindow(bucket.window);
+    if(Object.hasOwn(bucket,'window')){
+      const raw=bucket.window;
+      const s=text(raw).trim().toLowerCase().replace(/^quota[_-]?window[_-]?/, '');
+      if(s&&s!=='unspecified')return normWindow(raw);
+    }
     const m=text(bucket.bucketId).match(SUFFIX_RE);
     return m?normWindow(m[1]):null;
   };

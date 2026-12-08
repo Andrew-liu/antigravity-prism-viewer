@@ -3,6 +3,12 @@
 // Strictly read-only allowlist; projects numeric/structural telemetry in-renderer and strips all prompts,
 // message text, snippets, tool payloads, and token breakdown trees before crossing CDP.
 import crypto from 'node:crypto';
+import {
+  normalizeRendererQuotaSummary,
+  RENDERER_QUOTA_RESOLVER_SNIPPET,
+} from './renderer-rpc-quota.mjs';
+
+export { normalizeRendererQuotaSummary };
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_METHODS = new Set(['Probe', 'PeekContextState', 'CheckHostIdleState', 'GetUserStatus', 'RetrieveUserQuotaSummary', 'GetAllCascadeTrajectories', 'GetCascadeTrajectory']);
@@ -176,33 +182,6 @@ export function normalizeRendererUserStatus(raw) {
 
 const isObj = (v) => Boolean(v && typeof v === 'object');
 const strOr = (v, fb = '') => (typeof v === 'string' ? v : fb);
-
-export function normalizeRendererQuotaSummary(raw) {
-  const root = isObj(raw?.response) ? raw.response : isObj(raw) ? raw : {};
-  const groups = Array.isArray(root.groups)
-    ? root.groups.filter(isObj).map((g) => ({
-        displayName: strOr(g.displayName), description: strOr(g.description),
-        buckets: Array.isArray(g.buckets) ? g.buckets.filter(isObj).map((b) => {
-          const out = { bucketId: strOr(b.bucketId), displayName: strOr(b.displayName), description: strOr(b.description), disabled: b.disabled === true };
-          if (typeof b.window === 'string') out.window = b.window;
-          if (isObj(b.remaining)) {
-            if (b.remaining.case === 'remainingFraction' && b.remaining.value !== undefined) out.remainingFraction = b.remaining.value;
-            else if (b.remaining.case === 'remainingAmount' && b.remaining.value !== undefined) out.remainingAmount = b.remaining.value;
-            else {
-              if (b.remaining.remainingFraction !== undefined) out.remainingFraction = b.remaining.remainingFraction;
-              if (b.remaining.remainingAmount !== undefined) out.remainingAmount = b.remaining.remainingAmount;
-            }
-          }
-          if (b.remainingFraction !== undefined) out.remainingFraction = b.remainingFraction;
-          if (b.remainingAmount !== undefined) out.remainingAmount = b.remainingAmount;
-          const iso = protoTimestampToIso(b.resetTime);
-          if (iso) out.resetTime = iso;
-          return out;
-        }) : [],
-      }))
-    : [];
-  return { response: { groups } };
-}
 
 export function normalizeRendererSummaries(raw) {
   const out = {};
@@ -612,42 +591,10 @@ const extractReduxSums = (st) => {
   } catch {}
   return null;
 };
+${RENDERER_QUOTA_RESOLVER_SNIPPET}
 const findReduxSummaries = () => {
-  try {
-    const cached = readCachedRef('__agPrismStoreRef');
-    const cachedSums = extractReduxSums(cached);
-    if (cachedSums) return cachedSums;
-    if (g && g.__agPrismStoreRef) clearCachedRef('__agPrismStoreRef');
-  } catch {}
-  try {
-    if (typeof document === 'undefined' || !document || typeof document.querySelectorAll !== 'function') return null;
-    const anchors = document.querySelectorAll('[data-testid="new-conversation-button"], [data-testid="home-greeting"], [data-testid="agent-input-box"], [data-testid="conversation-view"], [data-testid="conversation-row-sidebar"]');
-    for (let i = 0; i < anchors.length; i += 1) {
-      const el = anchors[i];
-      const fk = el && Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
-      for (let f = fk && el[fk], depth = 0; f && depth < 60; f = f.return, depth += 1) {
-        const mp = f.memoizedProps;
-        if (mp && mp.store && typeof mp.store.getState === 'function') {
-          const sums = extractReduxSums(mp.store);
-          if (sums) {
-            saveCachedStore(mp.store);
-            return sums;
-          }
-        }
-        for (let d = f.dependencies && f.dependencies.firstContext; d; d = d.next) {
-          const v = d.memoizedValue;
-          if (v && v.store && typeof v.store.getState === 'function') {
-            const sums = extractReduxSums(v.store);
-            if (sums) {
-              saveCachedStore(v.store);
-              return sums;
-            }
-          }
-        }
-      }
-    }
-  } catch {}
-  return null;
+  const hit = findReduxStore(extractReduxSums);
+  return hit ? hit.value : null;
 };
 const findAgentMgr = () => {
   try {
@@ -1034,6 +981,9 @@ if (params.method === 'GetAllCascadeTrajectories' && params.signalsOnly) {
   };
 }
 let ls = findLs(false);
+if (params.method === 'RetrieveUserQuotaSummary') {
+  return await resolveQuotaSummary(ls, params.forceRefresh);
+}
 if (!ls) return { ok: false, error: 'renderer_ls_unavailable' };
 if (params.method === 'Probe') return { ok: true, data: { available: true } };
 const execWithLs = async (activeLs) => {
@@ -1058,26 +1008,6 @@ const execWithLs = async (activeLs) => {
         },
       },
     };
-  }
-  if (params.method === 'RetrieveUserQuotaSummary') {
-    const r = await activeLs.retrieveUserQuotaSummary(params.forceRefresh ? { forceRefresh: true } : {});
-    const root = (r && r.response) || r || {};
-    const groups = Array.isArray(root.groups) ? root.groups.map((g) => ({
-      displayName: g && g.displayName,
-      description: g && g.description,
-      buckets: Array.isArray(g && g.buckets) ? g.buckets.map((b) => ({
-        bucketId: b && b.bucketId,
-        displayName: b && b.displayName,
-        description: b && b.description,
-        window: b && b.window,
-        disabled: Boolean(b && b.disabled),
-        remaining: b && b.remaining ? { case: b.remaining.case, value: b.remaining.value !== undefined ? numVal(b.remaining.value) : undefined } : undefined,
-        remainingFraction: b && b.remainingFraction,
-        remainingAmount: b && b.remainingAmount !== undefined ? numStr(b.remainingAmount) : undefined,
-        resetTime: ts(b && b.resetTime),
-      })) : [],
-    })) : [];
-    return { ok: true, data: { response: { groups } } };
   }
   if (params.method === 'GetAllCascadeTrajectories') {
     const readScopeHint = () => {
