@@ -315,7 +315,11 @@ export async function handleDashboardAction(telemetrySubsystem, action = 'overvi
     })),
     liveQuota: Array.isArray(liveMetrics?.groups) && liveMetrics.groups.length
       ? { groups: liveMetrics.groups }
-      : (liveMetrics?.quota || liveMetrics?.quotaSummary || null),
+      : (liveMetrics?.quota ||
+        liveMetrics?.quotaSummary ||
+        (Array.isArray(telemetrySubsystem?._lazyStore?.quota) && telemetrySubsystem._lazyStore.quota.length
+          ? { groups: telemetrySubsystem._lazyStore.quota }
+          : null)),
     updatedAtMs: scan.updatedAtMs,
   };
 }

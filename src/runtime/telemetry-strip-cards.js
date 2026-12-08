@@ -286,6 +286,17 @@
     return `${Math.max(1, m)}m`;
   }
 
+  function parseQuotaWindow(b, nowMs = Date.now()) {
+    if (!b || b.available === false || b.disabled) return null;
+    if (b.expired) return { rem: 1, resetMs: 0, expired: true };
+    const v = Number(b.remaining ?? b.remainingFraction);
+    if (!Number.isFinite(v)) return null;
+    const resetAt = typeof b.resetAt === 'number' ? b.resetAt : Date.parse(b.resetAt || b.resetTime || '');
+    const hasReset = Number.isFinite(resetAt) && resetAt > 0;
+    if (hasReset && resetAt <= nowMs) return { rem: 1, resetMs: 0, expired: true };
+    return { rem: Math.max(0, Math.min(1, v)), resetMs: hasReset ? Math.max(0, resetAt - nowMs) : 0, expired: false };
+  }
+
   function addKv(doc, grid, k, v) {
     grid.appendChild(el(doc, 'span', 'ag-kv-k', k));
     grid.appendChild(el(doc, 'span', 'ag-kv-v', v));
@@ -600,6 +611,7 @@
     svgIcon,
     fmtTok,
     fmtEta,
+    parseQuotaWindow,
     renderDetailCard,
     resolveActiveConversationId,
     resetSessionState,

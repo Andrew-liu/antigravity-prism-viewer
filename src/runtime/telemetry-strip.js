@@ -308,6 +308,7 @@
       for (const k of Object.keys(pills)) {
         pills[k]?.setAttribute?.('aria-expanded', String(k === kind));
       }
+      if (kind === 'quota' && !isRefresh && opts.autoPoll !== false) void fetchMetricsOnce();
     };
 
     const scheduleHoverOpen = (kind) => {
@@ -393,14 +394,7 @@
       state.activeQuotaGroupId = grp.id || grp.name || '';
       const w5 = grp.windows?.['5h'] || grp.fiveHour || null;
       const w7 = grp.windows?.weekly || grp.weekly || null;
-      const parseWin = (b) => {
-        if (!b || b.available === false || b.disabled) return null;
-        if (b.expired) return { rem: 1, resetMs: 0 };
-        const v = Number(b.remaining ?? b.remainingFraction);
-        if (!Number.isFinite(v)) return null;
-        const resetAt = typeof b.resetAt === 'number' ? b.resetAt : Date.parse(b.resetAt || b.resetTime || '');
-        return { rem: Math.max(0, Math.min(1, v)), resetMs: Number.isFinite(resetAt) ? Math.max(0, resetAt - Date.now()) : 0 };
-      };
+      const parseWin = (b) => cardsMod?.parseQuotaWindow?.(b) || null;
       const f5 = parseWin(w5);
       const f7 = parseWin(w7);
       state.fiveHourRemaining = f5 ? f5.rem : null;
