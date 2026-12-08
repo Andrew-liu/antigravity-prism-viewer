@@ -80,6 +80,8 @@
     '.d-search:focus{border-color:var(--d-accent)}',
     '.d-err-box{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--d-err) 10%,transparent);border:1px solid color-mix(in srgb,var(--d-err) 30%,transparent);font-family:ui-monospace,Consolas,monospace;font-size:11px;white-space:pre-wrap;word-break:break-word;max-width:460px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}',
     '.d-empty{padding:28px 16px;text-align:center;color:var(--d-muted);font-size:12.5px}',
+    '.d-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;border:1px solid var(--d-bd);background:var(--d-card);font-size:12px;color:var(--d-muted)}',
+    '.d-status[data-tone="warn"]{color:var(--d-warn);border-color:color-mix(in srgb,var(--d-warn) 42%,transparent);background:color-mix(in srgb,var(--d-warn) 10%,transparent)}',
     '.d-load-more{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--d-bd);flex-wrap:wrap}',
   ].join('\n');
 
@@ -158,6 +160,10 @@
       loadMore: '加载更多',
       loadingMore: '正在加载后续记录…',
       allLoaded: '已加载全部 {total} 条记录',
+      loadingOverview: '正在以只读方式扫描本地对话统计…',
+      daemonOffline: '后台守护进程未连接，请重启 Antigravity 或点击刷新重试。',
+      daemonTimeout: '后台守护进程响应超时（可能已退出或正在扫描大量记录），请点击刷新重试。',
+      daemonErr: '读取本地统计失败，请点击刷新重试。',
     },
     'zh-TW': {
       title: '光學用量統計大盤',
@@ -233,6 +239,10 @@
       loadMore: '載入更多',
       loadingMore: '正在載入後續紀錄…',
       allLoaded: '已載入全部 {total} 筆紀錄',
+      loadingOverview: '正在以唯讀方式掃描本機對話統計…',
+      daemonOffline: '背景守護進程未連線，請重啟 Antigravity 或點擊重新整理重試。',
+      daemonTimeout: '背景守護進程回應逾時（可能已結束或正在掃描大量紀錄），請點擊重新整理重試。',
+      daemonErr: '讀取本機統計失敗，請點擊重新整理重試。',
     },
     en: {
       title: 'Optical Usage Dashboard',
@@ -308,6 +318,10 @@
       loadMore: 'Load More',
       loadingMore: 'Loading more records…',
       allLoaded: 'All {total} records loaded',
+      loadingOverview: 'Scanning local read-only conversation analytics…',
+      daemonOffline: 'Background daemon is offline. Restart Antigravity or click Refresh to retry.',
+      daemonTimeout: 'Background daemon timed out (it may have stopped or is scanning many DBs). Click Refresh to retry.',
+      daemonErr: 'Failed to load local analytics. Click Refresh to retry.',
     },
   });
 

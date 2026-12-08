@@ -51,6 +51,7 @@
       overview: null,
       requestsData: null,
       loading: false,
+      loadError: '',
       overviewSeq: 0,
       requestsSeq: 0,
     };
@@ -85,12 +86,13 @@
         const id = 700_000_000 + reqSeq++;
         const prev = W[DASH_RESOLVE];
         let done = false;
+        const timeoutMs = action === 'overview' || action === 'refresh' ? 15000 : 8000;
         const timer = setTimeout(() => {
           if (done) return;
           done = true;
           if (W[DASH_RESOLVE] === cb) W[DASH_RESOLVE] = prev;
           resolve({ ok: false, timeout: true });
-        }, 6000);
+        }, timeoutMs);
         const cb = (rid, data) => {
           if (rid === id) {
             if (done) return;
@@ -165,6 +167,7 @@
       uiState.loading = false;
       if (res && res.ok) {
         const changed = force || overviewFingerprint(res) !== overviewFingerprint(uiState.overview);
+        uiState.loadError = '';
         uiState.overview = res;
         if (!uiState.requestsData || force) {
           uiState.requestsData = {
@@ -175,6 +178,8 @@
           uiState.requestsSeq++;
         }
         if (changed) uiState.overviewSeq++;
+      } else {
+        uiState.loadError = res?.offline ? 'offline' : res?.timeout ? 'timeout' : String(res?.error || 'error');
       }
       render();
     };
@@ -451,6 +456,34 @@
       const target = frag || body;
       while (body.firstChild) body.removeChild(body.firstChild);
 
+      if (uiState.loading && !ov) {
+        const st = D.createElement('div');
+        st.className = 'd-status';
+        st.setAttribute('data-dash-status', 'loading');
+        st.textContent = L.loadingOverview || 'Loading…';
+        target.appendChild(st);
+      } else if (uiState.loadError) {
+        const st = D.createElement('div');
+        st.className = 'd-status';
+        st.setAttribute('data-tone', 'warn');
+        st.setAttribute('data-dash-status', uiState.loadError);
+        const msg = D.createElement('span');
+        msg.textContent =
+          uiState.loadError === 'offline'
+            ? (L.daemonOffline || 'Daemon offline')
+            : uiState.loadError === 'timeout'
+              ? (L.daemonTimeout || 'Daemon timeout')
+              : (L.daemonErr || 'Load failed');
+        const retry = D.createElement('button');
+        retry.type = 'button';
+        retry.className = 'd-icon-btn';
+        retry.textContent = L.refresh;
+        retry.addEventListener('click', () => { void loadOverview(true); });
+        st.appendChild(msg);
+        st.appendChild(retry);
+        target.appendChild(st);
+      }
+
       if (uiState.tab === 'overview') {
         const qCard = chartsMod.renderQuotaPools(D, ov?.liveQuota, L);
         if (qCard) target.appendChild(qCard);
@@ -507,7 +540,7 @@
       const shell = ensureFullscreenShell(L, langKey);
       syncShellControls();
 
-      const nextBodySig = `${langKey}|${uiState.tab}|${uiState.preset}|${uiState.source}|${uiState.trendMetric}|${uiState.trendMode}|${uiState.reqFilter}|${uiState.reqSearch}|${uiState.overviewSeq}|${uiState.requestsSeq}`;
+      const nextBodySig = `${langKey}|${uiState.tab}|${uiState.preset}|${uiState.source}|${uiState.trendMetric}|${uiState.trendMode}|${uiState.reqFilter}|${uiState.reqSearch}|${uiState.overviewSeq}|${uiState.requestsSeq}|${uiState.loading ? 1 : 0}|${uiState.loadError}`;
       if (nextBodySig === lastBodySig) return;
       const tabChanged = lastRenderedTab !== uiState.tab;
       const prevScroll = shell.bodyEl.scrollTop || 0;
@@ -591,6 +624,7 @@
       if (destroyed) return;
       uiState.surface = 'fullscreen';
       uiState.tab = ['overview', 'session', 'activity', 'models', 'requests'].includes(tab) ? tab : 'overview';
+      if (!uiState.overview) uiState.loading = true;
       render();
       void loadOverview(false);
       if (uiState.tab === 'requests') void loadRequests();
