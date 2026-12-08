@@ -211,6 +211,7 @@ async function handleMetricsBinding(rpc, entry, payload, executionContextId) {
   if (!includeConversations && result && typeof result === 'object' && Array.isArray(result.conversations) && result.conversations.length > 0) {
     result = { ...result, conversations: [] };
   }
+  const reqConvId = typeof parsed?.input?.conversationId === 'string' ? parsed.input.conversationId.trim().toLowerCase() : '';
   const existingTu = result?.speed?.taskUsage || result?.taskUsage || null;
   const hasCacheTokens = Number(existingTu?.total?.cacheReadTokens || existingTu?.own?.cacheReadTokens || 0) > 0;
   if (
@@ -221,9 +222,15 @@ async function handleMetricsBinding(rpc, entry, payload, executionContextId) {
     typeof tel.handleDashboardAction === 'function'
   ) {
     try {
-      const ov = await tel.handleDashboardAction('overview', { preset: 'today', skipLiveTelemetry: true });
+      const ov = await tel.handleDashboardAction('overview', {
+        preset: 'today',
+        skipLiveTelemetry: true,
+        ...(reqConvId ? { conversationId: reqConvId } : {}),
+      });
       const act = ov?.currentSession || ov?.activeSession || null;
-      if (act && (Number(act.totalTokens) > 0 || Number(act.cacheReadTokens) > 0)) {
+      const actConvId = typeof act?.conversationId === 'string' ? act.conversationId.trim().toLowerCase() : '';
+      const convMatches = !reqConvId || (actConvId && actConvId === reqConvId);
+      if (act && convMatches && (Number(act.totalTokens) > 0 || Number(act.cacheReadTokens) > 0)) {
         const own = {
           ...(existingTu?.own || {}),
           totalTokens: Number(existingTu?.own?.totalTokens) || Number(act.totalTokens) || 0,

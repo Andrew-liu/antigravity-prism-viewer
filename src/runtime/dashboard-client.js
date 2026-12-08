@@ -145,7 +145,20 @@
       if (!ov) return 'null';
       const k = ov.kpi || {};
       const cs = ov.currentSession || {};
-      return `${k.totalTokens || 0}|${k.totalRequests || 0}|${k.anomalyCounts?.total || 0}|${k.errorCount || 0}|${ov.models?.length || 0}|${ov.trend?.length || 0}|${cs.requestCount || 0}|${cs.totalTokens || 0}`;
+      return `${k.totalTokens || 0}|${k.totalRequests || 0}|${k.anomalyCounts?.total || 0}|${k.errorCount || 0}|${ov.models?.length || 0}|${ov.trend?.length || 0}|${cs.conversationId || ''}|${cs.requestCount || 0}|${cs.totalTokens || 0}`;
+    };
+
+    const resolveActiveConvId = () => {
+      const fromCards = (W?.__agPrismTelemetryStripCards || G?.__agPrismTelemetryStripCards)?.resolveActiveConversationId?.(D, W);
+      if (fromCards) return fromCards;
+      try {
+        const cv = D?.querySelector?.('[data-testid="conversation-view"][data-cascade-id]') || D?.querySelector?.('[data-testid="conversation-view"]');
+        const attr = String(cv?.getAttribute?.('data-cascade-id') || '').trim();
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attr)) return attr.toLowerCase();
+        const m = /\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i.exec(String(W?.location?.pathname || ''));
+        if (m && m[1]) return m[1].toLowerCase();
+      } catch {}
+      return '';
     };
 
     const requestsFingerprint = (rd) => {
@@ -157,10 +170,12 @@
 
     const loadOverview = async (force = false) => {
       uiState.loading = true;
+      const activeCid = resolveActiveConvId();
       const res = await callDaemon(force ? 'refresh' : 'overview', {
         preset: uiState.preset,
         source: uiState.source,
         force,
+        ...(activeCid ? { conversationId: activeCid } : {}),
       });
       uiState.loading = false;
       if (res && res.ok) {

@@ -119,7 +119,10 @@ function buildCurrentSessionSummary(requests = [], sessionsMeta = new Map(), act
 
   const totalIn = inputTokens + cacheReadTokens;
   const meta = targetId ? sessionsMeta.get(targetId) : null;
-  const latestContext = meta?.latestContext || sessionReqs.find((r) => r.context)?.context || liveMetrics?.context || null;
+  const liveCid = String(liveMetrics?.speed?.conversationId || liveMetrics?.conversationId || '').trim().toLowerCase();
+  const liveMatches = !targetId || !liveCid || liveCid === targetId.toLowerCase();
+  const liveCtx = liveMatches ? liveMetrics?.context || liveMetrics?.speed?.context || null : null;
+  const latestContext = meta?.latestContext || sessionReqs.find((r) => r.context)?.context || liveCtx || null;
 
   return {
     conversationId: targetId,
@@ -140,13 +143,16 @@ function buildCurrentSessionSummary(requests = [], sessionsMeta = new Map(), act
   };
 }
 
-async function readLiveTelemetrySnapshot(telemetrySubsystem, entry, skipLive = false) {
+async function readLiveTelemetrySnapshot(telemetrySubsystem, entry, skipLive = false, conversationId = '') {
   if (!telemetrySubsystem || skipLive) return null;
   try {
     const collector = await telemetrySubsystem.ensureMetricsCollector?.();
     if (typeof collector === 'function') {
+      const reqInput = conversationId
+        ? { includeConversations: false, conversationId }
+        : { includeConversations: false };
       const res = await Promise.race([
-        Promise.resolve(collector({ includeConversations: false })),
+        Promise.resolve(collector(reqInput)),
         new Promise((resolve) => {
           const t = setTimeout(() => resolve(null), 1500);
           t?.unref?.();
@@ -237,8 +243,9 @@ export async function handleDashboardAction(telemetrySubsystem, action = 'overvi
     };
   }
 
-  const liveMetrics = await readLiveTelemetrySnapshot(telemetrySubsystem, entry, Boolean(input?.skipLiveTelemetry));
-  const activeConvId = input?.conversationId || liveMetrics?.conversationId || '';
+  const reqConvId = typeof input?.conversationId === 'string' ? input.conversationId.trim() : '';
+  const liveMetrics = await readLiveTelemetrySnapshot(telemetrySubsystem, entry, Boolean(input?.skipLiveTelemetry), reqConvId);
+  const activeConvId = reqConvId || liveMetrics?.speed?.conversationId || liveMetrics?.conversationId || '';
   const currentSession = buildCurrentSessionSummary(scan.requests, scan.sessionsMeta, activeConvId, liveMetrics);
 
   if (act === 'current-session') {

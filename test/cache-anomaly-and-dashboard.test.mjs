@@ -112,3 +112,34 @@ test('handleDashboardAction responds gracefully on empty appDataDir for overview
   assert.equal(reqRes.total, 0);
   assert.deepEqual(reqRes.items, []);
 });
+
+test('handleDashboardAction forwards conversationId to live telemetry collector and isolates mismatched live context', async () => {
+  resetDashboardServiceCache();
+  const CID_TARGET = 'aaaaaaaa-1111-4222-8333-444444444444';
+  const CID_OTHER = 'bbbbbbbb-2222-4333-8444-555555555555';
+  const seenInputs = [];
+  const fakeTel = {
+    async ensureMetricsCollector() {
+      return async (input) => {
+        seenInputs.push(input);
+        return {
+          speed: {
+            conversationId: CID_OTHER,
+            context: { usedTokens: 99999, maxTokens: 512000, usedFraction: 0.2 },
+          },
+        };
+      };
+    },
+  };
+
+  const res = await handleDashboardAction(fakeTel, 'overview', {
+    appDataDir: 'Z:/nonexistent-prism-dir',
+    includeCli: false,
+    conversationId: CID_TARGET,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(seenInputs.length, 1);
+  assert.equal(seenInputs[0].conversationId, CID_TARGET);
+  assert.equal(res.currentSession.conversationId, CID_TARGET);
+  assert.equal(res.currentSession.context, null, 'Live context from a different conversation must not bleed into target currentSession');
+});
