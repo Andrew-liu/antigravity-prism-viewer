@@ -249,3 +249,144 @@ test('settings-bar-colors renders Light/Dark comparison matrix inside Settings m
   assert.ok(matrixRow.querySelector('[data-bc-prev="light-token"]'));
   assert.ok(matrixRow.querySelector('[data-bc-prev="dark-quota"]'));
 });
+
+test('telemetry-strip tracks active conversationId across switches and drops stale out-of-order responses', async () => {
+  const CID_A = 'aaaaaaaa-1111-4222-8333-444444444444';
+  const CID_B = 'bbbbbbbb-2222-4333-8444-555555555555';
+
+  const doc = { hidden: false };
+  const html = makeMiniEl('html', doc);
+  const head = makeMiniEl('head', doc);
+  const body = makeMiniEl('body', doc);
+  const convView = makeMiniEl('div', doc);
+  convView.setAttribute('data-testid', 'conversation-view');
+  convView.setAttribute('data-cascade-id', CID_A);
+  const footer = makeMiniEl('div', doc);
+  footer.className = 'agy-composer-footer';
+  const modelBtn = makeMiniEl('button', doc);
+  modelBtn.setAttribute('data-testid', 'model-selector-trigger');
+  footer.appendChild(modelBtn);
+  convView.appendChild(footer);
+  body.appendChild(convView);
+  html.appendChild(head);
+  html.appendChild(body);
+  html.setAttribute('data-ag-cs-theme', 'dark');
+
+  // Support hostEl.closest('[data-testid="conversation-view"]') in mini DOM
+  const attachClosest = (node) => {
+    node.closest = (sel) => {
+      if (!sel.includes('conversation-view')) return null;
+      let cur = node;
+      while (cur) {
+        if (cur.getAttribute?.('data-testid') === 'conversation-view') return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    };
+  };
+  const origCreateEl = (t) => {
+    const n = makeMiniEl(t, doc);
+    attachClosest(n);
+    return n;
+  };
+  attachClosest(footer);
+  attachClosest(convView);
+
+  doc.documentElement = html;
+  doc.head = head;
+  doc.body = body;
+  doc.createElement = origCreateEl;
+  doc.createElementNS = (_ns, t) => origCreateEl(t);
+  doc.querySelector = (s) => {
+    if (s.includes('conversation-view')) return convView;
+    if (s.includes('model-selector-trigger')) return modelBtn;
+    if (s.includes('agy-composer-footer')) return footer;
+    return null;
+  };
+  doc.querySelectorAll = () => [];
+  doc.getElementById = () => null;
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+
+  const sentInputs = [];
+  const pendingResolvers = [];
+  const win = {
+    document: doc,
+    location: { pathname: `/c/${CID_A}` },
+    navigator: { language: 'zh-CN' },
+    __agPrismMetricsBridge: {
+      getMetrics(input) {
+        sentInputs.push(input);
+        return new Promise((resolve) => pendingResolvers.push({ input, resolve }));
+      },
+    },
+  };
+
+  // Validate resolveActiveConversationId fallback & placeholder rejection
+  convView.setAttribute('data-cascade-id', 'conversation');
+  assert.equal(cardsMod.resolveActiveConversationId(doc, win, null), CID_A, 'Must reject placeholder and fall back to pathname');
+  convView.setAttribute('data-cascade-id', CID_A);
+
+  const inst = stripMod.createTelemetryStrip({
+    win,
+    doc,
+    cssMod,
+    cardsMod,
+    autoPoll: false,
+    initialConfig: { telemetryModule: 'on', language: 'zh-CN' },
+  });
+
+  // 1) Initial fetch passes CID_A
+  const pA = inst.refreshMetrics();
+  assert.equal(sentInputs[0]?.conversationId, CID_A);
+  pendingResolvers.shift().resolve({
+    speed: {
+      conversationId: CID_A,
+      tps: 90,
+      context: { usedFraction: 0.27, usedTokens: 136500, maxTokens: 512000 },
+    },
+    groups: [{ id: 'gemini', name: 'Gemini', windows: { '5h': { remaining: 0.84, resetAt: Date.now() + 3600_000 } } }],
+  });
+  await pA;
+  assert.equal(inst.getDebugState().activeConvId, CID_A);
+  assert.equal(inst.getDebugState().usedTokens, 136500);
+
+  // 2) Start another request on CID_A, then switch to CID_B before CID_A resolves
+  const pStaleA = inst.refreshMetrics();
+  const stalePending = pendingResolvers.shift();
+  assert.equal(stalePending.input.conversationId, CID_A);
+
+  convView.setAttribute('data-cascade-id', CID_B);
+  win.location.pathname = `/c/${CID_B}`;
+
+  const pB = inst.refreshMetrics();
+  const freshPending = pendingResolvers.shift();
+  assert.equal(freshPending.input.conversationId, CID_B);
+  // Session metrics must reset immediately on conversation switch (no stale CID_A leak)
+  assert.equal(inst.getDebugState().activeConvId, CID_B);
+  assert.equal(inst.getDebugState().usedTokens, 0);
+
+  // Resolve CID_B first, then resolve stale CID_A later -> stale CID_A must be ignored
+  freshPending.resolve({
+    speed: {
+      conversationId: CID_B,
+      tps: 45,
+      context: { usedFraction: 0.04, usedTokens: 19800, maxTokens: 512000 },
+    },
+  });
+  await pB;
+  assert.equal(inst.getDebugState().usedTokens, 19800);
+
+  stalePending.resolve({
+    speed: {
+      conversationId: CID_A,
+      tps: 99,
+      context: { usedFraction: 0.5, usedTokens: 256000, maxTokens: 512000 },
+    },
+  });
+  await pStaleA;
+  assert.equal(inst.getDebugState().activeConvId, CID_B);
+  assert.equal(inst.getDebugState().usedTokens, 19800, 'Stale CID_A response must NEVER overwrite CID_B');
+
+  inst.destroy();
+});

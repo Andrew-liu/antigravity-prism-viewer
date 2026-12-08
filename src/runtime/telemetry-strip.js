@@ -99,6 +99,7 @@
       lang: cfg.language || 'zh-CN',
       theme: 'dark',
       density: 'full',
+      activeConvId: '',
       model: '',
       tps: null,
       latestTps: null,
@@ -408,46 +409,20 @@
       state.weeklyResetMs = f7 ? f7.resetMs : 0;
     };
 
-    const ingestMetrics = (payload) => {
+    const getActiveConvId = () => cardsMod?.resolveActiveConversationId?.(D, W, hostEl) || '';
+
+    const ingestMetrics = (payload, expectedConvId = '') => {
       if (!payload || typeof payload !== 'object') return;
-      const sp = payload.speed || payload;
-      const cx = sp?.context || payload.context || null;
-      if (cx) {
-        if (Number.isFinite(cx.usedFraction)) state.usedFraction = cx.usedFraction;
-        if (Number.isFinite(cx.usedTokens)) state.usedTokens = cx.usedTokens;
-        if (Number.isFinite(cx.maxTokens) && cx.maxTokens > 0) state.maxTokens = cx.maxTokens;
-        if (cx.model) state.model = cx.model;
-        if (Array.isArray(cx.categories) && cx.categories.length) state.categories = cx.categories;
+      if (cardsMod?.applyMetricsPayload) {
+        if (!cardsMod.applyMetricsPayload(state, payload, expectedConvId)) return;
       }
-      if (sp?.model && !state.model) state.model = sp.model;
-      if (Number.isFinite(sp?.tps)) state.tps = sp.tps;
-      if (Number.isFinite(sp?.latestTps)) state.latestTps = sp.latestTps;
-      if (Number.isFinite(sp?.ttftSeconds)) state.ttftSec = sp.ttftSeconds;
-
-      const tu = sp?.taskUsage || payload.taskUsage || null;
-      if (tu) {
-        const own = tu.own || {};
-        const del = tu.delegated || {};
-        const tot = tu.total || own;
-        state.ownTokens = Number(own.totalTokens) || 0;
-        state.subagentTokens = Number(del.totalTokens) || Math.max(0, (Number(tot.totalTokens) || 0) - state.ownTokens);
-        state.subagentCount = Number(tu.subagents) || 0;
-        state.totalTokens = Number(tot.totalTokens) || state.ownTokens + state.subagentTokens;
-        state.inputTokens = Number(tot.inputTokens) || 0;
-        state.cacheReadTokens = Number(tot.cacheReadTokens) || 0;
-        const totIn = state.inputTokens + state.cacheReadTokens;
-        if (totIn > 0) state.cacheHitPct = Number(((state.cacheReadTokens / totIn) * 100).toFixed(1));
-      } else if (Number.isFinite(sp?.cacheHitPercent)) {
-        state.cacheHitPct = sp.cacheHitPercent;
-      }
-
       if (Array.isArray(payload.groups) && payload.groups.length) {
         state.quotaGroups = payload.groups;
         applyQuotaFromActiveGroup();
       }
       renderPillTexts();
       if (activeCard && activeCard !== 'colors') {
-        const sig = `${activeCard}|${state.tps}|${state.latestTps}|${state.ttftSec}|${state.totalTokens}|${state.cacheHitPct}|${state.cacheReadTokens}|${state.usedTokens}|${state.maxTokens}|${state.fiveHourRemaining}|${state.weeklyRemaining}|${state.activeQuotaGroupId}`;
+        const sig = `${activeCard}|${state.activeConvId}|${state.tps}|${state.latestTps}|${state.ttftSec}|${state.totalTokens}|${state.cacheHitPct}|${state.cacheReadTokens}|${state.usedTokens}|${state.maxTokens}|${state.fiveHourRemaining}|${state.weeklyRemaining}|${state.activeQuotaGroupId}`;
         if (sig !== lastCardSig) {
           lastCardSig = sig;
           openCard(activeCard, pinnedCard, true);
@@ -457,12 +432,22 @@
 
     const fetchMetricsOnce = () => {
       if (destroyed) return Promise.resolve(null);
+      const reqCid = getActiveConvId();
+      if (reqCid && reqCid !== state.activeConvId) {
+        cardsMod?.resetSessionState?.(state, reqCid);
+        renderPillTexts();
+      }
+      const reqInput = reqCid ? { includeConversations: false, conversationId: reqCid } : { includeConversations: false };
+      const acceptRes = (res) => {
+        if (!res || destroyed) return res || null;
+        const curCid = getActiveConvId();
+        if (reqCid && curCid && curCid !== reqCid) return null;
+        ingestMetrics(res, reqCid || curCid);
+        return res;
+      };
       const bridge = W?.__agPrismMetricsBridge;
       if (bridge && typeof bridge.getMetrics === 'function') {
-        return Promise.resolve(bridge.getMetrics({ includeConversations: false })).then((res) => {
-          if (res) ingestMetrics(res);
-          return res;
-        }).catch(() => null);
+        return Promise.resolve(bridge.getMetrics(reqInput)).then(acceptRes).catch(() => null);
       }
       const callFn = W?.[METRICS_CALL];
       if (typeof callFn !== 'function') return Promise.resolve(null);
@@ -482,15 +467,14 @@
             done = true;
             clearTimeout(timer);
             if (W[METRICS_RESOLVE] === cb) W[METRICS_RESOLVE] = prev;
-            if (data) ingestMetrics(data);
-            resolve(data || null);
+            resolve(acceptRes(data));
             return;
           }
           if (typeof prev === 'function') prev(rid, data);
         };
         W[METRICS_RESOLVE] = cb;
         try {
-          callFn(JSON.stringify({ id, input: { includeConversations: false } }));
+          callFn(JSON.stringify({ id, input: reqInput }));
         } catch {
           done = true;
           clearTimeout(timer);
@@ -687,16 +671,31 @@
     };
 
     let mountMutTimer = null;
+    const onConvSwapCheck = () => {
+      if (destroyed) return;
+      const cid = getActiveConvId();
+      if (!cid || cid === state.activeConvId) return;
+      cardsMod?.resetSessionState?.(state, cid);
+      renderPillTexts();
+      if (activeCard && activeCard !== 'colors') openCard(activeCard, pinnedCard, true);
+      if (opts.autoPoll !== false) void fetchMetricsOnce();
+    };
+    if (W?.addEventListener) W.addEventListener('popstate', onConvSwapCheck);
     if (typeof W?.MutationObserver === 'function' && D?.body) {
       try {
         mountObserver = new W.MutationObserver(() => {
-          if (destroyed || (hostEl && hostEl.isConnected) || mountMutTimer !== null) return;
+          if (destroyed || mountMutTimer !== null) return;
+          const needMount = !(hostEl && hostEl.isConnected);
+          const nextCid = needMount ? '' : getActiveConvId();
+          if (!needMount && (!nextCid || nextCid === state.activeConvId)) return;
           mountMutTimer = setTimeout(() => {
             mountMutTimer = null;
-            if (!destroyed && (!hostEl || !hostEl.isConnected)) ensureMounted();
+            if (destroyed) return;
+            if (!hostEl || !hostEl.isConnected) ensureMounted();
+            onConvSwapCheck();
           }, 80);
         });
-        mountObserver.observe(D.body, { childList: true, subtree: true });
+        mountObserver.observe(D.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-cascade-id'] });
       } catch {}
     }
     if (typeof W?.MutationObserver === 'function' && D?.documentElement) {
@@ -729,6 +728,7 @@
         if (activeCard === 'colors') openCard('colors', true);
       },
       ingestMetrics,
+      refreshMetrics: fetchMetricsOnce,
       openColorPopover() {
         ensureMounted();
         openCard('colors', true);
@@ -754,6 +754,8 @@
           mounted: Boolean(hostEl && hostEl.isConnected),
           theme: state.theme,
           density: state.density,
+          activeConvId: state.activeConvId,
+          usedTokens: state.usedTokens,
           activeCard,
           pinnedCard,
           colors: { light: { ...colors.light }, dark: { ...colors.dark } },
@@ -774,6 +776,7 @@
           D.removeEventListener('click', onDocClick, true);
           D.removeEventListener('keydown', onKeyDown, true);
         }
+        if (W?.removeEventListener) W.removeEventListener('popstate', onConvSwapCheck);
         try { hostEl?.remove?.(); } catch {}
         try { portalEl?.remove?.(); } catch {}
         hostEl = portalEl = shadow = stripEl = cardSlot = null;

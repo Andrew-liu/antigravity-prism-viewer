@@ -13,6 +13,100 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const ITEMS = Object.freeze(['token', 'cache', 'context', 'quota']);
   const CAT_PALETTE = Object.freeze(['#60A5FA', '#34D399', '#C084FC', '#FBBF24', '#F472B6', '#38BDF8', '#FB923C', '#94A3B8']);
+  const CONV_GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const PATH_CONV_RE = /\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+
+  function normConvId(raw) {
+    const s = typeof raw === 'string' ? raw.trim() : '';
+    return s && CONV_GUID_RE.test(s) ? s.toLowerCase() : '';
+  }
+
+  function resolveActiveConversationId(doc, win, hostEl) {
+    try {
+      const localCv = hostEl && typeof hostEl.closest === 'function' ? hostEl.closest('[data-testid="conversation-view"]') : null;
+      const fromLocal = normConvId(localCv?.getAttribute?.('data-cascade-id'));
+      if (fromLocal) return fromLocal;
+    } catch {}
+    try {
+      const cv =
+        doc?.querySelector?.('[data-testid="conversation-view"][data-cascade-id]') ||
+        doc?.querySelector?.('[data-testid="conversation-view"]');
+      const fromDom = normConvId(cv?.getAttribute?.('data-cascade-id'));
+      if (fromDom) return fromDom;
+    } catch {}
+    try {
+      const m = PATH_CONV_RE.exec(String(win?.location?.pathname || ''));
+      const fromPath = normConvId(m && m[1]);
+      if (fromPath) return fromPath;
+    } catch {}
+    try {
+      const fromApi = normConvId((win?.__agPrism || G?.__agPrism)?.getActiveConversationId?.());
+      if (fromApi) return fromApi;
+    } catch {}
+    return '';
+  }
+
+  function resetSessionState(state, nextConvId) {
+    if (!state || typeof state !== 'object') return;
+    state.activeConvId = normConvId(nextConvId);
+    state.model = '';
+    state.tps = null;
+    state.latestTps = null;
+    state.ttftSec = null;
+    state.totalTokens = 0;
+    state.inputTokens = 0;
+    state.cacheReadTokens = 0;
+    state.cacheHitPct = null;
+    state.ownTokens = 0;
+    state.subagentTokens = 0;
+    state.subagentCount = 0;
+    state.usedFraction = 0;
+    state.usedTokens = 0;
+    state.maxTokens = 0;
+    state.categories = [];
+  }
+
+  function applyMetricsPayload(state, payload, expectedConvId) {
+    if (!state || !payload || typeof payload !== 'object') return false;
+    const sp = payload.speed || payload;
+    const expected = normConvId(expectedConvId);
+    const incoming = normConvId(sp?.conversationId || payload.conversationId);
+    if (expected && incoming && incoming !== expected) return false;
+    const targetCid = incoming || expected;
+    if (targetCid && targetCid !== state.activeConvId) {
+      resetSessionState(state, targetCid);
+    }
+    const cx = sp?.context || payload.context || null;
+    if (cx) {
+      if (Number.isFinite(cx.usedFraction)) state.usedFraction = cx.usedFraction;
+      if (Number.isFinite(cx.usedTokens)) state.usedTokens = cx.usedTokens;
+      if (Number.isFinite(cx.maxTokens) && cx.maxTokens > 0) state.maxTokens = cx.maxTokens;
+      if (cx.model) state.model = cx.model;
+      if (Array.isArray(cx.categories) && cx.categories.length) state.categories = cx.categories;
+    }
+    if (sp?.model && !state.model) state.model = sp.model;
+    if (Number.isFinite(sp?.tps)) state.tps = sp.tps;
+    if (Number.isFinite(sp?.latestTps)) state.latestTps = sp.latestTps;
+    if (Number.isFinite(sp?.ttftSeconds)) state.ttftSec = sp.ttftSeconds;
+
+    const tu = sp?.taskUsage || payload.taskUsage || null;
+    if (tu) {
+      const own = tu.own || {};
+      const del = tu.delegated || {};
+      const tot = tu.total || own;
+      state.ownTokens = Number(own.totalTokens) || 0;
+      state.subagentTokens = Number(del.totalTokens) || Math.max(0, (Number(tot.totalTokens) || 0) - state.ownTokens);
+      state.subagentCount = Number(tu.subagents) || 0;
+      state.totalTokens = Number(tot.totalTokens) || state.ownTokens + state.subagentTokens;
+      state.inputTokens = Number(tot.inputTokens) || 0;
+      state.cacheReadTokens = Number(tot.cacheReadTokens) || 0;
+      const totIn = state.inputTokens + state.cacheReadTokens;
+      if (totIn > 0) state.cacheHitPct = Number(((state.cacheReadTokens / totIn) * 100).toFixed(1));
+    } else if (Number.isFinite(sp?.cacheHitPercent)) {
+      state.cacheHitPct = sp.cacheHitPercent;
+    }
+    return true;
+  }
 
   const LABELS = Object.freeze({
     'zh-CN': {
@@ -507,5 +601,8 @@
     fmtTok,
     fmtEta,
     renderDetailCard,
+    resolveActiveConversationId,
+    resetSessionState,
+    applyMetricsPayload,
   };
 });
