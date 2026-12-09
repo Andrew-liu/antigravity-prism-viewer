@@ -2,6 +2,6 @@
   "name": "antigravity-prism-viewer",
   "displayName": "Antigravity Prism Viewer",
   "description": "Pure UI & Usage Analytics Suite for Antigravity Desktop & CLI — 4-icon recolorable telemetry bar, fullscreen optical dashboard, request log & cache-anomaly diagnostics, and zero model/harness constraints.",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "logo": "assets/logo.svg"
 }

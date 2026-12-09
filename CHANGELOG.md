@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.5] - 2026-12-09
+
+> **Antigravity Prism Viewer `v2.0.5`（Antigravity 2.39 周额度配额通道适配修复版）**：适配 Antigravity `2.39.0` 将配额查询接口迁移至 `core.cloudCodeService` 的宿主变更，恢复底栏配额浮层与全屏统计大盘的 7 天周额度实时显示。
+
+### 缺陷修复
+- **修复 Antigravity `2.39.0` 更新后不显示 7 天周额度**：
+  - Antigravity `2.39.0` 将 `retrieveUserQuotaSummary` 从 `LanguageServerService` React Context 迁移至顶层服务 Context 的 `core.cloudCodeService`，并将参数签名由 `{ forceRefresh }` 调整为布尔值 `forceRefresh`。旧适配器直接调用 `activeLs.retrieveUserQuotaSummary` 抛出异常后降级至仅含 5 小时窗口的 `GetUserStatus`，导致周额度缺失且连接降级为 `stale`。
+  - 重构 `vendor/pulse-dashboard/sidecars/panel/renderer-rpc-adapter.mjs` 的 `RetrieveUserQuotaSummary` 调用链路为 4 级兼容解析（旧宿主 `activeLs` 对象入参 → 新宿主 `core.cloudCodeService` 布尔入参＋缓存失效重扫重试 → Redux `modelQuotaApi.queries` 绑定函数 → `modelQuotaApi` 缓存数据兜底），并拆出纯数据规范化模块 `renderer-rpc-normalizers.mjs` 保持单文件体积处于门禁棘轮之内。
+
 ## [2.0.4] - 2026-12-06
 
 > **Antigravity Prism Viewer `v2.0.4`（圣诞像素雪橇、官方冰冻特效还原与输入框顶栏/光滑光标修复版）**：新增可独立开关的像素驯鹿拉雪橇＋圣诞倒计时与全屏飘雪（Channel 18），还原 Antigravity 官方输入框冰晶特效，并修复新建对话顶栏样式与光滑光标初始偏移问题。
