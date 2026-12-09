@@ -36,6 +36,7 @@ const { createAddonChannelBuilders } = require('./src/channels/builders-addons.c
 const { createRuntimeChannelBuilders } = require('./src/channels/builders-runtime.cjs');
 const { createDashboardChannelBuilder } = require('./src/channels/builders-dashboard.cjs');
 const { createChristmasChannelBuilder } = require('./src/channels/builders-christmas.cjs');
+const { createSidebarBeamChannelBuilder } = require('./src/channels/builders-sidebar-beam.cjs');
 const { createChannelRegistry } = require('./src/channels/registry.cjs');
 
 const PLUGIN_VERSION = fsSafe.readPkgVersionSafe(ROOT_DIR);
@@ -92,8 +93,9 @@ const addonBuilders = createAddonChannelBuilders({ rootDir: ROOT_DIR, readConfig
 const runtimeBuilders = createRuntimeChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const dashboardBuilders = createDashboardChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const christmasBuilders = createChristmasChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
+const sidebarBeamBuilders = createSidebarBeamChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const channelRegistry = createChannelRegistry({
-  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...christmasBuilders },
+  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...christmasBuilders, ...sidebarBeamBuilders },
   readConfig: configStore.readConfig,
 });
 
@@ -104,6 +106,7 @@ const {
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION: _dropWorkbenchRemove,
   DASHBOARD_REMOVE_EXPRESSION: _dropDashboardRemove,
   CHRISTMAS_REMOVE_EXPRESSION: _dropChristmasRemove,
+  SIDEBAR_BEAM_REMOVE_EXPRESSION: _dropSidebarBeamRemove,
   getChannelTeardownExpression: _dropGetChannelTeardown,
   ...publicTeardown
 } = teardown;
@@ -227,6 +230,7 @@ module.exports = {
   ...addonBuilders,
   ...dashboardBuilders,
   ...christmasBuilders,
+  ...sidebarBeamBuilders,
   readWindowsPreferredUiLanguage: localeDialog.readWindowsPreferredUiLanguage,
   detectSystemUiLocale: localeDialog.detectSystemUiLocale,
   resolveSystemLangNode: ch1Templates.resolveSystemLangNode,

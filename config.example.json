@@ -38,6 +38,8 @@
   "sidebar": "on",
   "sidebarCompact": false,
   "sidebarNavFold": "off",
+  "sidebarRunningEffect": "sweep",
+  "sidebarRunningPalette": "gemini",
   "smoothCaret": true,
   "scrollBottomMotion": "smooth",
   "accentTone": "follow",

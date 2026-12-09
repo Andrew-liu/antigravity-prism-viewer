@@ -1,5 +1,6 @@
 // Obsidian Prism 守护进程主循环、fs.watch 端口/配置实时唤醒、24h 自适应退避与启停生命周期（Tier 3，独立组合类）
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
@@ -48,6 +49,7 @@ export class DaemonLoop {
   constructor({
     pollIntervalMs = 3000,
     enabledCheck = () => isPluginEnabledInHostConfig(),
+    watchHostConfig = true,
     pendingRunInBgMarkerPath = '',
     getRootDir = () => DEFAULT_ROOT_DIR,
     getOverridePort = () => null,
@@ -73,6 +75,7 @@ export class DaemonLoop {
   } = {}) {
     this.pollIntervalMs = Math.max(200, Number(pollIntervalMs) || 3000);
     this.enabledCheck = enabledCheck;
+    this._watchHostConfig = Boolean(watchHostConfig);
     this._pendingRunInBgMarkerPath = typeof pendingRunInBgMarkerPath === 'string' ? pendingRunInBgMarkerPath : '';
     this._getRootDir = getRootDir;
     this._getOverridePort = getOverridePort;
@@ -104,6 +107,7 @@ export class DaemonLoop {
     this.fsw = null;
     this._portWatchers = [];
     this._portRetryTimers = new Set();
+    this._hostConfigWatcher = null;
     this._reloadTimer = null;
     this._pendingTick = false;
   }
@@ -294,6 +298,35 @@ export class DaemonLoop {
       try { w.close(); } catch {}
     }
     this._portWatchers = [];
+  }
+
+  _startHostConfigWatcher() {
+    this._stopHostConfigWatcher();
+    if (!this._watchHostConfig) return;
+    try {
+      const hostCfgDir = path.join(os.homedir(), '.gemini', 'config');
+      if (!fs.existsSync(hostCfgDir)) return;
+      const realDir = resolveSafeWatchDir(hostCfgDir);
+      if (!realDir) return;
+      const watcher = fs.watch(realDir, { persistent: false }, (_eventType, filename) => {
+        if (!this.running) return;
+        const base = filename ? path.basename(String(filename)).toLowerCase() : '';
+        if (base && base !== 'config.json') return;
+        this._scheduleImmediateTick(0);
+      });
+      watcher.on?.('error', () => {
+        this._stopHostConfigWatcher();
+      });
+      if (typeof watcher.unref === 'function') watcher.unref();
+      this._hostConfigWatcher = watcher;
+    } catch {}
+  }
+
+  _stopHostConfigWatcher() {
+    if (this._hostConfigWatcher) {
+      try { this._hostConfigWatcher.close(); } catch {}
+      this._hostConfigWatcher = null;
+    }
   }
 
   async tick() {
@@ -610,6 +643,7 @@ export class DaemonLoop {
       } catch {}
 
       this._startPortFileWatchers();
+      this._startHostConfigWatcher();
     }
 
     this._scheduleNextPollTimer();
@@ -638,6 +672,7 @@ export class DaemonLoop {
       this._reloadTimer = null;
     }
     this._stopPortFileWatchers();
+    this._stopHostConfigWatcher();
     ch.clearFlushTimer();
     reg.clearAllTimers();
     if (this.fsw) {

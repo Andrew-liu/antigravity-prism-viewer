@@ -195,7 +195,15 @@ export function registerDaemonShutdownSignals(daemon, opts = {}) {
     if (shuttingDown) return shutdownPromise;
     shuttingDown = true;
     shutdownPromise = Promise.resolve()
-      .then(() => daemon.stop(false))
+      .then(() => {
+        let shouldCleanDom = false;
+        try {
+          if (typeof daemon?.enabledCheck === 'function' && !daemon.enabledCheck()) {
+            shouldCleanDom = true;
+          }
+        } catch {}
+        return daemon.stop(shouldCleanDom);
+      })
       .catch(() => {})
       .finally(() => {
         exitFn(0);

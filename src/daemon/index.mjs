@@ -254,6 +254,7 @@ export class PrismDaemon extends PrismDaemonCompatBase {
     this.daemonLoop = new DaemonLoop({
       pollIntervalMs,
       enabledCheck,
+      watchHostConfig: opts.watchHostConfig !== undefined ? Boolean(opts.watchHostConfig) : typeof opts.enabledCheck !== 'function',
       pendingRunInBgMarkerPath,
       getRootDir: () => this._rootDir,
       getOverridePort: () => this._overridePort,

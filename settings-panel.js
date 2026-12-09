@@ -182,6 +182,8 @@
     sidebarRestyle: S_T,
     sidebarCompact: S_F,
     sidebarNavFold: mkSp(['off', 'on']),
+    sidebarRunningEffect: mkSp(['native', 'prism', 'sweep', 'pulse-inner', 'pulse-outside'], 'sweep'),
+    sidebarRunningPalette: mkSp(['gemini', 'aurora', 'colorful', 'neon', 'accent'], 'gemini'),
     telemetryModule: S_AUTO,
     telemetryDensity: mkSp(['auto', 'full', 'compact', 'icons', 'minimal'], 'auto'),
     dashboardModule: S_ON,
@@ -1500,7 +1502,7 @@
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
   };
 
-  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.5') => {
+  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.6') => {
     const settings = {};
     for (const [k, spec] of O.entries(PRISM_SETTINGS_SCHEMA)) {
       if (k === 'language' && String(currentSettings[k] ?? '').trim().toLowerCase() === 'auto') {
@@ -1510,7 +1512,7 @@
       const c = sanitizeKeyVal(k, currentSettings[k]);
       settings[k] = c.valid ? c.value : spec.default;
     }
-    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.5'), exportedAt: new Date().toISOString(), settings };
+    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.6'), exportedAt: new Date().toISOString(), settings };
   };
 
   const validateImportedConfigJson = (rawInput) => {
@@ -1751,6 +1753,7 @@
         ['placeholderStyle', effVal('composerRestyle', l) === false],
         ['sidebarCompact', effVal('sidebarRestyle', l) === false],
         ['sidebarNavFold', effVal('sidebarRestyle', l) === false],
+        ['sidebarRunningPalette', !['sweep', 'pulse-inner', 'pulse-outside'].includes(String(effVal('sidebarRunningEffect', l) || 'sweep'))],
         ['homeRipple', isMotionOff],
         ['convRipple', isMotionOff],
         ['telemetryDensity', effVal('telemetryModule', l) === 'off'],
@@ -2147,6 +2150,20 @@
             RS('sidebarRestyle', onOff, 'Sidebar'),
             RS('sidebarCompact', onOff),
             R('sidebarNavFold', 'setSidebarNavFoldLabel', 'setSidebarNavFoldDesc', [['off', U('optSidebarNavFoldOff', 'Show All')], ['on', U('optSidebarNavFoldOn', 'Fold Extra')]]),
+            R('sidebarRunningEffect', 'setSidebarRunningEffectTitle', 'setSidebarRunningEffectDesc', [
+              ['native', U('optRunFxNative', 'Native')],
+              ['prism', U('optRunFxPrism', 'Prism')],
+              ['sweep', U('optRunFxSweep', 'Bottom Sweep')],
+              ['pulse-inner', U('optRunFxPulseInner', 'Inner Pulse')],
+              ['pulse-outside', U('optRunFxPulseOutside', 'Outer Halo')],
+            ]),
+            R('sidebarRunningPalette', 'setSidebarRunningPaletteTitle', 'setSidebarRunningPaletteDesc', [
+              ['gemini', U('optRunPalGemini', 'Gemini')],
+              ['aurora', U('optRunPalAurora', 'Aurora')],
+              ['colorful', U('optRunPalColorful', 'Colorful')],
+              ['neon', U('optRunPalNeon', 'Neon')],
+              ['accent', U('optRunPalAccent', 'Accent')],
+            ]),
             RS('telemetryModule', autoOnOff, 'Telemetry'),
             R('telemetryDensity', 'setTelemetryDensityTitle', 'setTelemetryDensityDesc', [
               ['auto', U('optAutoCoexist', 'Auto')],
@@ -2254,7 +2271,7 @@
               sections: [
                 { id: 'composer', keys: ['composerRestyle', 'composerFrost', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
                 { id: 'typography', keys: ['codeFont', 'codeLigatures'] },
-                { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold'] },
+                { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold', 'sidebarRunningEffect', 'sidebarRunningPalette'] },
                 { id: 'mascot', keys: ['mascot', 'christmasModule', 'christmasCountdown'] },
               ],
             },

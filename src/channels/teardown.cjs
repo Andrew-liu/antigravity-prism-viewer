@@ -93,6 +93,17 @@ const REMOVE_EXPRESSION = `(() => {
     delete globalThis.__agPrismComposerFrost;
   } catch (e) {}
   try {
+    (window.__agPrismSidebarBeam || globalThis.__agPrismSidebarBeam)?.destroy?.();
+    document.getElementById?.('ag-prism-sb-beam-css')?.remove?.();
+    document.querySelectorAll?.('[data-ag-prism-sb-beam="1"]')?.forEach?.((n) => n.remove());
+    document.querySelectorAll?.('[data-ag-sb-running]')?.forEach?.((n) => {
+      n.removeAttribute('data-ag-sb-running');
+      n.removeAttribute('data-ag-sb-state');
+    });
+    delete window.__agPrismSidebarBeam;
+    delete globalThis.__agPrismSidebarBeam;
+  } catch (e) {}
+  try {
     (window.__agPrismMascotHop || globalThis.__agPrismMascotHop)?.dispose?.();
   } catch (e) {}
   if (Array.isArray(globalThis.__agCsCleanups)) {
@@ -109,6 +120,8 @@ const REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrismReducedMotionGuard || globalThis.__agPrismReducedMotionGuard)?.dispose?.(document); } catch (e) {}
   try { (window.__agPrismSettingsExtBeta4 || globalThis.__agPrismSettingsExtBeta4)?.dispose?.(document); } catch (e) {}
   try { (window.__agPrismRippleWorker || globalThis.__agPrismRippleWorker)?.disposeAll?.(); } catch (e) {}
+  try { (window.__agPrismCssMgr || globalThis.__agPrismCssMgr)?.destroy?.(); } catch (e) {}
+  try { delete window.__agPrismCssMgr; delete globalThis.__agPrismCssMgr; } catch (e) {}
   try {
     if (window.__agPrism && typeof window.__agPrism.destroy === 'function') {
       window.__agPrism.destroy();

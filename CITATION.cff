@@ -8,7 +8,7 @@ authors:
     website: "https://github.com/Andrew-liu"
   - name: "RMvdesi (Upstream Obsidian Prism Author)"
     website: "https://github.com/RMvdesi"
-version: 2.0.5
+version: 2.0.6
 date-released: "2026-11-29"
 license: GPL-3.0-only
 repository-code: "https://github.com/Andrew-liu/antigravity-prism-viewer"

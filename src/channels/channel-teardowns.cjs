@@ -292,6 +292,16 @@ const CHRISTMAS_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
+const SIDEBAR_BEAM_REMOVE_EXPRESSION = `(() => {
+  try { (window.__agPrismSidebarBeam || globalThis.__agPrismSidebarBeam)?.destroy?.(); } catch {}
+  try { document.getElementById?.('ag-prism-sb-beam-css')?.remove?.(); } catch {}
+  try { document.querySelectorAll?.('[data-ag-prism-sb-beam="1"]')?.forEach?.((n) => n.remove()); } catch {}
+  try { document.querySelectorAll?.('[data-ag-sb-running]')?.forEach?.((n) => { n.removeAttribute('data-ag-sb-running'); n.removeAttribute('data-ag-sb-state'); }); } catch {}
+  try { delete window.__agPrismSidebarBeam; } catch {}
+  try { delete globalThis.__agPrismSidebarBeam; } catch {}
+  return { ok: true, status: 'off' };
+})()`;
+
 const CHANNEL_TEARDOWN_MAP = Object.freeze({
   omni: OMNI_REMOVE_EXPRESSION,
   hostI18n: HOST_I18N_REMOVE_EXPRESSION,
@@ -304,6 +314,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   workbenchEnhancer: WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   dashboard: DASHBOARD_REMOVE_EXPRESSION,
   christmas: CHRISTMAS_REMOVE_EXPRESSION,
+  sidebarBeam: SIDEBAR_BEAM_REMOVE_EXPRESSION,
 });
 
 module.exports = {
@@ -320,5 +331,6 @@ module.exports = {
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   DASHBOARD_REMOVE_EXPRESSION,
   CHRISTMAS_REMOVE_EXPRESSION,
+  SIDEBAR_BEAM_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

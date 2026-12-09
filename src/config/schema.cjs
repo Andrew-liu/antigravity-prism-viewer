@@ -98,6 +98,8 @@ const CONFIG_SCHEMA = Object.freeze({
   sidebar: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', aliasOf: 'sidebarRestyle' }),
   sidebarCompact: Object.freeze({ type: 'boolean', default: false, stringBoolMode: 'strictOn' }),
   sidebarNavFold: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'on']), default: 'off', coerceBoolToOnOff: true }),
+  sidebarRunningEffect: Object.freeze({ type: 'enum', values: Object.freeze(['native', 'prism', 'sweep', 'pulse-inner', 'pulse-outside']), default: 'sweep' }),
+  sidebarRunningPalette: Object.freeze({ type: 'enum', values: Object.freeze(['gemini', 'aurora', 'colorful', 'neon', 'accent']), default: 'gemini' }),
   smoothCaret: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   scrollBottomMotion: Object.freeze({ type: 'enum', values: Object.freeze(['smooth', 'instant']), default: 'smooth' }),
   accentTone: Object.freeze({ type: 'enum', values: Object.freeze(['follow', 'cobalt', 'iris', 'amber', 'mono']), default: 'follow' }),

@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.6] - 2026-12-09
+
+> **Antigravity Prism Viewer `v2.0.6`（侧栏运行态流光特效、插件禁用彻底清理与全新实拍文档发布版）**：新增可独立配置的侧栏运行态任务流光通道（Channel 19）、加固插件禁用实时清理与守护进程状态同步、升级荧光外圈棱镜图标、重拍全套实机预览与商业宣传片，并将仓库主页切换为英文第一优先展示。
+
+### 新增功能
+- **侧栏运行态任务流光特效（Channel 19 `sidebarBeam`）**：移植并融合 `WhiteBr1ck/agy-powertools` 侧栏流光思路，新增 `sidebarRunningEffect`（`native / prism / sweep / pulse-inner / pulse-outside`）与 `sidebarRunningPalette`（`gemini / aurora / colorful / neon / accent`）配置项及等待态琥珀色指示；关闭或切换回原生时 0 编译、0 注入、0 常驻开销。
+
+### 缺陷修复
+- **插件禁用即时清理与守护进程加固**：守护进程新增宿主插件禁用状态实时侦测与彻底卸载清理链路（`src/daemon/daemon-loop.mjs`、`src/daemon/pid-lock.mjs`、`src/daemon/constants.mjs`），新增 `test/plugin-disable-cleanup.test.mjs` 与 `test/sidebar-running-beam.test.mjs` 回归覆盖。
+
+### 文档与视觉升级
+- **荧光外圈棱镜图标与全实拍预览重做**：升级 `assets/logo.svg` 为蓝-青-紫渐变荧光外圈棱镜图标；使用最新真实 Antigravity 窗口重拍全部静态与动态预览（`dashboard-*.png`、`bottom-bar.png`、`color-customizer.png`、`settings-panel.png`、`palettes.webp`、`companions.webp`），并替换为全新双极昼夜商业宣传片（`prism.mp4` & `prism-demo.webp`）。
+- **英文第一优先仓库主页**：根目录 `README.md` 切换为英文默认主页，简体中文完整版归档至 `docs/README.zh-CN.md` 并保留 `README.en.md` 同步兼容。
+
 ## [2.0.5] - 2026-12-09
 
 > **Antigravity Prism Viewer `v2.0.5`（Antigravity 2.39 周额度配额通道适配修复版）**：适配 Antigravity `2.39.0` 将配额查询接口迁移至 `core.cloudCodeService` 的宿主变更，恢复底栏配额浮层与全屏统计大盘的 7 天周额度实时显示。

@@ -133,7 +133,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     label: 'Settings Panel & Locales',
     configKeys: [
       'language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom',
-      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule', 'christmasCountdown', 'composerFrost',
+      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule', 'christmasCountdown', 'composerFrost', 'sidebarRunningEffect', 'sidebarRunningPalette',
       'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
       'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
     ],
@@ -283,6 +283,28 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       return xm === 'off' && fr === 'off' ? 'off' : `${xm}:${cd}:${fr}`;
     },
   }),
+  defineSpec({
+    id: 'sidebarBeam', channelNumber: 19, order: 190, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
+    label: 'Sidebar Running Task Beam Effects',
+    configKeys: ['sidebarRunningEffect', 'sidebarRunningPalette', 'motionLevel', 'performanceMode'],
+    files: ['src/runtime/sidebar-running-beam.js'],
+    mountGlobal: '__agPrismSidebarBeam',
+    respectSkippedByLiveCfg: true,
+    budgetBytes: 32 * 1024,
+    probeLines: [
+      'hasSidebarBeam: Boolean(window.__agPrismSidebarBeam || globalThis.__agPrismSidebarBeam)',
+      "sidebarBeamCodeHash: String((window.__agPrismSidebarBeam || globalThis.__agPrismSidebarBeam)?.__prismCodeHash || '')",
+    ],
+    defaultShouldEnable: (cfg) => {
+      const fx = String(cfg?.sidebarRunningEffect || 'sweep');
+      return fx === 'sweep' || fx === 'pulse-inner' || fx === 'pulse-outside';
+    },
+    cfgSig: (cfg) => {
+      const fx = String(cfg?.sidebarRunningEffect || 'sweep');
+      if (fx !== 'sweep' && fx !== 'pulse-inner' && fx !== 'pulse-outside') return 'off';
+      return `${fx}:${String(cfg?.sidebarRunningPalette || 'gemini')}`;
+    },
+  }),
 ]);
 
 const CHANNEL_CACHE_NAMES = Object.freeze(CHANNEL_STATIC_SPECS.map((s) => s.cacheKey));
@@ -376,6 +398,7 @@ function createChannelRegistry({ builders, readConfig }) {
     bindEntry('workbenchEnhancer', builders.shouldEnableWorkbenchEnhancer, builders.buildWorkbenchEnhancerChannelExpression),
     bindEntry('dashboard', builders.shouldEnableDashboard, builders.buildDashboardChannelExpression),
     bindEntry('christmas', builders.shouldEnableChristmas, builders.buildChristmasChannelExpression),
+    bindEntry('sidebarBeam', builders.shouldEnableSidebarBeam, builders.buildSidebarBeamChannelExpression),
   ]);
 
   const registryById = new Map(CHANNEL_REGISTRY.map((ch) => [ch.id, ch]));

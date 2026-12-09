@@ -180,6 +180,7 @@ test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels 
     'workbenchEnhancer',
     'dashboard',
     'christmas',
+    'sidebarBeam',
   ];
 
   const descriptors = cdp.getChannelDescriptors();

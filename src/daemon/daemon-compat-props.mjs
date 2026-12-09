@@ -191,6 +191,12 @@ export class PrismDaemonCompatBase {
   set christmasCodeHash(v) { this._s().channelOrchestrator.setChannelHash('christmas', v); }
   get _christmasHashSource() { return this._s().channelOrchestrator.getChannelHashSource('christmas'); }
   set _christmasHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('christmas', v); }
+  get sidebarBeamExpr() { return this._s().channelOrchestrator.getChannelExpr('sidebarBeam'); }
+  set sidebarBeamExpr(v) { this._s().channelOrchestrator.setChannelExpr('sidebarBeam', v); }
+  get sidebarBeamCodeHash() { return this._s().channelOrchestrator.getChannelHash('sidebarBeam'); }
+  set sidebarBeamCodeHash(v) { this._s().channelOrchestrator.setChannelHash('sidebarBeam', v); }
+  get _sidebarBeamHashSource() { return this._s().channelOrchestrator.getChannelHashSource('sidebarBeam'); }
+  set _sidebarBeamHashSource(v) { this._s().channelOrchestrator.setChannelHashSource('sidebarBeam', v); }
 
   // ---- TelemetrySubsystem ----
   get _lazyStore() { return this._s().telemetrySubsystem._lazyStore; }

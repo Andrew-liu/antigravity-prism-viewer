@@ -18,7 +18,7 @@ export const PKG_VERSION = (() => {
     const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
     if (pkg && typeof pkg.version === 'string' && pkg.version.trim()) return pkg.version.trim();
   } catch {}
-  return '2.0.5';
+  return '2.0.6';
 })();
 
 export const METRICS_BINDING = '__agPrismMetricsCall';
@@ -164,10 +164,11 @@ export function isPluginEnabledInHostConfig(customConfigPath = null) {
       return cached.enabled;
     }
     const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
+    const isOff = (p) => Boolean(p && (p.enabled === false || p.disabled === true));
     let enabled = true;
-    if (raw?.plugins?.['antigravity-prism-viewer']?.enabled === false) enabled = false;
-    else if (raw?.plugins?.['obsidian-prism']?.enabled === false) enabled = false;
-    else if (raw?.plugins?.['antigravity-prism']?.enabled === false && !raw?.plugins?.['obsidian-prism'] && !raw?.plugins?.['antigravity-prism-viewer']) enabled = false;
+    if (isOff(raw?.plugins?.['antigravity-prism-viewer'])) enabled = false;
+    else if (isOff(raw?.plugins?.['obsidian-prism'])) enabled = false;
+    else if (isOff(raw?.plugins?.['antigravity-prism']) && !raw?.plugins?.['obsidian-prism'] && !raw?.plugins?.['antigravity-prism-viewer']) enabled = false;
     _setBoundedFileCache(_hostCfgEnabledCache, key, { sig, enabled });
     return enabled;
   } catch {

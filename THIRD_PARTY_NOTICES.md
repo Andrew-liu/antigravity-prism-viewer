@@ -29,7 +29,7 @@ Any derivative work or modified redistribution MUST remain open-source under **G
 - **Repository**: <https://github.com/WhiteBr1ck/agy-powertools>
 - **Copyright**: `Copyright (c) 2026 WhiteBr1ck`
 - **Original License**: MIT License (compatible with `GPL-3.0-only`)
-- **Scope in Antigravity Prism Viewer**: Thinking-state composer orbital border beam (`src/runtime/composer-beam.js`), strictly read-only `conversations/*.db` SQLite + protobuf wire parser (`src/daemon/trajectory-sqlite-reader.mjs`, `src/daemon/protobuf-lite.mjs`), per-request speed & cache-anomaly diagnostics (`cleared`/`dropped`/`missed`/`compaction` in `src/daemon/cache-anomaly-analyzer.mjs`), and cross-platform one-click script installer architecture (`install.ps1`, `install.sh`).
+- **Scope in Antigravity Prism Viewer**: Thinking-state composer orbital border beam (`src/runtime/composer-beam.js`), sidebar running-task beam effects (`sweep` / `pulse-inner` / `pulse-outside` + waiting amber tone in `Ch19 sidebarBeam`, `src/runtime/sidebar-running-beam.js`), strictly read-only `conversations/*.db` SQLite + protobuf wire parser (`src/daemon/trajectory-sqlite-reader.mjs`, `src/daemon/protobuf-lite.mjs`), per-request speed & cache-anomaly diagnostics (`cleared`/`dropped`/`missed`/`compaction` in `src/daemon/cache-anomaly-analyzer.mjs`), and cross-platform one-click script installer architecture (`install.ps1`, `install.sh`).
 
 ### 1.0c `superzzz123/agy-prism-suite`
 - **Repository**: <https://github.com/superzzz123/agy-prism-suite>

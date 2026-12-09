@@ -286,6 +286,7 @@ test('FSM 2: Per-Channel circuit breaker trips to cooldown after 3 consecutive f
       dashboardModule: 'off',
       christmasModule: 'off',
       composerFrost: 'off',
+      sidebarRunningEffect: 'prism',
       sidebarRestyle: false,
       sidebarNavFold: 'off',
       scrollBottomMotion: 'instant',
@@ -843,7 +844,7 @@ test('Phase 4D: all 10 active channel builders wrap execution in structured try/
         ? { protocol: 'plugin:', hostname: 'swarm--swarm_board-1', pathname: '/', port: '', username: '', password: '' }
         : { href: 'vscode-file://vscode-app/workbench.html' },
       document: hostileDoc,
-      __agPrism: { getState: () => ({ cfg: { omniModule: 'on', mascot: 'crab', telemetryModule: 'on', effortSliderModule: 'on', workbenchEnhancer: 'on', dashboardModule: 'on', hostLocalization: 'on', language: 'zh-CN' } }) },
+      __agPrism: { getState: () => ({ cfg: { omniModule: 'on', mascot: 'crab', telemetryModule: 'on', effortSliderModule: 'on', workbenchEnhancer: 'on', dashboardModule: 'on', hostLocalization: 'on', language: 'zh-CN', sidebarRunningEffect: 'sweep' } }) },
       __agPrismOmni: trapExisting,
       __agPrismInlineDiff: trapExisting,
       __agPrismHostI18n: trapExisting,
@@ -855,6 +856,7 @@ test('Phase 4D: all 10 active channel builders wrap execution in structured try/
       __agPrismHostEnhancer: trapExisting,
       __agPrismDashboard: trapExisting,
       __agPrismChristmas: trapExisting,
+      __agPrismSidebarBeam: trapExisting,
     };
     hostileWin.self = hostileWin;
     hostileWin.top = hostileWin;

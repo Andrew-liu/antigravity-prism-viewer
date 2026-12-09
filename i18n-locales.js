@@ -385,6 +385,20 @@
     "setChristmasCountdownDesc": ["独立控制输入框顶部最左侧的彩灯积雪倒计时木牌，关闭后仅保留圣诞老人与飘雪。", "獨立控制輸入框頂部最左側的彩燈積雪倒數木牌，關閉後僅保留聖誕老人與飄雪。", "Independently toggle the fairy-lit wooden Christmas countdown sign on the far left of the composer roof while keeping Santa and snowfall."],
     "setComposerFrostTitle": ["输入框冰冻特效", "輸入框冰凍特效", "Composer Frost Crystal Overlay"],
     "setComposerFrostDesc": ["还原 Antigravity 官方输入框冰晶结霜特效（宿主未启用季节皮肤时自动绘制同款 0fps 静态冰晶兜底），可与光学重塑、丝滑光标、思考流光等输入框特效自由多选叠加。", "還原 Antigravity 官方輸入框冰晶結霜特效（宿主未啟用季節皮膚時自動繪製同款 0fps 靜態冰晶兜底），可與光學重塑、絲滑游標、思考流光等輸入框特效自由多選疊加。", "Restores Antigravity's native composer ice-crystal frost overlay (with a matching 0fps static procedural frost fallback when seasonal host frost is inactive). Independently stackable with all other composer effects."],
+    "setSidebarRunningEffectTitle": ["进行中任务特效", "進行中任務特效", "Running Task Effect"],
+    "setSidebarRunningEffectDesc": ["切换左侧栏进行中会话的视觉特效：Antigravity 原生圆点、Prism 当前星环与彩虹条，或来自 agy-powertools 的底部扫光、内发光脉冲、外光晕脉冲（等待确认态自动切琥珀色；未选 PowerTools 特效时零注入）。", "切換左側欄進行中會話的視覺特效：Antigravity 原生圓點、Prism 目前星環與彩虹條，或來自 agy-powertools 的底部掃光、內發光脈衝、外光暈脈衝（等待確認態自動切琥珀色；未選 PowerTools 特效時零注入）。", "Switch active sidebar task effects between Antigravity native dots, current Prism ring & bar, or agy-powertools Bottom Sweep, Inner Glow Pulse, and Outer Halo Pulse (waiting-approval tasks auto-shift to amber; 0 B when unused)."],
+    "optRunFxNative": ["原生", "原生", "Native"],
+    "optRunFxPrism": ["Prism 当前", "Prism 目前", "Prism"],
+    "optRunFxSweep": ["底部扫光", "底部掃光", "Bottom Sweep"],
+    "optRunFxPulseInner": ["内发光脉冲", "內發光脈衝", "Inner Pulse"],
+    "optRunFxPulseOutside": ["外光晕脉冲", "外光暈脈衝", "Outer Halo"],
+    "setSidebarRunningPaletteTitle": ["任务特效配色", "任務特效配色", "Running Effect Palette"],
+    "setSidebarRunningPaletteDesc": ["选择底部扫光、内发光脉冲与外光晕脉冲的光谱配色（等待确认态固定显示琥珀金色）。", "選擇底部掃光、內發光脈衝與外光暈脈衝的光譜配色（等待確認態固定顯示琥珀金色）。", "Choose the spectrum palette for Bottom Sweep, Inner Pulse, and Outer Halo effects (waiting-approval tasks always highlight in amber)."],
+    "optRunPalGemini": ["Gemini", "Gemini", "Gemini"],
+    "optRunPalAurora": ["极光", "極光", "Aurora"],
+    "optRunPalColorful": ["绚彩", "絢彩", "Colorful"],
+    "optRunPalNeon": ["霓虹", "霓虹", "Neon"],
+    "optRunPalAccent": ["跟随主色", "跟隨主色", "Accent"],
   };
 
   const RUNTIME_UI_KEYS = Object.freeze([

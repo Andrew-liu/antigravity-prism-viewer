@@ -358,7 +358,7 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     assert.equal(hitStats.compileUnifiedRuns, 0);
     assert.equal(hitStats.channelDiskHits, 9);
     assert.equal(hitStats.channelCompileRuns, 0);
-    assert.deepEqual(hitStats.channelHitsByName, { omni: 1, hostI18n: 1, swarmI18n: 0, inlineDiff: 1, settings: 1, mascot: 1, telemetry: 1, effortSlider: 1, workbenchEnhancer: 1, dashboard: 1, christmas: 0 });
+    assert.deepEqual(hitStats.channelHitsByName, { omni: 1, hostI18n: 1, swarmI18n: 0, inlineDiff: 1, settings: 1, mascot: 1, telemetry: 1, effortSlider: 1, workbenchEnhancer: 1, dashboard: 1, christmas: 0, sidebarBeam: 0 });
     assert.ok(hitMs < coldMs, `Expected sub-channel cache hit (${hitMs.toFixed(1)}ms) faster than cold compile (${coldMs.toFixed(1)}ms)`);
 
     // 3) P2-7a: Repeated warm-base-hit config updates defer exprSha256 until actual flush
