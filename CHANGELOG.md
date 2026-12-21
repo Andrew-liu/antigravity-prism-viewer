@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.7] - 2026-12-21
+
+> **Antigravity Prism Viewer `v2.0.7`（浏览器面板避让、会话指标隔离、配额即时同步与输入交互精修版）**：合入社区 PR [#4](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/4)、[#6](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/6)（感谢 `@dalasi-huang`）与 [#7](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/7)（感谢 `@finiking`），全面修复原生内置浏览器遮挡大盘与悬浮卡、跨会话指标串流、配额过期刷新延迟、推理子菜单闪烁以及底部按钮文字下缘裁切问题。
+
+### 缺陷修复与体验优化
+- **全屏大盘 & 底部悬浮卡避让原生 Browser 面板（`WebContentsView`）与趋势图 Y 轴防裁切（[#7](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/7)）**：
+  - 当 Antigravity 右侧内置浏览器（`data-has-browser-hole="true"`）开启时，大盘优先借用宿主原生模态壳使浏览器层退让并保持 `1320×880` 全局居中；借壳不可用时无缝降级至基于 `--d-safe-right` / `--d-safe-left` 与 `@container dash` 容器查询的安全视口布局。
+  - 为底部四图标悬浮卡与配色自定义面板补充水平安全边界约束，避免伸入浏览器区域被遮挡。
+  - 将 `renderTrendChart` 的左侧固定边距 `padL = 44` 改为按刻度字符长度动态计算（`54–76px`），修复大数值（如 `244.71M`）左侧首位被裁切的问题。
+- **消除 `Thinking effort` 原生二级子菜单悬浮闪烁（[#7](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/7)）**：在 `vendor/effort-slider/slider-coexist.js` 增加滑块就绪态捕获阶段 hover 屏蔽与仅菜单展开时的 `body` 直接子节点 portal 0 帧抑制兜底，同时保留 `Orchestrator` L2 选择器、信息 `(i)` 提示与 `Edit Model` 交互。
+- **修复输入框模型与权限选择按钮文字下缘裁切（[#7](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/7)）**：在 `style.css` 为 `[data-testid$="-selector-trigger"]` 及其文本 `span` 设置 `line-height: 20px` 与 `text-box-trim: none`，解决 `High` 等字母下伸部被切掉的问题。
+- **按活跃 `conversationId` 隔离会话指标（[#4](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/4)）**：切换会话时实时解析当前会话 GUID、重置会话级指标并丢弃旧会话乱序回包，同时保留共享配额分组，彻底杜绝跨会话数据串流。
+- **配额 TTL / 窗口到期强制拉取服务端最新数据与大盘守护态透出（[#6](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/6)）**：在 5 小时 / 7 天额度窗口重置或缓存 TTL 到期时主动触发服务端新鲜同步，并在全屏大盘与底栏准确呈现守护进程在线/离线状态。
+
 ## [2.0.6] - 2026-12-09
 
 > **Antigravity Prism Viewer `v2.0.6`（侧栏运行态流光特效、插件禁用彻底清理与全新实拍文档发布版）**：新增可独立配置的侧栏运行态任务流光通道（Channel 19）、加固插件禁用实时清理与守护进程状态同步、升级荧光外圈棱镜图标、重拍全套实机预览与商业宣传片，并将仓库主页切换为英文第一优先展示。
