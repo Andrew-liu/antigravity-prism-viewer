@@ -296,9 +296,10 @@
         const vw = Number(W?.innerWidth) || 1280;
         const vh = Number(W?.innerHeight) || 800;
         if (rect && (rect.width > 0 || rect.top > 0)) {
-          const cardW = kind === 'colors' ? Math.min(412, vw - 24) : Math.min(340, vw - 24);
-          const centerX = rect.left + rect.width / 2;
-          const leftPx = Math.max(12, Math.min(vw - cardW - 12, Math.round(centerX - cardW / 2)));
+          const sb = cardsMod?.computeSafeCardHorizontalBounds?.(W, D) || { minLeft: 12, maxRight: vw - 12 };
+          const span = Math.max(220, sb.maxRight - sb.minLeft);
+          const cardW = kind === 'colors' ? Math.min(412, span) : Math.min(340, span);
+          const leftPx = Math.max(sb.minLeft, Math.min(sb.maxRight - cardW, Math.round(rect.left + rect.width / 2 - cardW / 2)));
           const bottomPx = Math.max(16, Math.round(vh - rect.top + 8));
           cardEl.style.left = `${leftPx}px`;
           cardEl.style.right = 'auto';

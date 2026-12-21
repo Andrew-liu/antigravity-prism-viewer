@@ -272,6 +272,8 @@ const DASHBOARD_REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrismDashboard || globalThis.__agPrismDashboard)?.destroy?.(); } catch {}
   try { (window.__agPrismDashboardBridge || globalThis.__agPrismDashboardBridge)?.dispose?.(); } catch {}
   try { document.getElementById?.('ag-prism-dashboard-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-dash-borrow-css')?.remove?.(); } catch {}
+  try { document.documentElement?.removeAttribute?.('data-ag-prism-dash-borrow'); } catch {}
   try { document.querySelectorAll?.('#ag-prism-dashboard-host, #ag-prism-dashboard-nav-btn, #ag-prism-dashboard-overlay, #ag-prism-sidebar-panel, [data-ag-prism-dashboard-nav="1"]')?.forEach?.((n) => n.remove()); } catch {}
   for (const k of ['__agPrismDashboard','__agPrismDashboardCss','__agPrismDashboardCharts','__agPrismDashboardRequests','__agPrismDashboardSidebar','__agPrismDashboardBridge','__agPrismDashboardResolve']) {
     try { delete window[k]; } catch {}
