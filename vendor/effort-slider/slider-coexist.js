@@ -145,7 +145,26 @@
     if (typeof BaseMO !== 'function') return null;
     return function TMO(cb) {
       const subId = 'effort-slider-' + ++tmoSeq;
-      let tm = null, closeTm = null, lastAt = 0, q = [], disc = false, wasOpen = false, curTrig = null, unBus = null;
+      let tm = null, closeTm = null, lastAt = 0, q = [], disc = false, wasOpen = false, curTrig = null, unBus = null, menuPortalObs = null;
+      const syncMenuPortalObs = (isOpenNow) => {
+        if (!isOpenNow || disc) {
+          try { menuPortalObs?.disconnect?.(); } catch {}
+          menuPortalObs = null;
+          return;
+        }
+        if (menuPortalObs || !doc?.body) return;
+        try {
+          menuPortalObs = new BaseMO((recs) => {
+            if (disc || ga(doc.documentElement, 'data-ces-slider-ready') !== '1') return;
+            for (const rec of recs || []) {
+              for (const nd of rec?.addedNodes || []) suppressEffortSubmenuPortal(nd, doc);
+            }
+          });
+          menuPortalObs.observe(doc.body, { childList: true, subtree: false });
+        } catch {
+          menuPortalObs = null;
+        }
+      };
       const syncTrig = () => {
         if (disc) return;
         const tr = qs(doc, TR_SEL);
@@ -165,6 +184,7 @@
           return;
         }
         wasOpen = open;
+        syncMenuPortalObs(open);
         lastAt = Date.now();
         stats.executedScans += 1;
         syncBilingualDom(doc);
@@ -188,6 +208,7 @@
         if (open && Array.isArray(recs)) {
           for (const rec of recs) {
             for (const nd of rec?.addedNodes || []) {
+              suppressEffortSubmenuPortal(nd, doc);
               const nr = nd?.nodeType === 1 ? ga(nd, 'role') : '';
               if (nd?.nodeType === 1 && (nr === 'menu' || nr === 'listbox' || ga(nd, 'data-testid') === SUB_TID || nd.classList?.contains('agy-overlay') || qs(nd, `[role="menu"],[role="listbox"],[role^="menuitem"],${SUB_SEL},.agy-overlay`))) {
                 subAdded = true;
@@ -236,6 +257,7 @@
           if (tm !== null) { clearTimeout(tm); tm = null; }
           if (closeTm !== null) { clearTimeout(closeTm); closeTm = null; }
           if (unBus) { try { unBus(); } catch {} unBus = null; }
+          syncMenuPortalObs(false);
           curTrig = null;
           q = [];
           return inner.disconnect();
@@ -246,11 +268,97 @@
     };
   }
 
+  const EFF_MENU_OPT_SEL = '[data-testid="model-selector-effort-option"],[data-testid="orchestrator-picker-effort"]';
+  const EFF_ONLY_RE = /^(?:off|minimal|low|medium|high|xhigh|extra(?:\s+high)?|max)(?:\s+thinking)?$|^(?:关闭|关|极低|最低|最小|低|中|中等|高|超高|极高|特高|最高|最大)(?:思考|推理|强度)?$/i;
+  const HOVER_SHIELD_EVS = Object.freeze(['pointerenter', 'pointerover', 'pointermove', 'mouseenter', 'mouseover', 'mousemove']);
+
+  function isEffortOnlySubmenu(node, panel) {
+    if (!node || node.nodeType !== 1) return false;
+    if (panel && (node === panel || node.contains?.(panel))) return false;
+    if (qs(node, '[data-testid="model-selector-panel"],[data-testid="model-selector-orchestrator"],[data-testid="orchestrator-picker-row"],[data-ag-cs-orch-l2="1"],[data-ces-orch-row="1"],[data-testid="quota-progress-circle"],.ces-ag-section')) return false;
+    if (ga(node, 'data-ag-cs-orch-l2') === '1') return false;
+    if (qs(node, EFF_MENU_OPT_SEL)) return true;
+    const menu = (ga(node, 'role') === 'menu' || ga(node, 'role') === 'listbox') ? node : qs(node, '[role="menu"],[role="listbox"]');
+    if (!menu || (panel && (menu === panel || menu.contains?.(panel)))) return false;
+    if (ga(menu, 'data-ag-cs-orch-l2') === '1' || qs(menu, '[data-testid="orchestrator-picker-row"],[data-ces-orch-row="1"]')) return false;
+    const items = qa(menu, '[role^="menuitem"],[role="option"],.agy-overlay-item');
+    if (items.length < 2 || items.length > 7) return false;
+    for (let i = 0; i < items.length; i++) {
+      const txt = String(items[i]?.textContent || '').replace(/[✓✔•·]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!txt || !EFF_ONLY_RE.test(txt)) return false;
+    }
+    return true;
+  }
+
+  function suppressEffortSubmenuPortal(node, doc) {
+    if (!node || node.nodeType !== 1 || !doc) return false;
+    if (ga(doc.documentElement, 'data-ces-slider-ready') !== '1') return false;
+    const panel = qs(doc, '[data-testid="model-selector-panel"]');
+    if (!panel || !isEffortOnlySubmenu(node, panel)) return false;
+    try {
+      if (ga(node, 'data-ces-hide-panel') !== '1') sa(node, 'data-ces-hide-panel', '1');
+      const innerMenu = qs(node, '[role="menu"],[role="listbox"],[data-testid="context-menu-submenu-popup"]');
+      if (innerMenu && innerMenu !== panel && !innerMenu.contains?.(panel) && ga(innerMenu, 'data-ces-hide-panel') !== '1') {
+        sa(innerMenu, 'data-ces-hide-panel', '1');
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function shouldBlockSubmenuHover(target, doc) {
+    if (!target || !doc || ga(doc.documentElement, 'data-ces-slider-ready') !== '1') return false;
+    const el = target.nodeType === 1 ? target : target.parentElement;
+    if (!el || typeof el.closest !== 'function') return false;
+    // Preserve interactive sub-controls like info (i) tooltips, links, and Edit Model buttons
+    const subCtrl = el.closest('button,a[href],[data-base-ui-tooltip-trigger],[data-tooltip]');
+    // 1) Main model selector panel effort-group rows (never Orchestrator itself, so L2 picker still opens)
+    const item = el.closest('[role^="menuitem"]');
+    if (item && item.closest('[data-testid="model-selector-panel"]')) {
+      if (subCtrl && subCtrl !== item) return false;
+      if (el.closest('[data-testid="model-selector-orchestrator"]') || qs(item, '[data-testid="model-selector-orchestrator"]')) return false;
+      return ga(item, 'data-ces-effort-group-item') === '1' || !!qs(item, '[data-testid="model-selector-effort-group"]');
+    }
+    // 2) Orchestrator L2 planner rows (suppress redundant L3 effort flyout while keeping L2 open)
+    const orchRow = el.closest('[data-ces-orch-row="1"],[data-testid="orchestrator-picker-row"]');
+    if (orchRow && (ga(orchRow, 'data-testid') === 'orchestrator-picker-row' || orchRow.closest('[data-ag-cs-orch-l2="1"]'))) {
+      if (subCtrl && subCtrl !== orchRow) return false;
+      return true;
+    }
+    return false;
+  }
+
   function createEffortSliderController(envOpts) {
     const gW = () => (envOpts && envOpts.window) || (typeof window !== 'undefined' ? window : globalRoot);
     const gD = () => (envOpts && envOpts.document) || gW()?.document || null;
     let mode = 'auto', rememberEffort = true, inst = null, memGuard = null, yielded = false;
+    let hoverShieldDoc = null, hoverShieldFn = null;
     const perfStats = { rawMutations: 0, executedScans: 0, skippedIrrelevant: 0 };
+
+    function detachHoverShield() {
+      if (hoverShieldDoc && hoverShieldFn) {
+        for (const evName of HOVER_SHIELD_EVS) {
+          try { hoverShieldDoc.removeEventListener?.(evName, hoverShieldFn, true); } catch {}
+        }
+      }
+      hoverShieldDoc = null;
+      hoverShieldFn = null;
+    }
+
+    function attachHoverShield(d) {
+      detachHoverShield();
+      if (!d) return;
+      hoverShieldDoc = d;
+      hoverShieldFn = (ev) => {
+        if (!ev || !shouldBlockSubmenuHover(ev.target, d)) return;
+        try { ev.stopPropagation?.(); } catch {}
+        try { ev.stopImmediatePropagation?.(); } catch {}
+      };
+      for (const evName of HOVER_SHIELD_EVS) {
+        try { d.addEventListener?.(evName, hoverShieldFn, true); } catch {}
+      }
+    }
 
     function hasExtInst() {
       const w = gW(), d = gD();
@@ -293,6 +401,7 @@
     }
 
     function stopInst() {
+      detachHoverShield();
       const w = gW(), d = gD();
       if (inst) {
         try { inst.stop(); } catch {}
@@ -342,6 +451,7 @@
       next.__prismOwned = true;
       w.__agCodexEffortSliderInstance = prismSyncRef(next);
       d.getElementById?.(SLIDER_STYLE_ID)?.setAttribute(PRISM_OWNER_ATTR, '1');
+      attachHoverShield(d);
       return true;
     }
 
@@ -414,6 +524,8 @@
       normalizeEffortToken,
       parseLocalizedModelLabel,
       syncBilingualDom,
+      shouldBlockSubmenuHover,
+      suppressEffortSubmenuPortal,
       sync,
       destroy,
       getState,
