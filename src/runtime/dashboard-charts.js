@@ -167,11 +167,9 @@
 
     const W = 880;
     const H = 190;
-    const padL = 44;
     const padR = 14;
     const padT = 14;
     const padB = 26;
-    const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
     const valueOf = (b) => {
@@ -182,14 +180,22 @@
     };
 
     const maxVal = Math.max(1e-6, ...trend.map(valueOf));
+    const yTicks = [];
+    let maxTickChars = 0;
+    for (let g = 0; g <= 3; g++) {
+      const tickVal = maxVal * (1 - g / 3);
+      const tLbl = metric === 'cost' ? fmtUsd(tickVal) : metric === 'speed' ? `${tickVal.toFixed(0)}` : fmtTok(tickVal);
+      if (tLbl.length > maxTickChars) maxTickChars = tLbl.length;
+      yTicks.push({ g, y: padT + (plotH * g) / 3, tLbl });
+    }
+    const padL = Math.max(54, Math.min(76, maxTickChars * 7 + 12));
+    const plotW = W - padL - padR;
+
     const svg = svgEl(doc, 'svg', { class: 'd-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': L.trendTitle });
 
     // Horizontal gridlines
-    for (let g = 0; g <= 3; g++) {
-      const y = padT + (plotH * g) / 3;
+    for (const { y, tLbl } of yTicks) {
       svg.appendChild(svgEl(doc, 'line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'var(--d-bd)', 'stroke-width': 1 }));
-      const tickVal = maxVal * (1 - g / 3);
-      const tLbl = metric === 'cost' ? fmtUsd(tickVal) : metric === 'speed' ? `${tickVal.toFixed(0)}` : fmtTok(tickVal);
       const tx = svgEl(doc, 'text', { x: padL - 6, y: y + 3, 'text-anchor': 'end', fill: 'var(--d-muted)', 'font-size': 10 });
       tx.textContent = tLbl;
       svg.appendChild(tx);

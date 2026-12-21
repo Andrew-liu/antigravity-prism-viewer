@@ -605,6 +605,63 @@
     return card;
   }
 
+  function computeSafeCardHorizontalBounds(win, doc) {
+    const vw = Number(win?.innerWidth || doc?.documentElement?.clientWidth || 1280);
+    const pad = 12;
+    const base = { minLeft: pad, maxRight: Math.max(pad + 220, vw - pad) };
+    if (!doc || vw <= 0) return base;
+    const body = doc.body;
+    const bodyHole =
+      body?.getAttribute?.('data-has-browser-hole') === 'true' ||
+      body?.getAttribute?.('data-has-drawer-browser-hole') === 'true';
+    const readR = (n) => {
+      if (!n || typeof n.getBoundingClientRect !== 'function') return null;
+      try {
+        const r = n.getBoundingClientRect();
+        if (!r || !Number.isFinite(r.width) || !Number.isFinite(r.height)) return null;
+        const left = Number.isFinite(r.left) ? r.left : Number(r.x) || 0;
+        const right = Number.isFinite(r.right) ? r.right : left + r.width;
+        return r.width >= 80 && r.height >= 80 && r.width < vw * 0.96 ? { left, right, width: r.width } : null;
+      } catch {
+        return null;
+      }
+    };
+    let hole = null;
+    try {
+      const nodes =
+        typeof doc.querySelectorAll === 'function'
+          ? doc.querySelectorAll(
+              '[data-side-panel-body][data-has-browser-hole="true"],[data-pane-id][data-has-browser-hole="true"],[data-testid="aux-pane-split"] [data-has-browser-hole="true"],.browser-hole-ancestor[data-has-browser-hole="true"],webview'
+            )
+          : [];
+      for (const n of Array.from(nodes || [])) {
+        if (!n || n === body || n === doc.documentElement) continue;
+        const r = readR(n);
+        if (r && (!hole || r.width < hole.width)) hole = r;
+      }
+    } catch {}
+    if (bodyHole || hole) {
+      try {
+        const aux = doc.querySelector?.('[data-testid="aux-pane-split"]');
+        const kids = aux ? Array.from(aux.children || []).filter((c) => c && c.nodeType === 1) : [];
+        if (kids.length >= 2) {
+          const ar = readR(kids[kids.length - 1]);
+          if (ar && (!hole || (hole.left >= ar.left - 8 && hole.right <= ar.right + 8))) hole = ar;
+        }
+      } catch {}
+    }
+    if (!hole) return base;
+    const leftAvail = Math.max(0, Math.floor(hole.left));
+    const rightAvail = Math.max(0, Math.floor(vw - hole.right));
+    if (leftAvail >= rightAvail && leftAvail >= 260) {
+      return { minLeft: pad, maxRight: Math.max(pad + 220, leftAvail - pad) };
+    }
+    if (rightAvail > leftAvail && rightAvail >= 260) {
+      return { minLeft: Math.min(vw - 232, Math.ceil(hole.right) + pad), maxRight: Math.max(pad + 220, vw - pad) };
+    }
+    return base;
+  }
+
   return {
     ITEMS,
     resolveLabels,
@@ -616,5 +673,6 @@
     resolveActiveConversationId,
     resetSessionState,
     applyMetricsPayload,
+    computeSafeCardHorizontalBounds,
   };
 });

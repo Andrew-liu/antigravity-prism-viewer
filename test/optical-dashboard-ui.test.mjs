@@ -35,9 +35,10 @@ function makeMiniEl(tag) {
       el.shadowRoot = sr;
       return sr;
     },
-    setAttribute(k, v) { attrs.set(k, String(v)); },
+    setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'class') el.className = String(v); },
     getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
     hasAttribute(k) { return attrs.has(k); },
+    removeAttribute(k) { attrs.delete(k); },
     appendChild(c) {
       c.parentNode = c.parentElement = el;
       c.isConnected = true;
@@ -216,4 +217,269 @@ test('Ch17 optical dashboard mounts nav entry, aligns numeric table headers, swi
   assert.equal(dash.getDebugState().surface, 'closed');
   dash.destroy();
   assert.equal(dash.getDebugState().navMounted, false);
+});
+
+test('Ch17 dashboard dynamically avoids native Electron browser-hole (WebContentsView) and uses container queries + non-clipping Y-axis padding', async () => {
+  assert.ok(cssMod.DASHBOARD_CSS.includes('right:var(--d-safe-right,0px)'), 'backdrop must bind right inset to --d-safe-right');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('left:var(--d-safe-left,0px)'), 'backdrop must bind left inset to --d-safe-left');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('container-type:inline-size;container-name:dash'), 'shell must declare inline-size container query');
+  assert.ok(cssMod.DASHBOARD_CSS.includes('@container dash (max-width:880px)'), 'KPI grid must adapt via @container dash');
+
+  // Verify Y-axis padding accommodates wide labels like 244.71M without left-edge SVG clipping
+  const svgDoc = {
+    createElement: (t) => makeMiniEl(t),
+    createElementNS: (_ns, t) => makeMiniEl(t),
+  };
+  const labels = cssMod.resolveLabels('zh-CN');
+  const trendCard = chartsMod.renderTrendChart(
+    svgDoc,
+    [
+      { label: '12/14', tokens: 244_710_000, inputTokens: 20_000_000, cacheReadTokens: 220_000_000, outputTokens: 4_710_000, requests: 30, costUsd: 12.5, avgTps: 102 },
+      { label: '12/15', tokens: 163_140_000, inputTokens: 15_000_000, cacheReadTokens: 145_000_000, outputTokens: 3_140_000, requests: 20, costUsd: 8.2, avgTps: 98 },
+    ],
+    { metric: 'tokens', mode: 'bar' },
+    labels
+  );
+  const svg = trendCard.querySelector('.d-svg');
+  assert.ok(svg, 'trend SVG must render');
+  const yLabelNodes = svg.children.filter((n) => n.tagName === 'TEXT' && n.getAttribute('text-anchor') === 'end');
+  assert.equal(yLabelNodes.length, 4, 'must render 4 Y-axis tick labels');
+  assert.equal(yLabelNodes[0].textContent, '244.71M');
+  const xPos = Number(yLabelNodes[0].getAttribute('x'));
+  assert.ok(xPos >= 50, `Y-axis right-anchored x=${xPos} must leave enough left padding for 244.71M`);
+
+  // Simulate Antigravity window (1600x960) with aux-pane-split: left conversation [0..920], right native Browser [920..1600]
+  const html = makeMiniEl('html');
+  const body = makeMiniEl('body');
+  const auxSplit = makeMiniEl('div');
+  auxSplit.setAttribute('data-testid', 'aux-pane-split');
+  const leftPane = makeMiniEl('div');
+  const rightPane = makeMiniEl('div');
+  const holeInner = makeMiniEl('div');
+  holeInner.setAttribute('data-side-panel-body', '');
+  holeInner.setAttribute('data-has-browser-hole', 'true');
+  rightPane.appendChild(holeInner);
+  auxSplit.appendChild(leftPane);
+  auxSplit.appendChild(rightPane);
+  body.appendChild(auxSplit);
+  html.appendChild(body);
+
+  let splitX = 920;
+  leftPane.getBoundingClientRect = () => ({ left: 0, top: 0, right: splitX, bottom: 960, width: splitX, height: 960 });
+  rightPane.getBoundingClientRect = () => ({ left: splitX, top: 0, right: 1600, bottom: 960, width: 1600 - splitX, height: 960 });
+  holeInner.getBoundingClientRect = () => ({ left: splitX + 4, top: 36, right: 1600, bottom: 960, width: 1596 - splitX, height: 924 });
+
+  const bodyMutCbs = [];
+  const resizeObsCbs = [];
+  let resizeListeners = 0;
+
+  const doc = {
+    documentElement: html,
+    body,
+    createElement: (t) => makeMiniEl(t),
+    createElementNS: (_ns, t) => makeMiniEl(t),
+    querySelector: (s) => (s.includes('aux-pane-split') ? auxSplit : null),
+    querySelectorAll: (s) => (s.includes('data-has-browser-hole') && body.getAttribute('data-has-browser-hole') === 'true' ? [holeInner] : []),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  const win = {
+    innerWidth: 1600,
+    innerHeight: 960,
+    document: doc,
+    navigator: { language: 'zh-CN' },
+    addEventListener: (ev) => { if (ev === 'resize') resizeListeners++; },
+    removeEventListener: (ev) => { if (ev === 'resize') resizeListeners--; },
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; }
+      observe(target) { if (target === body) bodyMutCbs.push(this.cb); }
+      disconnect() {}
+    },
+    ResizeObserver: class {
+      constructor(cb) { this.cb = cb; }
+      observe() { resizeObsCbs.push(this.cb); }
+      disconnect() {}
+    },
+  };
+
+  // 1) Without data-has-browser-hole (pure DOM side pane), modal stays full-window
+  const dash = clientMod.createDashboardClient({
+    win,
+    doc,
+    cssMod,
+    chartsMod,
+    reqsMod,
+    sideMod,
+    initialConfig: { dashboardModule: 'on', language: 'zh-CN' },
+    invokeAction: async () => ({ ok: true, kpi: {}, sources: {}, models: [], trend: [] }),
+  });
+
+  dash.openFullscreen('overview');
+  await new Promise((r) => setTimeout(r, 10));
+  const host = body.children.find((c) => c.id === clientMod.OVERLAY_HOST_ID);
+  const bd = host.shadowRoot.querySelector('.d-backdrop');
+  assert.equal(bd.style['--d-safe-right'], '0px', 'pure DOM aux pane must not restrict fullscreen dashboard');
+  assert.equal(bd.hasAttribute('data-occluded'), false);
+
+  // 2) When native Browser WebContentsView opens (data-has-browser-hole="true"), backdrop shrinks to unobstructed left pane
+  body.setAttribute('data-has-browser-hole', 'true');
+  for (const cb of bodyMutCbs) cb([]);
+  assert.equal(bd.style['--d-safe-right'], '680px', 'backdrop right inset must match native browser pane width (1600 - 920)');
+  assert.equal(bd.getAttribute('data-occluded'), '1');
+  assert.equal(bd.getAttribute('data-occluded-side'), 'right');
+  assert.equal(dash.getDebugState().safeBounds.safeWidth, 920);
+
+  // 3) Dragging split divider updates safe inset dynamically
+  splitX = 1040;
+  for (const cb of resizeObsCbs) cb([]);
+  assert.equal(bd.style['--d-safe-right'], '560px', 'split resize must dynamically update --d-safe-right');
+
+  // 4) Closing native Browser restores full-window modal
+  body.setAttribute('data-has-browser-hole', 'false');
+  for (const cb of bodyMutCbs) cb([]);
+  assert.equal(bd.style['--d-safe-right'], '0px', 'closing browser pane must restore global fullscreen');
+  assert.equal(bd.hasAttribute('data-occluded'), false);
+
+  // 5) Telemetry hover card horizontal clamp also respects browser hole
+  const cardsMod = require(path.join(ROOT, 'src', 'runtime', 'telemetry-strip-cards.js'));
+  body.setAttribute('data-has-browser-hole', 'true');
+  const cardBounds = cardsMod.computeSafeCardHorizontalBounds(win, doc);
+  assert.equal(cardBounds.maxRight, 1028, 'hover card maxRight must stay left of browser pane (1040 - 12)');
+
+  dash.close();
+  assert.equal(resizeListeners, 0, 'closing dashboard must detach resize listener cleanly');
+  dash.destroy();
+});
+
+test('Ch17 A1 borrow-shell mode borrows native Settings dialog when browser-hole is open, mounts fullscreen 1320px inside dialog, and closes cleanly with zero flash', async () => {
+  assert.equal(/:has\s*\(/.test(sideMod.BORROW_CSS), false, 'BORROW_CSS must contain 0 :has()');
+  assert.equal(/[^\x00-\x7F]/.test(sideMod.BORROW_CSS), false, 'BORROW_CSS must be 100% ASCII');
+
+  const html = makeMiniEl('html');
+  const head = makeMiniEl('head');
+  const body = makeMiniEl('body');
+  html.appendChild(head);
+  html.appendChild(body);
+
+  // Set up right-side native browser hole [900..1600]
+  body.setAttribute('data-has-browser-hole', 'true');
+  const auxSplit = makeMiniEl('div');
+  auxSplit.setAttribute('data-testid', 'aux-pane-split');
+  const leftPane = makeMiniEl('div');
+  const rightPane = makeMiniEl('div');
+  const holeInner = makeMiniEl('div');
+  holeInner.setAttribute('data-side-panel-body', '');
+  holeInner.setAttribute('data-has-browser-hole', 'true');
+  rightPane.appendChild(holeInner);
+  auxSplit.appendChild(leftPane);
+  auxSplit.appendChild(rightPane);
+  body.appendChild(auxSplit);
+
+  leftPane.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 960, width: 900, height: 960 });
+  rightPane.getBoundingClientRect = () => ({ left: 900, top: 0, right: 1600, bottom: 960, width: 700, height: 960 });
+  holeInner.getBoundingClientRect = () => ({ left: 904, top: 36, right: 1600, bottom: 960, width: 696, height: 924 });
+
+  // Mock host Settings trigger button & BaseUI dialog portal
+  let liveDialog = null;
+  let settingsClicked = 0;
+  let dialogCloseClicked = 0;
+  const mutObsCbs = [];
+
+  const settingsBtn = makeMiniEl('button');
+  settingsBtn.setAttribute('data-testid', 'settings-button');
+  settingsBtn.click = () => {
+    settingsClicked++;
+    // Verify zero-flash: BORROW_ATTR must already be set BEFORE native Settings mounts!
+    assert.equal(html.getAttribute(sideMod.BORROW_ATTR), '1', 'BORROW_ATTR must be set before clicking Settings');
+    const dlg = makeMiniEl('div');
+    dlg.setAttribute('role', 'dialog');
+    const nativeInner = makeMiniEl('div');
+    nativeInner.className = 'native-settings-body';
+    const closeBtn = makeMiniEl('button');
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.click = () => {
+      dialogCloseClicked++;
+      dlg.remove();
+      liveDialog = null;
+      for (const cb of [...mutObsCbs]) cb([]);
+    };
+    dlg.appendChild(nativeInner);
+    dlg.appendChild(closeBtn);
+    dlg.querySelector = (s) => (s.includes('Close') ? closeBtn : null);
+    body.appendChild(dlg);
+    liveDialog = dlg;
+    for (const cb of [...mutObsCbs]) cb([]);
+  };
+  body.appendChild(settingsBtn);
+
+  const doc = {
+    documentElement: html,
+    head,
+    body,
+    createElement: (t) => makeMiniEl(t),
+    createElementNS: (_ns, t) => makeMiniEl(t),
+    getElementById: (id) => (head.children.find((c) => c.id === id) || body.children.find((c) => c.id === id) || null),
+    querySelector: (s) => {
+      if (s.includes('aux-pane-split')) return auxSplit;
+      if (s.includes('settings-button')) return settingsBtn;
+      if (s === '[role="dialog"]') return liveDialog;
+      return null;
+    },
+    querySelectorAll: (s) => (s.includes('data-has-browser-hole') && body.getAttribute('data-has-browser-hole') === 'true' ? [holeInner] : []),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+  };
+  const win = {
+    innerWidth: 1600,
+    innerHeight: 960,
+    document: doc,
+    navigator: { language: 'zh-CN', platform: 'MacIntel' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; }
+      observe() { mutObsCbs.push(this.cb); }
+      disconnect() {
+        const i = mutObsCbs.indexOf(this.cb);
+        if (i >= 0) mutObsCbs.splice(i, 1);
+      }
+    },
+  };
+
+  const dash = clientMod.createDashboardClient({
+    win,
+    doc,
+    cssMod,
+    chartsMod,
+    reqsMod,
+    sideMod,
+    initialConfig: { dashboardModule: 'on', language: 'zh-CN' },
+    invokeAction: async () => ({ ok: true, kpi: {}, sources: {}, models: [], trend: [] }),
+  });
+
+  dash.openFullscreen('overview');
+  await new Promise((r) => setTimeout(r, 25));
+
+  assert.equal(settingsClicked, 1, 'opening dashboard with browser-hole must trigger Settings shell borrow');
+  assert.equal(dash.getDebugState().borrowed, true, 'debug state must report borrowed=true');
+  assert.ok(liveDialog, 'native dialog must be open');
+  const host = liveDialog.children.find((c) => c.id === clientMod.OVERLAY_HOST_ID);
+  assert.ok(host, 'dashboard host must mount inside borrowed [role="dialog"] for native focus trap & backdrop');
+  assert.equal(host.getAttribute('data-borrowed'), '1');
+  const bd = host.shadowRoot.querySelector('.d-backdrop');
+  assert.equal(bd.style['--d-safe-right'], '0px', 'borrowed mode must unlock full global width (0px right inset)');
+  assert.equal(bd.hasAttribute('data-occluded'), false);
+  assert.ok(head.children.find((c) => c.id === sideMod.BORROW_STYLE_ID), 'borrow CSS must be injected into head');
+
+  // Closing dashboard detaches host BEFORE closing native dialog, then clears BORROW_ATTR on unmount
+  dash.close();
+  assert.equal(dialogCloseClicked, 1, 'closing dashboard must close borrowed Settings dialog');
+  assert.equal(liveDialog, null, 'native Settings dialog must be unmounted');
+  assert.equal(html.getAttribute(sideMod.BORROW_ATTR), null, 'BORROW_ATTR must clear after native dialog closes');
+  assert.equal(dash.getDebugState().borrowed, false);
+
+  dash.destroy();
+  assert.equal(head.children.find((c) => c.id === sideMod.BORROW_STYLE_ID), undefined, 'destroy must clean up borrow CSS');
 });

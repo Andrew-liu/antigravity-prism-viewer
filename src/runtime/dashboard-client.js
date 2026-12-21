@@ -35,6 +35,18 @@
     let lastBodySig = '';
     let navBtnEl = null;
     let navObserver = null;
+    let openSeq = 0;
+    const safeBoundsCtrl = sideMod?.createSafeBoundsController?.(W, D, () => fsShell?.backdrop) || null;
+    const borrowCtrl =
+      sideMod?.createDialogBorrowController?.(W, D, {
+        onExternalClose: () => {
+          if (!destroyed && uiState.surface !== 'closed') {
+            uiState.surface = 'closed';
+            openSeq++;
+            render();
+          }
+        },
+      }) || null;
     let reqSeq = 1;
     let cfg = opts.initialConfig && typeof opts.initialConfig === 'object' ? { ...opts.initialConfig } : {};
 
@@ -116,9 +128,15 @@
       });
     };
 
-    const ensureHost = () => {
+    const ensureHost = (mountParent = null) => {
       if (!D || !D.body) return null;
-      if (hostEl && hostEl.isConnected) return hostEl;
+      const targetParent = mountParent && mountParent.isConnected !== false ? mountParent : D.body;
+      if (hostEl) {
+        if (hostEl.parentNode !== targetParent) {
+          targetParent.appendChild(hostEl);
+        }
+        return hostEl;
+      }
       const h = D.createElement('div');
       h.id = OVERLAY_HOST_ID;
       h.setAttribute('data-ag-no-i18n', '');
@@ -129,7 +147,7 @@
       sr.appendChild(st);
       const slot = D.createElement('div');
       sr.appendChild(slot);
-      D.body.appendChild(h);
+      targetParent.appendChild(h);
       hostEl = h;
       shadow = sr;
       mountSlot = slot;
@@ -540,19 +558,37 @@
     };
 
     const render = () => {
-      if (destroyed || !D) return;
+      if (destroyed || !D || borrowCtrl?.isPending?.()) return;
       if (uiState.surface === 'closed') {
+        safeBoundsCtrl?.detach?.();
         if (mountSlot) while (mountSlot.firstChild) mountSlot.removeChild(mountSlot.firstChild);
+        if (hostEl && hostEl.parentNode && hostEl.parentNode !== D.body) {
+          try { hostEl.remove?.(); } catch {}
+        }
+        hostEl?.removeAttribute?.('data-borrowed');
         fsShell = null;
         lastBodySig = '';
         lastRenderedTab = '';
         return;
       }
-      if (!ensureHost() || !mountSlot || !cssMod || !chartsMod || !reqsMod || !sideMod) return;
+      const borrowedDlg = borrowCtrl?.getDialog?.() || null;
+      if (!ensureHost(borrowedDlg || D.body) || !mountSlot || !cssMod || !chartsMod || !reqsMod || !sideMod) return;
+      if (borrowedDlg) hostEl.setAttribute('data-borrowed', '1');
+      else hostEl.removeAttribute?.('data-borrowed');
       syncHostAttrs();
       const langKey = detectLang();
       const L = cssMod.resolveLabels(langKey);
       const shell = ensureFullscreenShell(L, langKey);
+      if (borrowedDlg) {
+        safeBoundsCtrl?.detach?.();
+        shell.backdrop.style?.setProperty?.('--d-safe-right', '0px');
+        shell.backdrop.style?.setProperty?.('--d-safe-left', '0px');
+        shell.backdrop.removeAttribute?.('data-occluded');
+        shell.backdrop.removeAttribute?.('data-occluded-side');
+      } else {
+        safeBoundsCtrl?.sync?.();
+        safeBoundsCtrl?.attach?.();
+      }
       syncShellControls();
 
       const nextBodySig = `${langKey}|${uiState.tab}|${uiState.preset}|${uiState.source}|${uiState.trendMetric}|${uiState.trendMode}|${uiState.reqFilter}|${uiState.reqSearch}|${uiState.overviewSeq}|${uiState.requestsSeq}|${uiState.loading ? 1 : 0}|${uiState.loadError}`;
@@ -637,12 +673,20 @@
 
     const openFullscreen = (tab = 'overview') => {
       if (destroyed) return;
+      const seq = ++openSeq;
       uiState.surface = 'fullscreen';
       uiState.tab = ['overview', 'session', 'activity', 'models', 'requests'].includes(tab) ? tab : 'overview';
       if (!uiState.overview) uiState.loading = true;
-      render();
       void loadOverview(false);
       if (uiState.tab === 'requests') void loadRequests();
+      if (borrowCtrl?.needsBorrow?.()) {
+        void borrowCtrl.tryBorrow().then(() => {
+          if (destroyed || seq !== openSeq || uiState.surface === 'closed') return;
+          render();
+        });
+        return;
+      }
+      render();
     };
 
     const openSidebar = (view = 'session') => {
@@ -651,13 +695,18 @@
       openFullscreen(tab);
     };
 
-    const close = () => {
+    const close = (closeOpts = {}) => {
+      openSeq++;
+      const wasPending = Boolean(borrowCtrl?.isPending?.());
+      const wasBorrowed = Boolean(borrowCtrl?.isBorrowed?.());
       uiState.surface = 'closed';
+      if (wasPending) borrowCtrl?.release?.(closeOpts);
       render();
+      if (wasBorrowed) borrowCtrl?.release?.(closeOpts);
     };
 
     const onKeyDown = (ev) => {
-      if (ev?.key === 'Escape' && uiState.surface !== 'closed') close();
+      if (ev?.key === 'Escape' && uiState.surface !== 'closed') close({ fromEscape: true });
     };
     if (D?.addEventListener) D.addEventListener('keydown', onKeyDown, true);
 
@@ -696,12 +745,20 @@
           preset: uiState.preset,
           source: uiState.source,
           navMounted: Boolean(navBtnEl && navBtnEl.isConnected),
+          safeBounds: safeBoundsCtrl ? safeBoundsCtrl.getLast() : null,
+          borrowed: Boolean(borrowCtrl?.isBorrowed?.()),
         };
       },
       isDestroyed: () => destroyed,
       destroy() {
         if (destroyed) return;
         destroyed = true;
+        openSeq++;
+        safeBoundsCtrl?.detach?.();
+        if (hostEl && hostEl.parentNode && hostEl.parentNode !== D?.body) {
+          try { hostEl.remove?.(); } catch {}
+        }
+        borrowCtrl?.destroy?.();
         if (navMutTimer !== null) { clearTimeout(navMutTimer); navMutTimer = null; }
         try { navObserver?.disconnect?.(); } catch {}
         if (D?.removeEventListener) D.removeEventListener('keydown', onKeyDown, true);
