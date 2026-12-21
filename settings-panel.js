@@ -177,8 +177,6 @@
     codeFont: mkSp(['default', 'jetbrains', 'cascadia', 'sfmono']),
     codeLigatures: S_F,
     mascot: mkSp(['crab', 'minis', 'quad', 'quad-minis', 'off'], null, { dual: 'crab' }),
-    christmasModule: mkSp(['on', 'no-snow', 'off'], 'on'),
-    christmasCountdown: S_ON,
     sidebarRestyle: S_T,
     sidebarCompact: S_F,
     sidebarNavFold: mkSp(['off', 'on']),
@@ -1496,13 +1494,13 @@
         val = /^zh-(?:tw|hk|mo|hant)\b/.test(low) ? 'zh-TW' : /^zh\b/.test(low) ? 'zh-CN' : 'en';
       }
     }
-    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'christmasModule' || key === 'christmasCountdown' || key === 'composerFrost' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
+    if ((key === 'omniModule' || key === 'dashboardModule' || key === 'composerFrost' || key === 'autoUpdate' || key === 'sidebarNavFold') && typeof val === 'boolean') val = val ? 'on' : 'off';
     if (key === 'convRipple' && typeof val === 'boolean') val = val ? 'medium' : 'off';
     if (typeof spec.default === 'string' && typeof val === 'number' && Number.isFinite(val)) val = String(val);
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
   };
 
-  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.7') => {
+  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.8') => {
     const settings = {};
     for (const [k, spec] of O.entries(PRISM_SETTINGS_SCHEMA)) {
       if (k === 'language' && String(currentSettings[k] ?? '').trim().toLowerCase() === 'auto') {
@@ -1512,7 +1510,7 @@
       const c = sanitizeKeyVal(k, currentSettings[k]);
       settings[k] = c.valid ? c.value : spec.default;
     }
-    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.7'), exportedAt: new Date().toISOString(), settings };
+    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.8'), exportedAt: new Date().toISOString(), settings };
   };
 
   const validateImportedConfigJson = (rawInput) => {
@@ -2141,12 +2139,6 @@
               ['quad-minis', U('optMascotQuadMinis', 'Quad + Crabs')],
               ['off', U('optMascotOff', U('offLabel', 'Off'))],
             ]),
-            R('christmasModule', 'setChristmasModuleTitle', 'setChristmasModuleDesc', [
-              ['on', U('optChristmasOn', 'Santa + Snow')],
-              ['no-snow', U('optChristmasNoSnow', 'Santa Only')],
-              ['off', U('optChristmasOff', U('offLabel', 'Off'))],
-            ]),
-            R('christmasCountdown', 'setChristmasCountdownTitle', 'setChristmasCountdownDesc', onOffStr),
             RS('sidebarRestyle', onOff, 'Sidebar'),
             RS('sidebarCompact', onOff),
             R('sidebarNavFold', 'setSidebarNavFoldLabel', 'setSidebarNavFoldDesc', [['off', U('optSidebarNavFoldOff', 'Show All')], ['on', U('optSidebarNavFoldOn', 'Fold Extra')]]),
@@ -2272,7 +2264,7 @@
                 { id: 'composer', keys: ['composerRestyle', 'composerFrost', 'placeholderStyle', 'smoothCaret', 'scrollBottomMotion'] },
                 { id: 'typography', keys: ['codeFont', 'codeLigatures'] },
                 { id: 'sidebar', keys: ['sidebarRestyle', 'sidebarCompact', 'sidebarNavFold', 'sidebarRunningEffect', 'sidebarRunningPalette'] },
-                { id: 'mascot', keys: ['mascot', 'christmasModule', 'christmasCountdown'] },
+                { id: 'mascot', keys: ['mascot'] },
               ],
             },
             {

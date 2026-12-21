@@ -1,4 +1,4 @@
-// Channel 18 Builder: Christmas Santa, Countdown Sign & Snowfall Overlay
+// Channel 18 Builder: Composer Frost Crystal Overlay (0fps static native restoration + fallback)
 'use strict';
 
 const fs = require('fs');
@@ -14,33 +14,30 @@ const { resolveBundleCachePathOption } = require('../compiler/cache-validate.cjs
 const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 
-const CHRISTMAS_FILES = Object.freeze([
-  'src/runtime/christmas-santa.js',
+const COMPOSER_FROST_FILES = Object.freeze([
   'src/runtime/composer-frost.js',
 ]);
 
-function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
-  function shouldEnableChristmas(config = null) {
+function createComposerFrostChannelBuilder({ rootDir, readConfig, bundleCache }) {
+  function shouldEnableComposerFrost(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    const xmasOn = cfg.christmasModule !== 'off' && cfg.christmasModule !== false;
-    const frostOn = cfg.composerFrost !== 'off' && cfg.composerFrost !== false;
-    return xmasOn || frostOn;
+    return cfg.composerFrost !== 'off' && cfg.composerFrost !== false;
   }
 
-  function readCompiledChristmasAssets(opts = null) {
-    const absPaths = CHRISTMAS_FILES.map((rel) => path.join(rootDir, ...rel.split('/')));
+  function readCompiledComposerFrostAssets(opts = null) {
+    const absPaths = COMPOSER_FROST_FILES.map((rel) => path.join(rootDir, ...rel.split('/')));
     if (absPaths.some((p) => !fs.existsSync(p))) {
       return { sig: '', minRuntime: '', codeHash: '' };
     }
     const sig = absPaths.map((p) => getFileSig(p)).join('|');
     const cachePath = resolveBundleCachePathOption(opts);
-    const curMem = bundleCache.getChannelMemCache('christmas');
+    const curMem = bundleCache.getChannelMemCache('composerFrost');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
       return curMem;
     }
-    const fileEntries = CHRISTMAS_FILES.map((rel, i) => ({ rel, fullPath: absPaths[i] }));
+    const fileEntries = COMPOSER_FROST_FILES.map((rel, i) => ({ rel, fullPath: absPaths[i] }));
     return bundleCache.resolveChannelAssetsWithDiskCache({
-      channelName: 'christmas',
+      channelName: 'composerFrost',
       sig,
       fileEntries,
       opts,
@@ -64,7 +61,7 @@ function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
     });
   }
 
-  function buildChristmasChannelExpression(config = null, opts = null) {
+  function buildComposerFrostChannelExpression(config = null, opts = null) {
     let resolvedCfg = config;
     let resolvedOpts = opts;
     if (
@@ -72,16 +69,14 @@ function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
       config &&
       typeof config === 'object' &&
       ('cachePath' in config || 'noDiskCache' in config || 'deferCacheWrite' in config) &&
-      !('christmasModule' in config) &&
-      !('christmasCountdown' in config) &&
       !('composerFrost' in config)
     ) {
       resolvedOpts = config;
       resolvedCfg = null;
     }
     const cfg = resolvedCfg && typeof resolvedCfg === 'object' ? reconcileConfigAliases(resolvedCfg) : readConfig();
-    if (!shouldEnableChristmas(cfg)) return '';
-    const { minRuntime, codeHash } = readCompiledChristmasAssets(resolvedOpts);
+    if (!shouldEnableComposerFrost(cfg)) return '';
+    const { minRuntime, codeHash } = readCompiledComposerFrostAssets(resolvedOpts);
     if (!minRuntime || !codeHash) return '';
 
     const bootCfgJson = serializeJsonForEval(cfg);
@@ -91,13 +86,18 @@ function createChristmasChannelBuilder({ rootDir, readConfig, bundleCache }) {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 
-    const cleanupChristmas = () => {
+    const cleanupLegacyChristmas = () => {
       try { (window.__agPrismChristmas || globalThis.__agPrismChristmas)?.destroy?.(); } catch {}
-      try { (window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)?.destroy?.(); } catch {}
       try { document.getElementById?.('ag-prism-christmas-css')?.remove?.(); } catch {}
-      try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root, .ag-cs-frost-overlay')?.forEach?.((n) => n.remove()); } catch {}
+      try { document.querySelectorAll?.('.ag-santa-snow-canvas, .ag-santa-root')?.forEach?.((n) => n.remove()); } catch {}
+      try { document.documentElement?.removeAttribute?.('data-ag-prism-christmas'); } catch {}
       try { delete window.__agPrismChristmas; } catch {}
       try { delete globalThis.__agPrismChristmas; } catch {}
+    };
+    const cleanupFrost = () => {
+      cleanupLegacyChristmas();
+      try { (window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)?.destroy?.(); } catch {}
+      try { document.querySelectorAll?.('.ag-cs-frost-overlay')?.forEach?.((n) => n.remove()); } catch {}
       try { delete window.__agPrismComposerFrost; } catch {}
       try { delete globalThis.__agPrismComposerFrost; } catch {}
     };
@@ -114,38 +114,29 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       if (needDomMarkerOnReady && !hasDomMarker() && (isPlainHttpLocalhost || !/\\bantigravity\\b/i.test(String(document.title || '')))) {
         return { ok: false, status: 'skipped-non-host' };
       }
+      cleanupLegacyChristmas();
       const liveCfg = getLiveCfg();
       const effectiveCfg = liveCfg || bootCfg;
-      const xmasOff = effectiveCfg.christmasModule === 'off' || effectiveCfg.christmasModule === false;
       const frostOff = effectiveCfg.composerFrost === 'off' || effectiveCfg.composerFrost === false;
-      if (liveCfg && xmasOff && frostOff) {
-        cleanupChristmas();
+      if (liveCfg && frostOff) {
+        cleanupFrost();
         return { ok: true, status: 'off', skippedByLiveCfg: true };
       }
-      const existing = window.__agPrismChristmas || globalThis.__agPrismChristmas;
       const existingFrost = window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost;
-      if (existing && !existing.isDestroyed?.() && existing.__prismCodeHash === targetHash) {
-        try { existing.sync?.(effectiveCfg); } catch {}
-        try { existingFrost?.sync?.(effectiveCfg); } catch {}
+      if (existingFrost && !existingFrost.isDestroyed?.() && existingFrost.__prismCodeHash === targetHash) {
+        try { existingFrost.sync?.(effectiveCfg); } catch {}
         return { ok: true, reused: true, codeHash: targetHash };
       }
-      cleanupChristmas();
+      cleanupFrost();
       ${minRuntime}
-      const mod = window.__agPrismChristmas || globalThis.__agPrismChristmas;
       const frostMod = window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost;
-      if (!mod || typeof mod.createChristmasController !== 'function') {
-        return { ok: false, error: 'christmas_factory_missing' };
+      if (!frostMod || typeof frostMod.createComposerFrostController !== 'function') {
+        return { ok: false, error: 'composer_frost_factory_missing' };
       }
-      const ctl = mod.createChristmasController(effectiveCfg);
-      ctl.__prismCodeHash = targetHash;
-      window.__agPrismChristmas = ctl;
-      globalThis.__agPrismChristmas = ctl;
-      if (frostMod && typeof frostMod.createComposerFrostController === 'function') {
-        const fCtl = frostMod.createComposerFrostController(effectiveCfg);
-        fCtl.__prismCodeHash = targetHash;
-        window.__agPrismComposerFrost = fCtl;
-        globalThis.__agPrismComposerFrost = fCtl;
-      }
+      const fCtl = frostMod.createComposerFrostController(effectiveCfg);
+      fCtl.__prismCodeHash = targetHash;
+      window.__agPrismComposerFrost = fCtl;
+      globalThis.__agPrismComposerFrost = fCtl;
       return { ok: true, mounted: true, codeHash: targetHash };
     };
 
@@ -155,19 +146,19 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     }
     return mountOrReuse();
   } catch (err) {
-    return { ok: false, status: 'error', channel: 'christmas', error: String((err && err.message) || err).slice(0, 300), stack: String((err && err.stack) || '').slice(0, 600) };
+    return { ok: false, status: 'error', channel: 'composerFrost', error: String((err && err.message) || err).slice(0, 300), stack: String((err && err.stack) || '').slice(0, 600) };
   }
 })()`;
   }
 
   return {
-    shouldEnableChristmas,
-    readCompiledChristmasAssets,
-    buildChristmasChannelExpression,
+    shouldEnableComposerFrost,
+    readCompiledComposerFrostAssets,
+    buildComposerFrostChannelExpression,
   };
 }
 
 module.exports = {
-  CHRISTMAS_FILES,
-  createChristmasChannelBuilder,
+  COMPOSER_FROST_FILES,
+  createComposerFrostChannelBuilder,
 };

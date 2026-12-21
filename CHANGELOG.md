@@ -5,6 +5,18 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.8] - 2026-12-22
+
+> **Antigravity Prism Viewer `v2.0.8`（180fps 空转根治与圣诞飘雪精简稳定版）**：移除导致高刷屏下空闲持续 180fps 全屏 2D Canvas 重绘的圣诞老人与全屏飘雪模块，将 Channel 18 收敛为纯 0fps 静态的输入框结霜通道（`composerFrost`），并同步为流式生成期的思考流光着色器（`composer-beam.js`）增加 60fps 节流、DPR 上限与零逐帧分配优化，显著降低长会话渲染进程与 GPU 负载。
+
+### 性能优化与精简
+- **彻底移除圣诞老人、倒计时木牌与全屏飘雪模块（根治空闲 180fps 空转）**：
+  - 删除 `src/runtime/christmas-santa.js` 与 `src/channels/builders-christmas.cjs`，并加入 `src/platform/install-manifest.cjs` 的 `DEFAULT_OBSOLETE_PATHS` 清扫清单；从 `schema.cjs`、`config.example.json`、`settings-panel.js`、`i18n-locales.js` 与 `ui-runtime.js` 中移除 `christmasModule` / `christmasCountdown` 配置及 UI 选项。
+  - 将 Channel 18 收敛为纯 0fps 静态的 `composerFrost`（`src/channels/builders-composer-frost.cjs`），体积由 `29.6 KB` 降至 `12.2 KB`，并在挂载/热更新时自动销毁旧窗口残留的 `__agPrismChristmas`、`.ag-santa-snow-canvas`、`.ag-santa-root`、`#ag-prism-christmas-css` 与 `data-ag-prism-christmas`。
+  - 实机 180Hz 窗口空闲 rAF 采样由 `269 次 / 1.5s（179.3 fps）` 降至严格 `0 次 / 1.5s（0 fps）`。
+- **修复流式生成期思考流光（`composer-beam.js`）180fps 无节流 WebGL 重绘**：
+  - 将 36 步片元着色器节流至平滑 `60fps`（`15.5ms` 帧间隔）、DPR 上限约束至 `1.5x`（`performance` 档 `1x`），预分配模块级 `Float32Array(32)` 调色板消除每帧 GC 分配，并补充 `document.hidden` 立即停帧守卫。
+
 ## [2.0.7] - 2026-12-21
 
 > **Antigravity Prism Viewer `v2.0.7`（浏览器面板避让、会话指标隔离、配额即时同步与输入交互精修版）**：合入社区 PR [#4](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/4)、[#6](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/6)（感谢 `@dalasi-huang`）与 [#7](https://github.com/Andrew-liu/antigravity-prism-viewer/pull/7)（感谢 `@finiking`），全面修复原生内置浏览器遮挡大盘与悬浮卡、跨会话指标串流、配额过期刷新延迟、推理子菜单闪烁以及底部按钮文字下缘裁切问题。

@@ -2,7 +2,7 @@
   <img src="assets/logo.svg" width="96" height="96" alt="Antigravity Prism Viewer Logo" />
   <h1>Antigravity Prism Viewer</h1>
   <p><strong>Pure Optical UI &amp; Local Read-Only Usage Analytics Suite for Google Antigravity (Desktop + <code>agy</code> CLI)</strong></p>
-  <p>Thinking Beam &amp; Frost Composer · Light/Dark Adaptive 4-Icon Telemetry Bar · Fullscreen Dashboard &amp; 53-Week Heatmap · Request &amp; Cache Anomalies · Pixel Companions &amp; Christmas Sleigh · <code>agy</code> CLI Statusline</p>
+  <p>Thinking Beam &amp; Frost Composer · Light/Dark Adaptive 4-Icon Telemetry Bar · Fullscreen Dashboard &amp; 53-Week Heatmap · Request &amp; Cache Anomalies · Pixel Companions · <code>agy</code> CLI Statusline</p>
   <p>
     <img src="https://img.shields.io/badge/Version-2.0.6-2563eb?style=flat-square" alt="Version 2.0.6" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-16a34a?style=flat-square" alt="Node.js >= 22.13" />
@@ -81,13 +81,13 @@
     </td>
   </tr>
   <tr>
-    <th>Pixel Companions &amp; Christmas Sleigh (Live Capture)</th>
+    <th>Pixel Companions &amp; Composer Frost (Live Capture)</th>
     <th>Categorized Settings Panel &amp; Scene Presets</th>
   </tr>
   <tr>
     <td>
-      <img src="assets/screenshots/companions.webp" width="100%" alt="Desktop pixel companions and animated Christmas reindeer sleigh live capture" />
-      <p>Composer-top pixel companions (4 mains + 3 mini crabs with 7-tier totem stacking), <strong>Santa's galloping reindeer sleigh, countdown sign, snowfall</strong>, and frost overlay — with 0fps idle sleep.</p>
+      <img src="assets/screenshots/companions.webp" width="100%" alt="Desktop pixel companions and composer frost overlay live capture" />
+      <p>Composer-top pixel companions (4 mains + 3 mini crabs with 7-tier totem stacking) and 0fps static composer frost overlay — with strict 0fps idle sleep.</p>
     </td>
     <td>
       <img src="assets/screenshots/settings-panel.png" width="100%" alt="Antigravity Prism Viewer categorized settings panel live capture" />
@@ -103,7 +103,7 @@
 - **Fullscreen Optical Dashboard &amp; 53-Week Heatmap**: Launch directly from any bottom telemetry hover card across 5 tabs (**Overview / Current Session / Daily &amp; Weekly Activity / Model Usage / Requests &amp; Cache Anomalies**) featuring 5h/7d shared quota pools, 5-slot KPIs, 5-dimension stacked bar/line trends, model Avg/Peak TPS &amp; TTFT diagnostics, 24h/7d distributions, and a **53-week gapless heatmap**.
 - **Request Log &amp; Cache Anomalies**: Strictly read-only scanning of Desktop &amp; `agy` CLI `conversations/*.db` (`{ readOnly: true }` + `PRAGMA query_only=ON`) with infinite scrolling, search/type filtering, automatic `Cleared / Dropped / Missed / Compaction / Errors` detection, and one-click redacted error copy.
 - **Light/Dark Adaptive 4-Icon Telemetry Bar**: Fixed order **Token → Cache → Context → 5h Quota** with `auto / full / compact / icons / minimal` density, 250ms hover breakdown cards (including 5h + 7d shared quota pools and current-session context split), and instant contrast/color sync on Light/Dark switches.
-- **Thinking Beam, Frost Overlay &amp; Christmas Sleigh**: Animated thinking-state composer beam glow, native composer frost restoration, toggleable pixel reindeer sleigh + countdown sign + snowfall (Channel 18), reasoning effort crystal slider, inline code diff cards, side-pane viewer, categorized Settings panel, and trilingual UI (`en / zh-CN / zh-TW`).
+- **Thinking Beam &amp; Frost Overlay**: Animated thinking-state composer beam glow, 0fps static native composer frost restoration (Channel 18), reasoning effort crystal slider, inline code diff cards, side-pane viewer, categorized Settings panel, and trilingual UI (`en / zh-CN / zh-TW`).
 - **300Hz Hot-Path Performance**: Zero runtime npm dependencies, on-demand multi-channel injection, unified DOM event bus, and GPU-composited animations with full frosted-glass fidelity.
 - **`agy` CLI Statusline**: Terminal statusline in `en / zh-CN / zh-TW` showing `Token | Cache | Context | 5h &amp; Weekly Quota`.
 

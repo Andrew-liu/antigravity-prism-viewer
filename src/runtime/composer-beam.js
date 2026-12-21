@@ -41,6 +41,19 @@
     [0.96, 0.98, 1.00, 1],
     [0.58, 0.64, 0.72, 0.45],
   ];
+  const packPalette = (cols) => {
+    const flat = new Float32Array(32);
+    for (let i = 0; i < cols.length; i++) {
+      flat[i * 4] = cols[i][0];
+      flat[i * 4 + 1] = cols[i][1];
+      flat[i * 4 + 2] = cols[i][2];
+      flat[i * 4 + 3] = cols[i][3];
+    }
+    return flat;
+  };
+  const PALETTE_GEMINI_FLAT = packPalette(PALETTE_GEMINI);
+  const PALETTE_MONO_FLAT = packPalette(PALETTE_MONO);
+  const BEAM_FRAME_GAP_MS = 15.5;
 
   const VERT_SRC = 'attribute vec2 a_pos;void main(){gl_Position=vec4(a_pos,0.0,1.0);}';
   const FRAG_SRC = [
@@ -238,15 +251,26 @@
       return true;
     };
 
+    let lastDrawMs = 0;
+    const isReducedMotion = () => {
+      const de = D?.documentElement;
+      if (de?.getAttribute?.('data-ag-cs-ignore-rm') === '1') return false;
+      try { return Boolean(W?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches); } catch { return false; }
+    };
     const drawFrame = (now) => {
       rafId = 0;
-      if (destroyed || !cardEl?.isConnected) return;
+      if (destroyed || D?.hidden || !cardEl?.isConnected) { lastTs = 0; lastDrawMs = 0; return; }
       const active = isThinkingActive();
       if (glFailed) {
         updateFallbackGeom();
         return;
       }
-      if (!active && fade <= 0.001) { lastTs = 0; return; }
+      if (!active && fade <= 0.001) { lastTs = 0; lastDrawMs = 0; return; }
+      if (lastDrawMs > 0 && now - lastDrawMs < BEAM_FRAME_GAP_MS) {
+        if (typeof W?.requestAnimationFrame === 'function') rafId = W.requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawMs = now;
       if (box.w < 20 || box.h < 20) { measureCard(); if (box.w < 20 || box.h < 20) return; }
       if (!glState) {
         glState = initGl(nodeEl);
@@ -262,11 +286,14 @@
       const dt = lastTs ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000)) : 0.016;
       lastTs = now;
       fade = active ? Math.min(1, fade + dt / 0.48) : Math.max(0, fade - dt / 0.55);
-      const reduced = Boolean(W?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && D.documentElement?.getAttribute('data-ag-cs-ignore-rm') !== '1');
+      const reduced = isReducedMotion();
       if (!reduced) phase = (phase + dt / 2.8) % 1;
 
       const { gl, loc } = glState;
-      const dpr = Math.min(2, Math.max(1, Number(W?.devicePixelRatio) || 1));
+      const de = D.documentElement;
+      const perfMode = de?.getAttribute('data-ag-cs-perf-mode') || 'balanced';
+      const maxDpr = perfMode === 'performance' || perfMode === 'eco' ? 1 : 1.5;
+      const dpr = Math.min(maxDpr, Math.max(1, Number(W?.devicePixelRatio) || 1));
       const pxW = Math.max(1, Math.round((box.w + PAD * 2) * dpr));
       const pxH = Math.max(1, Math.round((box.h + PAD * 2) * dpr));
       if (nodeEl.width !== pxW || nodeEl.height !== pxH) {
@@ -278,18 +305,13 @@
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         lastTs = 0;
+        lastDrawMs = 0;
         return;
       }
-      const de = D.documentElement;
       const isDark = de?.getAttribute('data-ag-cs-theme') !== 'light';
-      const cols = de?.getAttribute('data-ag-cs-accent') === 'mono' ? PALETTE_MONO : PALETTE_GEMINI;
-      const flat = new Float32Array(32);
-      for (let i = 0; i < cols.length; i++) {
-        flat[i * 4] = cols[i][0];
-        flat[i * 4 + 1] = cols[i][1];
-        flat[i * 4 + 2] = cols[i][2];
-        flat[i * 4 + 3] = cols[i][3];
-      }
+      const isMono = de?.getAttribute('data-ag-cs-accent') === 'mono';
+      const flat = isMono ? PALETTE_MONO_FLAT : PALETTE_GEMINI_FLAT;
+      const colCount = isMono ? PALETTE_MONO.length : PALETTE_GEMINI.length;
       const easedFade = fade * fade * (3 - 2 * fade);
       gl.useProgram(glState.prog);
       gl.uniform2f(loc.res, pxW, pxH);
@@ -304,7 +326,7 @@
       gl.uniform1f(loc.fade, easedFade);
       gl.uniform1f(loc.dark, isDark ? 1.0 : 0.0);
       gl.uniform4fv(loc.colors, flat);
-      gl.uniform1i(loc.count, cols.length);
+      gl.uniform1i(loc.count, colCount);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -314,6 +336,7 @@
         rafId = W.requestAnimationFrame(drawFrame);
       } else {
         lastTs = 0;
+        lastDrawMs = 0;
       }
     };
 
@@ -324,6 +347,7 @@
       const active = isThinkingActive();
       if ((active || fade > 0.001) && !rafId && typeof W?.requestAnimationFrame === 'function') {
         lastTs = 0;
+        lastDrawMs = 0;
         rafId = W.requestAnimationFrame(drawFrame);
       }
     };
@@ -333,6 +357,7 @@
         try { W?.cancelAnimationFrame?.(rafId); } catch {}
         rafId = 0;
         lastTs = 0;
+        lastDrawMs = 0;
       } else if (!D?.hidden) {
         wake();
       }

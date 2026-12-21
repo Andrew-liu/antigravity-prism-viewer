@@ -604,7 +604,7 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
     assert.equal(hitStats.channelHitsByName.effortSlider, 1);
     assert.equal(hitStats.channelHitsByName.workbenchEnhancer, 1);
     assert.equal(hitStats.channelHitsByName.dashboard, 1);
-    assert.equal(hitStats.channelHitsByName.christmas, 1);
+    assert.equal(hitStats.channelHitsByName.composerFrost, 1);
     assert.equal(hitStats.compileUnifiedRuns, 0);
     assert.equal(hitStats.channelCompileRuns, 0);
 

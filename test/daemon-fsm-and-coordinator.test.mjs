@@ -284,7 +284,6 @@ test('FSM 2: Per-Channel circuit breaker trips to cooldown after 3 consecutive f
       telemetryModule: 'off',
       effortSliderModule: 'off',
       dashboardModule: 'off',
-      christmasModule: 'off',
       composerFrost: 'off',
       sidebarRunningEffect: 'prism',
       sidebarRestyle: false,
@@ -855,7 +854,7 @@ test('Phase 4D: all 10 active channel builders wrap execution in structured try/
       __agPrismEffortSlider: trapExisting,
       __agPrismHostEnhancer: trapExisting,
       __agPrismDashboard: trapExisting,
-      __agPrismChristmas: trapExisting,
+      __agPrismComposerFrost: trapExisting,
       __agPrismSidebarBeam: trapExisting,
     };
     hostileWin.self = hostileWin;

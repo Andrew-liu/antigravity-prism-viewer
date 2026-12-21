@@ -95,6 +95,9 @@ const DEFAULT_OBSOLETE_PATHS = Object.freeze([
   'sidecars/daemon/storage-guard-ui.mjs',
   'src/daemon/storage-guard-actions.mjs',
   'src/daemon/storage-guard-coordinator.mjs',
+  // 退役圣诞老人与全屏飘雪模块（移除 180fps 全屏 2D Canvas 空转源，保留 0fps 静态输入框结霜）
+  'src/runtime/christmas-santa.js',
+  'src/channels/builders-christmas.cjs',
 ]);
 const ATOMIC_UPGRADE_RETRY_BACKOFFS_MS = Object.freeze([100, 250, 500]);
 

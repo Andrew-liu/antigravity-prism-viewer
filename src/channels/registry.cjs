@@ -133,7 +133,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     label: 'Settings Panel & Locales',
     configKeys: [
       'language', 'performanceMode', 'ignoreReducedMotion', 'chatFont', 'chatFontCustom',
-      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'christmasModule', 'christmasCountdown', 'composerFrost', 'sidebarRunningEffect', 'sidebarRunningPalette',
+      'codeFont', 'codeFontCustom', 'telemetryQuotaMode', 'telemetryDensity', 'dashboardModule', 'composerFrost', 'sidebarRunningEffect', 'sidebarRunningPalette',
       'barColorLightToken', 'barColorLightCache', 'barColorLightContext', 'barColorLightQuota',
       'barColorDarkToken', 'barColorDarkCache', 'barColorDarkContext', 'barColorDarkQuota',
     ],
@@ -262,26 +262,19 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     cfgSig: (cfg) => (cfg?.dashboardModule === 'off' || cfg?.dashboardModule === false ? 'off' : 'on'),
   }),
   defineSpec({
-    id: 'christmas', channelNumber: 18, order: 180, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
-    label: 'Christmas Santa, Countdown & Composer Frost',
-    configKeys: ['christmasModule', 'christmasCountdown', 'composerFrost', 'language', 'motionLevel', 'performanceMode'],
-    files: ['src/runtime/christmas-santa.js', 'src/runtime/composer-frost.js'],
-    mountGlobal: '__agPrismChristmas',
+    id: 'composerFrost', channelNumber: 18, order: 180, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
+    label: 'Composer Frost Crystal Overlay',
+    configKeys: ['composerFrost', 'language', 'motionLevel', 'performanceMode'],
+    files: ['src/runtime/composer-frost.js'],
+    mountGlobal: '__agPrismComposerFrost',
     respectSkippedByLiveCfg: true,
-    budgetBytes: 48 * 1024,
+    budgetBytes: 16 * 1024,
     probeLines: [
-      'hasChristmas: Boolean(window.__agPrismChristmas || globalThis.__agPrismChristmas)',
-      "christmasCodeHash: String((window.__agPrismChristmas || globalThis.__agPrismChristmas)?.__prismCodeHash || '')",
+      'hasComposerFrost: Boolean(window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)',
+      "composerFrostCodeHash: String((window.__agPrismComposerFrost || globalThis.__agPrismComposerFrost)?.__prismCodeHash || '')",
     ],
-    defaultShouldEnable: (cfg) =>
-      (cfg?.christmasModule !== 'off' && cfg?.christmasModule !== false) ||
-      (cfg?.composerFrost !== 'off' && cfg?.composerFrost !== false),
-    cfgSig: (cfg) => {
-      const xm = cfg?.christmasModule === 'off' || cfg?.christmasModule === false ? 'off' : String(cfg?.christmasModule || 'on');
-      const cd = cfg?.christmasCountdown === 'off' || cfg?.christmasCountdown === false ? 'off' : 'on';
-      const fr = cfg?.composerFrost === 'off' || cfg?.composerFrost === false ? 'off' : 'on';
-      return xm === 'off' && fr === 'off' ? 'off' : `${xm}:${cd}:${fr}`;
-    },
+    defaultShouldEnable: (cfg) => cfg?.composerFrost !== 'off' && cfg?.composerFrost !== false,
+    cfgSig: (cfg) => (cfg?.composerFrost === 'off' || cfg?.composerFrost === false ? 'off' : 'on'),
   }),
   defineSpec({
     id: 'sidebarBeam', channelNumber: 19, order: 190, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
@@ -397,7 +390,7 @@ function createChannelRegistry({ builders, readConfig }) {
     bindEntry('effortSlider', builders.shouldEnableEffortSlider, builders.buildEffortSliderChannelExpression),
     bindEntry('workbenchEnhancer', builders.shouldEnableWorkbenchEnhancer, builders.buildWorkbenchEnhancerChannelExpression),
     bindEntry('dashboard', builders.shouldEnableDashboard, builders.buildDashboardChannelExpression),
-    bindEntry('christmas', builders.shouldEnableChristmas, builders.buildChristmasChannelExpression),
+    bindEntry('composerFrost', builders.shouldEnableComposerFrost, builders.buildComposerFrostChannelExpression),
     bindEntry('sidebarBeam', builders.shouldEnableSidebarBeam, builders.buildSidebarBeamChannelExpression),
   ]);
 

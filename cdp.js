@@ -35,7 +35,7 @@ const { createI18nChannelBuilders } = require('./src/channels/builders-i18n.cjs'
 const { createAddonChannelBuilders } = require('./src/channels/builders-addons.cjs');
 const { createRuntimeChannelBuilders } = require('./src/channels/builders-runtime.cjs');
 const { createDashboardChannelBuilder } = require('./src/channels/builders-dashboard.cjs');
-const { createChristmasChannelBuilder } = require('./src/channels/builders-christmas.cjs');
+const { createComposerFrostChannelBuilder } = require('./src/channels/builders-composer-frost.cjs');
 const { createSidebarBeamChannelBuilder } = require('./src/channels/builders-sidebar-beam.cjs');
 const { createChannelRegistry } = require('./src/channels/registry.cjs');
 
@@ -92,10 +92,10 @@ const i18nBuilders = createI18nChannelBuilders({
 const addonBuilders = createAddonChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const runtimeBuilders = createRuntimeChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const dashboardBuilders = createDashboardChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
-const christmasBuilders = createChristmasChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
+const composerFrostBuilders = createComposerFrostChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const sidebarBeamBuilders = createSidebarBeamChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const channelRegistry = createChannelRegistry({
-  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...christmasBuilders, ...sidebarBeamBuilders },
+  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...composerFrostBuilders, ...sidebarBeamBuilders },
   readConfig: configStore.readConfig,
 });
 
@@ -105,7 +105,7 @@ const {
   EFFORT_SLIDER_REMOVE_EXPRESSION: _dropEffortRemove,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION: _dropWorkbenchRemove,
   DASHBOARD_REMOVE_EXPRESSION: _dropDashboardRemove,
-  CHRISTMAS_REMOVE_EXPRESSION: _dropChristmasRemove,
+  COMPOSER_FROST_REMOVE_EXPRESSION: _dropComposerFrostRemove,
   SIDEBAR_BEAM_REMOVE_EXPRESSION: _dropSidebarBeamRemove,
   getChannelTeardownExpression: _dropGetChannelTeardown,
   ...publicTeardown
@@ -229,7 +229,7 @@ module.exports = {
   ...i18nBuilders,
   ...addonBuilders,
   ...dashboardBuilders,
-  ...christmasBuilders,
+  ...composerFrostBuilders,
   ...sidebarBeamBuilders,
   readWindowsPreferredUiLanguage: localeDialog.readWindowsPreferredUiLanguage,
   detectSystemUiLocale: localeDialog.detectSystemUiLocale,

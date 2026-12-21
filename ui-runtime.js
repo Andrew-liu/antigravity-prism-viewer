@@ -3,7 +3,7 @@
 if (typeof module === 'object' && module.exports) module.exports = factory;
 else root.__agCsUiMain = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (initialConfig) {
-const VERSION = '2.0.7';
+const VERSION = '2.0.8';
 const D = document, W = window, GT = globalThis, ST = setTimeout, CT = clearTimeout, O = Object, AF = Array.from, SJ = JSON.stringify, LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const LEGACY_API_VERSION = 3;
 const CODE_HASH = initialConfig?.codeHash || '';
@@ -75,7 +75,7 @@ const isElementLike = (n) => !!(n && (n.nodeType === 1 || (n.nodeType === undefi
 const safeParseJsonObj = (raw) => { if (!raw || typeof raw !== 'string') return null; try { const p = JSON.parse(raw); return p && typeof p === 'object' && !Array.isArray(p) ? p : null; } catch { return null; } };
 
 const BOOL_ALIAS_PAIRS = [['homeRipple', 'ripple'], ['composerRestyle', 'composer'], ['sidebarRestyle', 'sidebar']];
-const ONOFF_STR_KEYS = 'telemetryModule|effortSliderModule|effortMemory|omniModule|dashboardModule|christmasCountdown|composerFrost|autoUpdate|sidebarNavFold'.split('|');
+const ONOFF_STR_KEYS = 'telemetryModule|effortSliderModule|effortMemory|omniModule|dashboardModule|composerFrost|autoUpdate|sidebarNavFold'.split('|');
 const BAR_COLOR_DEFAULTS = O.freeze({
 barColorLightToken: '#2563EB', barColorLightCache: '#059669', barColorLightContext: '#7C3AED', barColorLightQuota: '#D97706',
 barColorDarkToken: '#60A5FA', barColorDarkCache: '#34D399', barColorDarkContext: '#A78BFA', barColorDarkQuota: '#FBBF24',
@@ -112,8 +112,7 @@ out.codeFont = pickOf(out.codeFont, 'default|jetbrains|cascadia|sfmono|custom', 
 for (const k of ['chatFontCustom', 'codeFontCustom']) out[k] = typeof out[k] === 'string' ? out[k].replace(/[\0\r\n]/g, '').slice(0, 160) : '';
 out.ambientIntensity = pickOf(String(out.ambientIntensity ?? '100'), '0|35|70|100', '100');
 out.darkAura = pickOf(out.darkAura, 'subtle|balanced|vivid', 'balanced');
-for (const k of ['omniModule', 'effortMemory', 'dashboardModule', 'christmasCountdown', 'composerFrost']) out[k] = out[k] === 'off' || out[k] === false ? 'off' : 'on';
-out.christmasModule = out.christmasModule === 'off' || out.christmasModule === false ? 'off' : out.christmasModule === 'no-snow' ? 'no-snow' : 'on';
+for (const k of ['omniModule', 'effortMemory', 'dashboardModule', 'composerFrost']) out[k] = out[k] === 'off' || out[k] === false ? 'off' : 'on';
 for (const [k, a, b] of [['lightPreset','alabaster','crystal'],['darkAuraStyle','neon','prism'],['scrollBottomMotion','instant','smooth'],['linkTarget','external','builtin'],['telemetryQuotaMode','both','compact']]) out[k] = out[k] === a ? a : b;
 const mig = (v) => { if (typeof v !== 'string') return ''; const t = v.trim(); if (!t) return ''; const low = t.toLowerCase().replace(/_/g, '-'); if (low === 'yue' || low.startsWith('yue-') || low === 'zh-yue' || low.includes('cantonese') || low === 'zh' || /^zh-(?:cn|hans|sg)(?:-|$)/.test(low)) return 'zh-CN'; if (/^zh-(?:tw|hk|mo|hant)(?:-|$)/.test(low)) return 'zh-TW'; return low === 'auto' ? 'auto' : 'en'; };
 const rawLang = (out.language && out.language !== 'auto' ? mig(out.language) : '') || (out.lang && out.lang !== 'auto' ? mig(out.lang) : '');
@@ -217,7 +216,7 @@ dirtyFlags.g = true;
 const any = (s) => s.split('|').some((k) => prevCfg[k] !== nextCfg[k] || O.hasOwn(patch, k));
 if (any('performanceMode')) dirtyFlags.t = dirtyFlags.c = dirtyFlags.r = true;
 if (any('palette|lightPreset|accentTone|ambientIntensity|darkAura|darkAuraStyle|cornerStyle|chatFont|chatFontCustom|codeFont|codeFontCustom|codeLigatures')) dirtyFlags.t = true;
-if (any('accentTone|composerRestyle|composerFrost|placeholderStyle|mascot|christmasModule|christmasCountdown|smoothCaret|telemetryModule|telemetryDensity|dashboardModule|motionLevel|ignoreReducedMotion|language|barColorLightToken|barColorLightCache|barColorLightContext|barColorLightQuota|barColorDarkToken|barColorDarkCache|barColorDarkContext|barColorDarkQuota')) dirtyFlags.c = true;
+if (any('accentTone|composerRestyle|composerFrost|placeholderStyle|mascot|smoothCaret|telemetryModule|telemetryDensity|dashboardModule|motionLevel|ignoreReducedMotion|language|barColorLightToken|barColorLightCache|barColorLightContext|barColorLightQuota|barColorDarkToken|barColorDarkCache|barColorDarkContext|barColorDarkQuota')) dirtyFlags.c = true;
 if (any('homeRipple|convRipple|motionLevel|ignoreReducedMotion|language')) dirtyFlags.r = true;
 if (any('sidebarRestyle|sidebarCompact|sidebarNavFold|sidebarRunningEffect|sidebarRunningPalette')) dirtyFlags.s = true;
 };
@@ -740,16 +739,16 @@ if (!isFn(h?.style?.setProperty) || !isFn(motionEngine?.springLinear)) return;
 safe(() => { const r = motionEngine.springLinear({ stiffness: 420, damping: 32, mass: 1 }), easing = typeof r === 'string' ? r : r?.easing; if (easing) { sp(h, '--ag-spring-sidebar-ease', easing); sp(h, '--ag-spring-sidebar-dur', `${Math.round((typeof r === 'object' && r?.durationMs) || 300)}ms`); } });
 };
 function syncAbsorbedModules(force = false) {
-const tel = getTel(), eff = W.__agPrismEffortSlider, dash = getDash(), xmas = W.__agPrismChristmas, frost = W.__agPrismComposerFrost, sbBeam = W.__agPrismSidebarBeam;
+const tel = getTel(), eff = W.__agPrismEffortSlider, dash = getDash(), frost = W.__agPrismComposerFrost, sbBeam = W.__agPrismSidebarBeam;
 const omni = W.__agPrismOmni, meta = W.__agPrismOmniServerMeta || null;
 const hiInst = W.__agPrismHostI18n;
 const motionLv = getMotionLevel(), hiMode = aoMode('hostLocalization'), curLang = getLang();
 const barColSig = [cfg.barColorLightToken, cfg.barColorLightCache, cfg.barColorLightContext, cfg.barColorLightQuota, cfg.barColorDarkToken, cfg.barColorDarkCache, cfg.barColorDarkContext, cfg.barColorDarkQuota].join(',');
-const key = [VERSION, curLang, motionLv, getTelemetryMode(), cfg.telemetryQuotaMode, cfg.telemetryDensity, barColSig, aoMode('effortSliderModule'), onOffMode('effortMemory'), hiMode, onOffMode('omniModule'), getLinkTarget(), onOffMode('dashboardModule'), cfg.christmasModule || 'on', onOffMode('christmasCountdown'), onOffMode('composerFrost'), cfg.sidebarRunningEffect || 'sweep', cfg.sidebarRunningPalette || 'gemini', meta?.baseUrl || '', +!!tel, +!!eff, +!!hiInst, +!!omni, +!!dash, +!!xmas, +!!frost, +!!sbBeam].join('|');
+const key = [VERSION, curLang, motionLv, getTelemetryMode(), cfg.telemetryQuotaMode, cfg.telemetryDensity, barColSig, aoMode('effortSliderModule'), onOffMode('effortMemory'), hiMode, onOffMode('omniModule'), getLinkTarget(), onOffMode('dashboardModule'), onOffMode('composerFrost'), cfg.sidebarRunningEffect || 'sweep', cfg.sidebarRunningPalette || 'gemini', meta?.baseUrl || '', +!!tel, +!!eff, +!!hiInst, +!!omni, +!!dash, +!!frost, +!!sbBeam].join('|');
 if (!force && key === lastAbsorbedSyncKey) return;
 lastAbsorbedSyncKey = key;
 safe(() => tel?.sync?.(cfg)); safe(() => eff?.sync?.(cfg)); safe(() => dash?.sync?.(cfg));
-safe(() => xmas?.sync?.(cfg));
+safe(() => { const lx = W.__agPrismChristmas || GT.__agPrismChristmas; if (lx) { lx.destroy?.(); delete W.__agPrismChristmas; delete GT.__agPrismChristmas; } rmAll('#ag-prism-christmas-css,.ag-santa-root,.ag-santa-snow-canvas'); });
 safe(() => frost?.sync?.(cfg));
 safe(() => sbBeam?.sync?.(cfg));
 safe(() => { if (hiMode === 'auto' && curLang !== 'zh-CN') { hiInst?.destroy?.(); ra(de(), 'data-ag-prism-host-i18n'); } else if (isFn(hiInst?.setMode)) hiInst.setMode(hiMode === 'on' ? 'on' : hiMode === 'off' ? 'off' : 'auto'); });
@@ -805,7 +804,8 @@ sidebar: cfg.sidebar, 'sidebar-compact': cfg.sidebarCompact ? 'on' : 'off', 'sb-
 };
 const clrA = (k) => { if (ha(html, k)) ra(html, k); };
 for (const [k, v] of O.entries(csA)) setAttrIfChanged(html, 'data-ag-cs-' + k, v);
-for (const [k, v] of [['', VERSION], ['-omni', onOffMode('omniModule')], ['-link-target', getLinkTarget()], ['-dashboard', onOffMode('dashboardModule')], ['-christmas', cfg.christmasModule || 'on']]) setAttrIfChanged(html, 'data-ag-prism' + k, v);
+for (const [k, v] of [['', VERSION], ['-omni', onOffMode('omniModule')], ['-link-target', getLinkTarget()], ['-dashboard', onOffMode('dashboardModule')]]) setAttrIfChanged(html, 'data-ag-prism' + k, v);
+clrA('data-ag-prism-christmas');
 if (cfg.sidebarRestyle === false) { clrA('data-ag-cs-sidebar-collapsed'); rmAll('.ag-cs-sidebar-glide-pill'); }
 if (isFn(i18nCore?.isCjkLanguage) ? i18nCore.isCjkLanguage(lang) : isZh()) setAttrIfChanged(html, 'data-ag-cs-cjk', '1');
 else clrA('data-ag-cs-cjk');

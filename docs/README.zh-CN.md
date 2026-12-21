@@ -81,13 +81,13 @@
     </td>
   </tr>
   <tr>
-    <th>桌面像素伙伴 &amp; 圣诞驯鹿雪橇（实拍动图）</th>
+    <th>桌面像素伙伴 &amp; 输入框冰霜（实拍动图）</th>
     <th>分区设置面板 &amp; 一键场景预设</th>
   </tr>
   <tr>
     <td>
-      <img src="../assets/screenshots/companions.webp" width="100%" alt="桌面像素伙伴与圣诞驯鹿雪橇实拍动图" />
-      <p>输入框屋顶实时呈现像素伙伴（4 主宠 + 3 迷你蟹，支持 7 层叠叠乐）、<strong>圣诞老人驯鹿雪橇 + 倒计时木牌 + 全屏飘雪</strong>与官方冰霜特效，空闲自动休眠至 0fps。</p>
+      <img src="../assets/screenshots/companions.webp" width="100%" alt="桌面像素伙伴与输入框冰霜实拍动图" />
+      <p>输入框屋顶实时呈现像素伙伴（4 主宠 + 3 迷你蟹，支持 7 层叠叠乐）与 0fps 静态官方冰霜特效，空闲自动休眠至 0fps。</p>
     </td>
     <td>
       <img src="../assets/screenshots/settings-panel.png" width="100%" alt="Antigravity Prism Viewer 分区设置面板实拍" />
@@ -103,7 +103,7 @@
 - **全屏光学用量统计大盘 &amp; 53 周热力图**：从底部四图标悬停卡一键进入全屏大盘，涵盖 **全局洞察 / 当前会话 / 每日与每周活动 / 模型用量 / 请求与缓存异常** 5 大视图；包含 5h/7d 共享配额池、5 格 KPI、5 维堆叠柱/折线趋势、模型均速/峰值 TPS 与 TTFT 诊断表、今日 24h 与近 7 天活动分布，以及 **53 周无缝活跃热力图**。
 - **请求记录与缓存异常诊断**：只读解析 Desktop 与 `agy` CLI 的 `conversations/*.db`（`{ readOnly: true }` + `PRAGMA query_only=ON`），支持无限滚动分页、搜索过滤，自动识别 `Cleared / Dropped / Missed / Compaction / Errors` 并支持报错脱敏一键复制。
 - **底部四图标状态条（明暗自适应）**：固定顺序 **Token → 缓存 → 上下文 → 5h 额度**；支持 `auto / full / compact / icons / minimal` 自适应密度、250ms 悬停详情卡（含 5h + 7d 共享额度池与当前会话上下文拆解），浅/深两套自定义配色随宿主日夜切换自动同步，无对比度错乱。
-- **思考流光、冰霜特效与圣诞像素雪橇**：内置思考中底部输入框动态流光边框、还原官方输入框冰霜雪脊特效、可独立开关的像素驯鹿拉雪橇 + 圣诞倒计时木牌 + 全屏飘雪（Channel 18）、推理等级晶柱滑块、代码行内 Diff、侧栏大文件检视、分区重构设置面板，以及简体中文 / 繁體中文 / English 三语界面。
+- **思考流光与输入框冰霜**：内置思考中底部输入框动态流光边框、0fps 静态官方输入框冰霜雪脊特效（Channel 18）、推理等级晶柱滑块、代码行内 Diff、侧栏大文件检视、分区重构设置面板，以及简体中文 / 繁體中文 / English 三语界面。
 - **300Hz 热路径性能优化**：零外部 npm 依赖、按需多通道注入、统一 DOM 事件总线与 WebGL2/OffscreenCanvas 减负，默认保留毛玻璃与丝滑 GPU 合成动画。
 - **`agy` CLI 状态栏**：终端底部实时展示 `Token | 缓存 | 上下文 | 5h &amp; 周额度`，支持简体中文 / 繁體中文 / English 三语。
 
