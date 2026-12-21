@@ -1804,3 +1804,61 @@ test('Scenario 12 (Issue #80 / v2.35.1 nested Orchestrator L3 inside L2): L2 nev
   assert.equal(l2Pos3.hasAttribute('data-ag-cs-model-submenu'), false);
   assert.equal(sharedL3.hasAttribute('data-ag-cs-orch-l3'), false);
 });
+
+test('slider-coexist zero-flash effort submenu hover shield blocks redundant Thinking effort flyout while preserving Orchestrator L2 and info tooltips', () => {
+  const env = createSimEnv();
+  const panel = env.makeEl('div', { attrs: { 'data-testid': 'model-selector-panel', role: 'menu' } });
+
+  const neonItem = env.makeEl('div', { attrs: { role: 'menuitem', 'data-ces-effort-group-item': '1' } });
+  const neonGroup = env.makeEl('span', { attrs: { 'data-testid': 'model-selector-effort-group' }, text: 'Gemini Neon' });
+  const neonInfoBtn = env.makeEl('button', { attrs: { 'aria-label': 'Model info', 'data-base-ui-tooltip-trigger': '' }, text: 'i' });
+  neonItem.appendChild(neonGroup);
+  neonItem.appendChild(neonInfoBtn);
+
+  const orchItem = env.makeEl('div', { attrs: { role: 'menuitem' } });
+  const orchInner = env.makeEl('span', { attrs: { 'data-testid': 'model-selector-orchestrator' }, text: 'Orchestrator' });
+  orchItem.appendChild(orchInner);
+
+  const plainItem = env.makeEl('div', { attrs: { role: 'menuitem' } });
+  const plainSpan = env.makeEl('span', { attrs: { 'data-testid': 'model-selector-item' }, text: 'Single Model' });
+  plainItem.appendChild(plainSpan);
+
+  panel.appendChild(neonItem);
+  panel.appendChild(orchItem);
+  panel.appendChild(plainItem);
+  env.body.appendChild(panel);
+
+  // Orchestrator L2 menu & row
+  const l2Menu = env.makeEl('div', { attrs: { role: 'menu', 'data-ag-cs-orch-l2': '1' } });
+  const l2Row = env.makeEl('div', { attrs: { role: 'menuitemradio', 'data-testid': 'orchestrator-picker-row', 'data-ces-orch-row': '1' }, text: 'Gemini Neon' });
+  l2Menu.appendChild(l2Row);
+  env.body.appendChild(l2Menu);
+
+  // When slider is NOT ready, never block hover
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(neonGroup, env.doc), false);
+
+  // Enable slider-ready
+  env.doc.documentElement.setAttribute('data-ces-slider-ready', '1');
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(neonGroup, env.doc), true, 'Effort-group row hover must be blocked so Thinking effort submenu never flashes');
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(neonItem, env.doc), true);
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(neonInfoBtn, env.doc), false, 'Info (i) tooltip trigger inside row must remain hoverable');
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(orchInner, env.doc), false, 'Orchestrator row hover must NOT be blocked so L2 picker opens');
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(plainSpan, env.doc), false, 'Non-effort single model row must NOT be blocked');
+  assert.equal(sliderCoexist.shouldBlockSubmenuHover(l2Row, env.doc), true, 'Orchestrator L2 row hover must be blocked so redundant L3 effort submenu never flashes');
+
+  // Zero-frame portal suppression catches Thinking effort submenus synchronously, never touching L2 or main panel
+  const effPortal = env.makeEl('div', { attrs: { 'data-base-ui-portal': '' } });
+  const effMenu = env.makeEl('div', { attrs: { role: 'menu' } });
+  for (const lvl of ['Low', 'Medium', 'High', 'Extra High']) {
+    effMenu.appendChild(env.makeEl('div', { attrs: { role: 'menuitemradio' }, text: lvl }));
+  }
+  effPortal.appendChild(effMenu);
+  env.body.appendChild(effPortal);
+
+  assert.equal(sliderCoexist.suppressEffortSubmenuPortal(effPortal, env.doc), true, 'Pure effort submenu portal must be suppressed at frame 0');
+  assert.equal(effPortal.getAttribute('data-ces-hide-panel'), '1');
+  assert.equal(effMenu.getAttribute('data-ces-hide-panel'), '1');
+  assert.equal(sliderCoexist.suppressEffortSubmenuPortal(l2Menu, env.doc), false, 'Orchestrator L2 menu must never be suppressed');
+  assert.equal(l2Menu.hasAttribute('data-ces-hide-panel'), false);
+  assert.equal(sliderCoexist.suppressEffortSubmenuPortal(panel, env.doc), false, 'Main model selector panel must never be suppressed');
+});
