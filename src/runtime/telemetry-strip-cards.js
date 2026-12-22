@@ -114,6 +114,7 @@
       cache: '缓存',
       context: '上下文',
       quota: '5h 额度',
+      quota7d: '7d 额度',
       tokenTitle: 'Token 与吞吐速率',
       cacheTitle: '缓存命中与子代理分摊',
       contextTitle: '上下文窗口构成',
@@ -150,6 +151,7 @@
       cache: '快取',
       context: '上下文',
       quota: '5h 額度',
+      quota7d: '7d 額度',
       tokenTitle: 'Token 與吞吐速率',
       cacheTitle: '快取命中與子代理分攤',
       contextTitle: '上下文視窗構成',
@@ -186,6 +188,7 @@
       cache: 'Cache',
       context: 'Context',
       quota: '5h Quota',
+      quota7d: '7d Quota',
       tokenTitle: 'Tokens & Throughput',
       cacheTitle: 'Cache Hit & Subagent Split',
       contextTitle: 'Context Window Breakdown',
@@ -479,9 +482,10 @@
       const title = el(doc, 'span', 'ag-card-title');
       title.appendChild(svgIcon(doc, 'quota'));
       title.appendChild(el(doc, 'span', '', L.quotaTitle));
-      const rem5 = Number.isFinite(state.fiveHourRemaining) ? state.fiveHourRemaining : null;
-      const tone = rem5 == null ? '' : rem5 <= 0.15 ? 'err' : rem5 <= 0.35 ? 'warn' : 'ok';
-      const badge = el(doc, 'span', 'ag-card-badge', rem5 == null ? '—' : rem5 <= 0.15 ? L.low : rem5 <= 0.35 ? L.tight : L.healthy);
+      const activeQ = resolveDisplayedQuota(state, L);
+      const remCur = Number.isFinite(activeQ.rem) ? activeQ.rem : null;
+      const tone = remCur == null ? '' : remCur <= 0.15 ? 'err' : remCur <= 0.35 ? 'warn' : 'ok';
+      const badge = el(doc, 'span', 'ag-card-badge', remCur == null ? '—' : remCur <= 0.15 ? L.low : remCur <= 0.35 ? L.tight : L.healthy);
       if (tone) badge.setAttribute('data-tone', tone);
       hd.appendChild(title);
       hd.appendChild(badge);
@@ -503,10 +507,20 @@
         card.appendChild(tabs);
       }
 
-      const addQuotaBar = (lbl, rem, resetMs) => {
-        const row = el(doc, 'div', 'ag-q-row');
+      const addQuotaBar = (winKey, lbl, rem, resetMs) => {
+        const row = el(doc, 'button', 'ag-q-row');
+        row.type = 'button';
+        row.setAttribute('data-quota-win', winKey);
+        row.setAttribute('aria-pressed', String(activeQ.window === winKey));
+        row.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          actions.selectQuotaWindow?.(winKey);
+        });
         const meta = el(doc, 'div', 'ag-q-meta');
-        meta.appendChild(el(doc, 'span', 'ag-kv-k', lbl));
+        const lblWrap = el(doc, 'span', 'ag-q-lbl');
+        lblWrap.appendChild(el(doc, 'span', 'ag-q-dot'));
+        lblWrap.appendChild(el(doc, 'span', 'ag-kv-k', lbl));
+        meta.appendChild(lblWrap);
         const pctVal = rem == null ? '—' : `${Math.round(rem * 100)}%`;
         const etaStr = resetMs > 0 ? ` · ${fmtEta(resetMs, L.resetting)}` : '';
         meta.appendChild(el(doc, 'span', 'ag-kv-v', `${pctVal}${etaStr}`));
@@ -520,9 +534,9 @@
         card.appendChild(row);
       };
 
-      addQuotaBar(L.fiveHour, state.fiveHourRemaining, state.fiveHourResetMs);
+      addQuotaBar('5h', L.fiveHour, state.fiveHourRemaining, state.fiveHourResetMs);
       if (state.weeklyRemaining != null) {
-        addQuotaBar(L.weekly, state.weeklyRemaining, state.weeklyResetMs);
+        addQuotaBar('7d', L.weekly, state.weeklyRemaining, state.weeklyResetMs);
       }
 
       const foot = el(doc, 'div', 'ag-card-actions');
@@ -662,8 +676,39 @@
     return base;
   }
 
+  const QUOTA_WIN_STORAGE_KEY = 'ag-prism:quotaWindow.v1';
+
+  function readSavedQuotaWindow(win) {
+    try {
+      const v = win?.localStorage?.getItem?.(QUOTA_WIN_STORAGE_KEY);
+      return v === '7d' ? '7d' : '5h';
+    } catch {
+      return '5h';
+    }
+  }
+
+  function saveQuotaWindow(win, winKey) {
+    const clean = winKey === '7d' ? '7d' : '5h';
+    try { win?.localStorage?.setItem?.(QUOTA_WIN_STORAGE_KEY, clean); } catch {}
+    return clean;
+  }
+
+  function resolveDisplayedQuota(state, L) {
+    const pref = state?.activeQuotaWindow === '7d' ? '7d' : '5h';
+    if (pref === '7d' && Number.isFinite(state?.weeklyRemaining)) {
+      return { window: '7d', rem: state.weeklyRemaining, resetMs: state.weeklyResetMs || 0, label: L?.quota7d || '7d' };
+    }
+    return {
+      window: '5h',
+      rem: Number.isFinite(state?.fiveHourRemaining) ? state.fiveHourRemaining : null,
+      resetMs: state?.fiveHourResetMs || 0,
+      label: L?.quota || '5h',
+    };
+  }
+
   return {
     ITEMS,
+    QUOTA_WIN_STORAGE_KEY,
     resolveLabels,
     svgIcon,
     fmtTok,
@@ -674,5 +719,8 @@
     resetSessionState,
     applyMetricsPayload,
     computeSafeCardHorizontalBounds,
+    readSavedQuotaWindow,
+    saveQuotaWindow,
+    resolveDisplayedQuota,
   };
 });
