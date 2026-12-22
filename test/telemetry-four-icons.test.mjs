@@ -105,6 +105,9 @@ function makeMiniEl(tag, doc) {
             hit = m && c.getAttribute('data-ag-cs-row') === m[1];
           } else if (sel.startsWith('[data-ag-cs-group="modules"]')) {
             hit = c.className.includes('ag-cs-settings-card');
+          } else if (sel.startsWith('[data-quota-win="')) {
+            const m = /data-quota-win="([^"]+)"/.exec(sel);
+            hit = m && c.getAttribute('data-quota-win') === m[1];
           } else if (sel.startsWith('.')) {
             hit = c.className.split(/\s+/).includes(sel.slice(1));
           }
@@ -389,4 +392,116 @@ test('telemetry-strip tracks active conversationId across switches and drops sta
   assert.equal(inst.getDebugState().usedTokens, 19800, 'Stale CID_A response must NEVER overwrite CID_B');
 
   inst.destroy();
+});
+
+test('quota popup lets user click 5h or 7d card to switch bottom quota pill and persists selection', () => {
+  const doc = { hidden: false };
+  const html = makeMiniEl('html', doc);
+  const head = makeMiniEl('head', doc);
+  const body = makeMiniEl('body', doc);
+  const footer = makeMiniEl('div', doc);
+  footer.className = 'agy-composer-footer';
+  const modelBtn = makeMiniEl('button', doc);
+  modelBtn.setAttribute('data-testid', 'model-selector-trigger');
+  footer.appendChild(modelBtn);
+  body.appendChild(footer);
+  html.appendChild(head);
+  html.appendChild(body);
+  html.setAttribute('data-ag-cs-theme', 'dark');
+
+  doc.documentElement = html;
+  doc.head = head;
+  doc.body = body;
+  doc.createElement = (t) => makeMiniEl(t, doc);
+  doc.createElementNS = (_ns, t) => makeMiniEl(t, doc);
+  doc.querySelector = (s) => (s.includes('model-selector-trigger') ? modelBtn : null);
+  doc.querySelectorAll = () => [];
+  doc.getElementById = () => null;
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+
+  const store = new Map();
+  const win = {
+    document: doc,
+    navigator: { language: 'zh-CN' },
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    },
+  };
+
+  const inst = stripMod.createTelemetryStrip({
+    win,
+    doc,
+    cssMod,
+    cardsMod,
+    autoPoll: false,
+    initialConfig: { telemetryModule: 'on', language: 'zh-CN' },
+  });
+
+  const now = Date.now();
+  const sampleGroups = [
+    {
+      id: 'gemini',
+      name: 'Gemini Models',
+      windows: {
+        '5h': { remaining: 0.94, resetAt: now + 2 * 3600_000 + 5 * 60_000 },
+        weekly: { remaining: 0.14, resetAt: now + 4 * 86400_000 + 15 * 3600_000 },
+      },
+    },
+  ];
+  inst.ingestMetrics({ groups: sampleGroups });
+
+  const host = footer.children.find((c) => c.id === 'ag-prism-pulse-bar');
+  const quotaPill = host.shadowRoot.querySelectorAll('.ag-pill[data-pill]').find((p) => p.getAttribute('data-pill') === 'quota');
+  assert.equal(quotaPill.querySelector('.ag-pill-val').textContent, '94%', 'default bottom quota pill must show 5h');
+  assert.equal(quotaPill.getAttribute('data-quota-win'), '5h');
+  assert.equal(quotaPill.getAttribute('data-warn'), '0');
+
+  // Open quota card and click 7d card
+  inst.openCard('quota', true);
+  const portal = body.children.find((c) => c.id === 'ag-prism-pulse-card-portal');
+  const row5h = portal.shadowRoot.querySelector('[data-quota-win="5h"]');
+  const row7d = portal.shadowRoot.querySelector('[data-quota-win="7d"]');
+  assert.equal(row5h.getAttribute('aria-pressed'), 'true');
+  assert.equal(row7d.getAttribute('aria-pressed'), 'false');
+
+  row7d.dispatch('click');
+  assert.equal(inst.getDebugState().activeQuotaWindow, '7d');
+  assert.equal(store.get(cardsMod.QUOTA_WIN_STORAGE_KEY), '7d');
+  assert.equal(quotaPill.querySelector('.ag-pill-val').textContent, '14%', 'clicking 7d card must immediately switch bottom pill to 7d quota');
+  assert.equal(quotaPill.getAttribute('data-quota-win'), '7d');
+  assert.equal(quotaPill.getAttribute('data-warn'), '2', 'warn level must track selected 7d quota (14% -> err)');
+  const row7dAfter = portal.shadowRoot.querySelector('[data-quota-win="7d"]');
+  const badgeAfter = portal.shadowRoot.querySelector('.ag-card-badge');
+  assert.equal(row7dAfter.getAttribute('aria-pressed'), 'true');
+  assert.equal(badgeAfter.getAttribute('data-tone'), 'err');
+
+  // Click back to 5h
+  portal.shadowRoot.querySelector('[data-quota-win="5h"]').dispatch('click');
+  assert.equal(inst.getDebugState().activeQuotaWindow, '5h');
+  assert.equal(quotaPill.querySelector('.ag-pill-val').textContent, '94%');
+  assert.equal(quotaPill.getAttribute('data-quota-win'), '5h');
+  assert.equal(quotaPill.getAttribute('data-warn'), '0');
+
+  // Persisted 7d preference restores on fresh mount, and falls back to 5h when weekly is missing
+  store.set(cardsMod.QUOTA_WIN_STORAGE_KEY, '7d');
+  inst.destroy();
+  const inst2 = stripMod.createTelemetryStrip({
+    win,
+    doc,
+    cssMod,
+    cardsMod,
+    autoPoll: false,
+    initialConfig: { telemetryModule: 'on', language: 'zh-CN' },
+  });
+  assert.equal(inst2.getDebugState().activeQuotaWindow, '7d');
+  inst2.ingestMetrics({
+    groups: [{ id: 'only5h', name: 'Only 5h', windows: { '5h': { remaining: 0.66, resetAt: now + 3600_000 } } }],
+  });
+  const host2 = footer.children.find((c) => c.id === 'ag-prism-pulse-bar');
+  const qPill2 = host2.shadowRoot.querySelectorAll('.ag-pill[data-pill]').find((p) => p.getAttribute('data-pill') === 'quota');
+  assert.equal(qPill2.querySelector('.ag-pill-val').textContent, '66%', 'must fall back to 5h when weekly window is absent');
+  assert.equal(qPill2.getAttribute('data-quota-win'), '5h');
+  inst2.destroy();
 });

@@ -24,32 +24,17 @@
   const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
   const COLOR_CFG_MAP = Object.freeze({
-    light: Object.freeze({
-      token: 'barColorLightToken',
-      cache: 'barColorLightCache',
-      context: 'barColorLightContext',
-      quota: 'barColorLightQuota',
-    }),
-    dark: Object.freeze({
-      token: 'barColorDarkToken',
-      cache: 'barColorDarkCache',
-      context: 'barColorDarkContext',
-      quota: 'barColorDarkQuota',
-    }),
+    light: Object.freeze({ token: 'barColorLightToken', cache: 'barColorLightCache', context: 'barColorLightContext', quota: 'barColorLightQuota' }),
+    dark: Object.freeze({ token: 'barColorDarkToken', cache: 'barColorDarkCache', context: 'barColorDarkContext', quota: 'barColorDarkQuota' }),
   });
-
-  function normHex(val, fallback) {
-    if (typeof val === 'string' && HEX_RE.test(val.trim())) return val.trim().toUpperCase();
-    return fallback;
-  }
 
   function extractColorsFromCfg(cfg, defaults) {
     const out = { light: { ...defaults.light }, dark: { ...defaults.dark } };
     if (!cfg || typeof cfg !== 'object') return out;
-    for (const mode of ['light', 'dark']) {
-      for (const item of ['token', 'cache', 'context', 'quota']) {
-        const key = COLOR_CFG_MAP[mode][item];
-        if (cfg[key]) out[mode][item] = normHex(cfg[key], out[mode][item]);
+    for (const m of ['light', 'dark']) {
+      for (const k of ['token', 'cache', 'context', 'quota']) {
+        const v = cfg[COLOR_CFG_MAP[m][k]];
+        if (typeof v === 'string' && HEX_RE.test(v.trim())) out[m][k] = v.trim().toUpperCase();
       }
     }
     return out;
@@ -117,6 +102,7 @@
       categories: [],
       quotaGroups: [],
       activeQuotaGroupId: '',
+      activeQuotaWindow: cardsMod?.readSavedQuotaWindow?.(W) || '5h',
       fiveHourRemaining: null,
       fiveHourResetMs: 0,
       weeklyRemaining: null,
@@ -239,7 +225,12 @@
         state.activeQuotaGroupId = gid;
         applyQuotaFromActiveGroup();
         renderPillTexts();
-        if (activeCard === 'quota') openCard('quota', pinnedCard);
+        if (activeCard === 'quota') openCard('quota', pinnedCard, true);
+      },
+      selectQuotaWindow: (winKey) => {
+        state.activeQuotaWindow = cardsMod?.saveQuotaWindow?.(W, winKey) || (winKey === '7d' ? '7d' : '5h');
+        renderPillTexts();
+        if (activeCard === 'quota') openCard('quota', pinnedCard, true);
       },
       updateColor: (mode, item, hex) => {
         const key = COLOR_CFG_MAP[mode]?.[item];
@@ -251,16 +242,8 @@
       },
       applyColorPreset: (preset) => {
         if (!preset?.light || !preset?.dark) return;
-        const patch = {
-          barColorLightToken: preset.light.token,
-          barColorLightCache: preset.light.cache,
-          barColorLightContext: preset.light.context,
-          barColorLightQuota: preset.light.quota,
-          barColorDarkToken: preset.dark.token,
-          barColorDarkCache: preset.dark.cache,
-          barColorDarkContext: preset.dark.context,
-          barColorDarkQuota: preset.dark.quota,
-        };
+        const patch = {};
+        for (const m of ['light', 'dark']) for (const k of ['token', 'cache', 'context', 'quota']) patch[COLOR_CFG_MAP[m][k]] = preset[m][k];
         persistConfigPatch(patch);
         applyThemeAndColors();
         if (activeCard === 'colors') openCard('colors', true);
@@ -375,15 +358,15 @@
         pills.context.setAttribute('data-warn', pct >= 85 ? '2' : pct >= 72 ? '1' : '0');
       }
 
-      // 4. 5h Quota
+      // 4. Quota (5h or 7d selectable)
       if (pills.quota) {
         const valEl = pills.quota.querySelector('.ag-pill-val');
         const subEl = pills.quota.querySelector('.ag-pill-sub');
-        const rem = state.fiveHourRemaining;
-        const pctTxt = rem != null ? `${Math.round(rem * 100)}%` : '—';
-        if (valEl) valEl.textContent = pctTxt;
-        if (subEl) subEl.textContent = state.fiveHourResetMs > 0 ? cardsMod.fmtEta(state.fiveHourResetMs, L.resetting) : L.quota;
-        pills.quota.setAttribute('data-warn', rem != null && rem <= 0.15 ? '2' : rem != null && rem <= 0.35 ? '1' : '0');
+        const q = cardsMod?.resolveDisplayedQuota?.(state, L) || { window: '5h', rem: state.fiveHourRemaining, resetMs: state.fiveHourResetMs, label: L.quota };
+        if (valEl) valEl.textContent = q.rem != null ? `${Math.round(q.rem * 100)}%` : '—';
+        if (subEl) subEl.textContent = q.resetMs > 0 ? cardsMod.fmtEta(q.resetMs, L.resetting) : q.label;
+        pills.quota.setAttribute('data-quota-win', q.window);
+        pills.quota.setAttribute('data-warn', q.rem != null && q.rem <= 0.15 ? '2' : q.rem != null && q.rem <= 0.35 ? '1' : '0');
       }
     };
 
@@ -417,7 +400,7 @@
       }
       renderPillTexts();
       if (activeCard && activeCard !== 'colors') {
-        const sig = `${activeCard}|${state.activeConvId}|${state.tps}|${state.latestTps}|${state.ttftSec}|${state.totalTokens}|${state.cacheHitPct}|${state.cacheReadTokens}|${state.usedTokens}|${state.maxTokens}|${state.fiveHourRemaining}|${state.weeklyRemaining}|${state.activeQuotaGroupId}`;
+        const sig = `${activeCard}|${state.activeConvId}|${state.tps}|${state.latestTps}|${state.ttftSec}|${state.totalTokens}|${state.cacheHitPct}|${state.cacheReadTokens}|${state.usedTokens}|${state.maxTokens}|${state.fiveHourRemaining}|${state.weeklyRemaining}|${state.activeQuotaGroupId}|${state.activeQuotaWindow}`;
         if (sig !== lastCardSig) {
           lastCardSig = sig;
           openCard(activeCard, pinnedCard, true);
@@ -753,6 +736,7 @@
           usedTokens: state.usedTokens,
           activeCard,
           pinnedCard,
+          activeQuotaWindow: state.activeQuotaWindow,
           colors: { light: { ...colors.light }, dark: { ...colors.dark } },
           pillOrder: this.getPillOrder(),
         };
