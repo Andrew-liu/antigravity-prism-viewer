@@ -55,11 +55,9 @@ const CORE_CDP_EXPORTS = [
   'computeBundleSourceHash', 'computeBundleConfigHash',
   'getBundleCacheStats', 'resetBundleCacheStats', 'flushPendingBundleCache',
   'buildOmniClientExpression',
-  'shouldEnableHostI18n', 'readWindowsPreferredUiLanguage', 'detectSystemUiLocale',
+  'readWindowsPreferredUiLanguage', 'detectSystemUiLocale',
   'resolveSystemLangNode', '_setWindowsUiLocaleReaderForTest',
-  'buildHostI18nExpression', 'buildRelaunchDialogCopy', 'HOST_I18N_REMOVE_EXPRESSION',
-  'shouldEnableSwarmI18n', 'buildSwarmI18nExpression', 'SWARM_I18N_REMOVE_EXPRESSION',
-  'ISOLATED_HOST_I18N_PAUSE_EXPRESSION', 'ISOLATED_HOST_I18N_RESUME_EXPRESSION',
+  'buildRelaunchDialogCopy',
   'buildInlineDiffInjectExpression', 'INLINE_DIFF_REMOVE_EXPRESSION',
   'DEFERRED_ROOT_MODULES',
   'buildSettingsChannelExpression', 'SETTINGS_REMOVE_EXPRESSION',
@@ -170,8 +168,6 @@ test('CONFIG_SCHEMA is the single source of truth for DEFAULT_CONFIG, VALIDATORS
 test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels with valid metadata and gating', () => {
   const expectedIds = [
     'omni',
-    'hostI18n',
-    'swarmI18n',
     'inlineDiff',
     'settings',
     'mascot',
@@ -239,7 +235,6 @@ test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels 
   const gatedOffCfg = {
     ...cdp.DEFAULT_CONFIG,
     omniModule: 'off',
-    hostLocalization: 'off',
     mascot: 'off',
     telemetryModule: 'off',
     effortSliderModule: 'off',
@@ -250,8 +245,6 @@ test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels 
     dashboardModule: 'off',
   };
   assert.equal(cdp.findChannel('omni').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('swarmI18n').shouldEnable(gatedOffCfg), false);
-  assert.equal(cdp.findChannel('swarmI18n').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('mascot').shouldEnable(gatedOffCfg), false);
   assert.equal(cdp.findChannel('mascot').build(gatedOffCfg), '');
   assert.equal(cdp.findChannel('telemetry').shouldEnable(gatedOffCfg), false);
@@ -265,7 +258,7 @@ test('CHANNEL_REGISTRY contract covers all 10 active delayed/on-demand channels 
 
   const offReport = cdp.getChannelBudgetReport(gatedOffCfg, { noDiskCache: true });
   assert.equal(offReport.ok, true);
-  for (const id of ['omni', 'swarmI18n', 'mascot', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
+  for (const id of ['omni', 'mascot', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
     const row = offReport.channels.find((c) => c.id === id);
     assert.equal(row.enabled, false);
     assert.equal(row.bytes, 0);

@@ -96,7 +96,6 @@ test('Law 4+: Declarative CHANNEL_REGISTRY multi-channel payloads stay within pe
   const allEnabledCfg = {
     ...cdp.DEFAULT_CONFIG,
     omniModule: 'on',
-    hostLocalization: 'on',
     mascot: 'crab',
     telemetryModule: 'auto',
     effortSliderModule: 'on',
@@ -139,15 +138,8 @@ test('Law 4+: Declarative CHANNEL_REGISTRY multi-channel payloads stay within pe
     assert.equal(row.enabled, false);
     assert.equal(row.bytes, 0);
   }
-  const zhI18nCfg = { ...allEnabledCfg, language: 'zh-CN', hostLocalization: 'on' };
-  for (const id of ['hostI18n', 'swarmI18n']) {
-    const ch = cdp.findChannel(id);
-    assert.ok(ch, `Channel ${id} must be registered`);
-    assert.equal(ch.shouldEnable(zhI18nCfg), true, `${id} shouldEnable must be true for zh-CN`);
-    const expr = ch.build(zhI18nCfg, { noDiskCache: true });
-    const bytes = Buffer.byteLength(expr, 'utf8');
-    assert.ok(bytes > 0 && bytes <= ch.budgetBytes, `Channel ${id}[zh-CN] payload ${bytes} B exceeds budgetBytes ${ch.budgetBytes} B`);
-    lines.push(`${id}[zh-CN]=${bytes}B/${ch.budgetBytes}B`);
+  for (const retiredId of ['hostI18n', 'swarmI18n']) {
+    assert.equal(cdp.findChannel(retiredId), null, `Retired channel ${retiredId} must not be registered (ADR-009)`);
   }
 
   console.log(`[bundle-budget] Channels (${report.channels.length}): ${lines.join(', ')}`);

@@ -12,8 +12,6 @@ import { readSafeInlineDiff } from '../src/daemon/inline-diff-service.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
-const hostI18n = require(path.join(ROOT, 'vendor', 'host-i18n', 'host-i18n-runtime.js'));
-const hostDict = require(path.join(ROOT, 'vendor', 'host-i18n', 'zh-CN.json'));
 const inlineDiff = require(path.join(ROOT, 'vendor', 'inline-diff', 'inline-diff-client.js'));
 const cdp = require(path.join(ROOT, 'cdp.js'));
 
@@ -237,81 +235,6 @@ function createDiffClientMiniDom(lang = 'zh-CN') {
   };
   return { win, doc, body, makeNode };
 }
-
-test('W5-1 (Issue #112): host-i18n skips all Monaco/Diff/Code viewer containers 100% while translating normal nav buttons', () => {
-  const env = createI18nMiniEnv();
-  const codeWords = ['System', 'Edit', 'Delete', 'View', 'Run'];
-
-  // Confirm all test words really exist in zh-CN exact dictionary (so skipping proves boundary protection)
-  for (const w of codeWords) {
-    assert.ok(hostDict.exact[w] && hostDict.exact[w] !== w, `Expected "${w}" to have a zh-CN translation`);
-  }
-
-  const protectedContainers = [
-    ...['monaco-diff-editor', 'monaco-editor', 'diffOverview', 'view-lines', 'cdr', 'line-insert', 'line-delete',
-      'ag-cs-inline-diff-box', 'ag-cs-inline-diff-card', 'sidebar-diff-editor_a1b2', 'custom-diff-view-wrapper',
-      'code-diff-line-item', 'diff-hunk-section', 'cm-editor', 'shiki-themes', 'hljs-keyword'].map((className) => env.makeEl('div', { className })),
-    ...['diff-editor', 'diff-view', 'diff-viewer', 'diff-line', 'diff-content', 'diff-panel',
-      'review-diff-pane', 'code-viewer-panel', 'file-viewer-root'].map((tid) => env.makeEl('div', { attrs: { 'data-testid': tid } })),
-    env.makeEl('div', { attrs: { 'data-ag-cs-inline-diff': '1' } }),
-  ];
-
-  const protectedSpans = [];
-  for (const box of protectedContainers) {
-    for (const w of codeWords) {
-      const sp = env.makeEl('span', { text: w });
-      box.append(sp);
-      protectedSpans.push({ box, sp, orig: w });
-    }
-    // Even an interactive button nested inside a diff viewer must remain untouched
-    const innerBtn = env.makeEl('button', { text: 'System' });
-    box.append(innerBtn);
-    protectedSpans.push({ box, sp: innerBtn, orig: 'System' });
-    env.body.append(box);
-  }
-
-  // Normal host navigation buttons outside diff containers must still be translated
-  const nav = env.makeEl('nav');
-  const navBtns = codeWords.map((w) => {
-    const b = env.makeEl('button', { text: w });
-    nav.append(b);
-    return { b, orig: w };
-  });
-  env.body.append(nav);
-
-  const inst = hostI18n.mountHostI18n({
-    root: env.win,
-    doc: env.doc,
-    mode: 'on',
-    dict: hostDict,
-    rafFn: (fn) => { fn(16); return 1; },
-    cancelRafFn() {},
-    setTimeoutFn: (fn) => { fn(); return 1; },
-    clearTimeoutFn() {},
-  });
-
-  try {
-    inst.scan();
-    for (const { box, sp, orig } of protectedSpans) {
-      assert.equal(
-        hostI18n.isIgnoredBoundary(sp),
-        true,
-        `Node inside ${box.className || box.getAttribute('data-testid') || 'diff-attr'} must be ignored`
-      );
-      assert.equal(
-        sp.textContent,
-        orig,
-        `Issue #112 regression: "${orig}" inside ${box.className || box.getAttribute('data-testid')} must NEVER be translated (got "${sp.textContent}")`
-      );
-    }
-    for (const { b, orig } of navBtns) {
-      assert.equal(hostI18n.isIgnoredBoundary(b), false, `Normal nav button "${orig}" must not be blocked`);
-      assert.equal(b.textContent, hostDict.exact[orig], `Normal nav button "${orig}" must translate to "${hostDict.exact[orig]}"`);
-    }
-  } finally {
-    inst.destroy();
-  }
-});
 
 test('W5-2: v2.35.2 React Fiber patch extraction (CortexStepGeneric edit_file/write_file, TargetContent/ReplacementContent, oldString/newString, unifiedDiff, multi-chunk & LCS) + glow-minimal card & inline expand-all', async () => {
   const { win, doc, body, makeNode } = createDiffClientMiniDom('zh-CN');
@@ -748,7 +671,6 @@ test('W5-4: 0 innerHTML, 0 :has(), pure ASCII CSS, 8-locale 0-CJK leak, 0 BOM/CR
   const targetFiles = [
     'src/daemon/inline-diff-service.mjs',
     'vendor/inline-diff/inline-diff-client.js',
-    'vendor/host-i18n/host-i18n-runtime.js',
   ];
   for (const rel of targetFiles) {
     const buf = fs.readFileSync(path.join(ROOT, rel));

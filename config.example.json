@@ -51,7 +51,6 @@
   "darkAura": "balanced",
   "omniModule": "on",
   "linkTarget": "builtin",
-  "hostLocalization": "auto",
   "autoUpdate": "off",
   "pollIntervalMs": 2500
 }

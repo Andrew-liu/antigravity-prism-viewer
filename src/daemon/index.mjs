@@ -71,7 +71,6 @@ import {
   resolveTrustedBroadcastContextId,
 } from './rpc-dispatcher.mjs';
 import { DaemonLoop } from './daemon-loop.mjs';
-import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import { PrismDaemonCompatBase } from './daemon-compat-props.mjs';
 
 const require = createRequire(import.meta.url);
@@ -149,18 +148,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
       redact: (t) => this._redactSensitiveText(t),
       isOmniEnabled: () => this._isOmniEnabled(),
       isDashboardEnabled: () => this._isDashboardEnabled(),
-      isSwarmTargetInfo: (info) => this._isSwarmTargetInfo(info),
-      hasSwarmSession: (tid) => this.channelOrchestrator.swarmManager.swarmSessions.has(tid),
-      onSwarmTargetEvent: (info) => this.channelOrchestrator.swarmManager.handleSwarmTargetEvent(info),
-      onSwarmCloseAllLocal: () => this.channelOrchestrator.swarmManager.cleanupAllSwarmSessionsLocal(),
-      onSwarmCleanupLocal: (tid) => this.channelOrchestrator.swarmManager.cleanupSwarmSessionLocal(tid),
-      onSwarmCleanupBySessionId: (sid) => this.channelOrchestrator.swarmManager.cleanupSwarmBySessionId(sid),
-      onScanExistingSwarmTargets: (bs) => this.channelOrchestrator.swarmManager.scanExistingSwarmTargets(bs),
-      onDetachAllSwarmSessions: (c) => this.channelOrchestrator.swarmManager.detachAllSwarmSessions(c),
-      onInjectSwarmIntoSubFrame: (e, f, c) => this.channelOrchestrator.swarmManager.injectSwarmIntoSubFrame(e, f, c),
-      onCleanupSwarmSubFrames: (e, c) => this.channelOrchestrator.swarmManager.cleanupSwarmSubFrames(e, c),
-      onSyncIsolatedHostI18n: (e, p, o) => this.channelOrchestrator.swarmManager.syncIsolatedHostI18n(e, p, o),
-      onForceMainWorldHostI18nOffRescan: (e) => this.channelOrchestrator.swarmManager.forceMainWorldHostI18nOffRescan(e),
       onBindingCall: (e, p) => this.handleBindingCall(e, p),
       onApplyEntry: (e) => this.applyToEntry(e),
       onVerifyAndHealEntry: (e, f) => this.verifyAndHealEntry(e, f),
@@ -320,7 +307,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
   _getChannelCacheOpts(defer = true) { return this._s().channelOrchestrator.getChannelCacheOpts(defer); }
   _hasMascotClientFile() { return this._s().channelOrchestrator.hasChannelFile('mascot'); }
   _isOmniEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('omni', cfg); }
-  _isHostI18nEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('hostI18n', cfg); }
   _isInlineDiffEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('inlineDiff', cfg); }
   _isMascotEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('mascot', cfg); }
   _isDashboardEnabled(cfg) { return this._s().channelOrchestrator.isChannelEnabled('dashboard', cfg); }
@@ -345,24 +331,6 @@ export class PrismDaemon extends PrismDaemonCompatBase {
   verifyAndHealEntry(entry, force = false) { return this._s().channelOrchestrator.verifyAndHealEntry(entry, force); }
   _verifyAndHealEntryUnlocked(entry, force = false) { return this._s().channelOrchestrator.verifyAndHealEntryUnlocked(entry, force); }
   ensureOmniServer() { return this._s().channelOrchestrator.services.ensureOmniServer(); }
-
-  _isSwarmI18nEnabled(cfg) { return this._s().channelOrchestrator.swarmManager.isSwarmI18nEnabled(cfg); }
-  _isSwarmTargetInfo(info) { return this._s().channelOrchestrator.swarmManager.isSwarmTargetInfo(info); }
-  _ensureSwarmI18nExpr(cfg) { return this._s().channelOrchestrator.swarmManager.ensureSwarmI18nExpr(cfg); }
-  _attachSwarmTarget(info, cfg) { return this._s().channelOrchestrator.swarmManager.attachSwarmTarget(info, cfg); }
-  _detachSwarmSession(tid, clean) { return this._s().channelOrchestrator.swarmManager.detachSwarmSession(tid, clean); }
-  _detachAllSwarmSessions(clean) { return this._s().channelOrchestrator.swarmManager.detachAllSwarmSessions(clean); }
-  _handleSwarmTargetEvent(info) { return this._s().channelOrchestrator.swarmManager.handleSwarmTargetEvent(info); }
-  _scanExistingSwarmTargets(bs) { return this._s().channelOrchestrator.swarmManager.scanExistingSwarmTargets(bs); }
-  _syncSwarmSessionsForConfig(cfg) { return this._s().channelOrchestrator.swarmManager.syncSwarmSessionsForConfig(cfg); }
-  _getMainFrameIsolatedContextIds(entry, filterIds) {
-    if (typeof this._s === 'function') return this._s().channelOrchestrator.swarmManager.getMainFrameIsolatedContextIds(entry, filterIds);
-    return new SwarmSessionManager({ getCdp: () => this.cdp }).getMainFrameIsolatedContextIds(entry, filterIds);
-  }
-  _syncIsolatedHostI18n(e, p, o) {
-    if (typeof this._s === 'function') return this._s().channelOrchestrator.swarmManager.syncIsolatedHostI18n(e, p, o);
-    return new SwarmSessionManager({ getCdp: () => this.cdp }).syncIsolatedHostI18n(e, p, o);
-  }
 
   _isTelemetryDisabled(cfg) { return this._s().telemetrySubsystem.isDisabled(cfg); }
   _releaseIdleTelemetry(force) { return this._s().telemetrySubsystem.releaseIdle(force); }

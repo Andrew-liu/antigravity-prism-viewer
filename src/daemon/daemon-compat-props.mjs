@@ -125,10 +125,6 @@ export class PrismDaemonCompatBase {
   get _clientFileExistsCache() { return this._s().channelOrchestrator._clientFileExistsCache; }
   set _clientFileExistsCache(v) { this._s().channelOrchestrator._clientFileExistsCache = v; }
 
-  get swarmSessions() { return this._s().channelOrchestrator.swarmManager.swarmSessions; }
-  set swarmSessions(v) { this._s().channelOrchestrator.swarmManager.swarmSessions = v; }
-  get _swarmAttaching() { return this._s().channelOrchestrator.swarmManager._swarmAttaching; }
-  set _swarmAttaching(v) { this._s().channelOrchestrator.swarmManager._swarmAttaching = v; }
   get omniServer() { return this._s().channelOrchestrator.services.omniServer; }
   set omniServer(v) { this._s().channelOrchestrator.services.omniServer = v; }
   get _omniServerPromise() { return this._s().channelOrchestrator.services._omniServerPromise; }
@@ -137,12 +133,6 @@ export class PrismDaemonCompatBase {
   // ---- 精简通道表达式与哈希槽位 ----
   get omniExpr() { return this._s().channelOrchestrator.getChannelExpr('omni'); }
   set omniExpr(v) { this._s().channelOrchestrator.setChannelExpr('omni', v); }
-  get hostI18nExpr() { return this._s().channelOrchestrator.getChannelExpr('hostI18n'); }
-  set hostI18nExpr(v) { this._s().channelOrchestrator.setChannelExpr('hostI18n', v); }
-  get swarmI18nExpr() { return this._s().channelOrchestrator.getChannelExpr('swarmI18n'); }
-  set swarmI18nExpr(v) { this._s().channelOrchestrator.setChannelExpr('swarmI18n', v); }
-  get swarmI18nCodeHash() { return this._s().channelOrchestrator.getChannelHash('swarmI18n'); }
-  set swarmI18nCodeHash(v) { this._s().channelOrchestrator.setChannelHash('swarmI18n', v); }
   get inlineDiffExpr() { return this._s().channelOrchestrator.getChannelExpr('inlineDiff'); }
   set inlineDiffExpr(v) { this._s().channelOrchestrator.setChannelExpr('inlineDiff', v); }
   get inlineDiffCodeHash() { return this._s().channelOrchestrator.getChannelHash('inlineDiff'); }

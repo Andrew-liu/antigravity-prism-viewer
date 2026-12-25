@@ -354,7 +354,7 @@ export class DaemonLoop {
         reg.hostFsmState = HOST_FSM_STATES.IDLE;
         rg._noPortSinceMs = 0;
         rg._hasActiveCdpPort = false;
-        if (reg.sessions.size > 0 || ch.swarmManager.swarmSessions.size > 0 || reg.browserSession) {
+        if (reg.sessions.size > 0 || reg.browserSession) {
           await this._detachAll(true);
         }
         return { attached: 0, disabled: true };
@@ -492,13 +492,6 @@ export class DaemonLoop {
           if (!entry.session.closed) {
             await ch.teardownAllEntryChannelScripts(entry, entry.session, { removeBindings: true });
             await evalFireAndForgetSafe(entry.session, cdp.REMOVE_EXPRESSION, 0);
-            if (entry._isoPauseTimers) {
-              for (const tid of entry._isoPauseTimers) clearTimeout(tid);
-              entry._isoPauseTimers.clear();
-            }
-            if (entry.isolatedHostI18nPaused) {
-              await ch.swarmManager.syncIsolatedHostI18n(entry, false).catch(() => {});
-            }
           }
           transitionEntryState(entry, ENTRY_FSM_STATES.DETACHED, 'target-gone');
           entry.session.close();

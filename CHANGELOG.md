@@ -5,6 +5,16 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.9] - 2026-12-25
+
+> **Antigravity Prism Viewer `v2.0.9`（宿主汉化彻底退役精简版 · ADR-009）**：鉴于 Antigravity 官方客户端现已原生内置中文界面支持，本版本彻底退役并删除插件侧宿主 UI 汉化通道（Channel 4 `hostI18n` 与 Channel 4.5 `swarmI18n`），减重近 **680 KB** 词典与注入代码并消除与官方中文文案的潜在冲突；同时完整保留插件自身 UI（设置面板、光学统计大盘、底部四图标悬浮卡）的简中 / 繁中 / 英文三语切换。
+
+### 精简与架构变更
+- **彻底退役宿主 UI 汉化通道（Ch4 `hostI18n` / Ch4.5 `swarmI18n`，见 `docs/adr/ADR-009-retire-host-localization.md`）**：
+  - 删除 `vendor/host-i18n/` 全目录（`zh-CN.json`、`swarm-zh-CN.json`、`host-i18n-runtime.js`、`swarm-i18n-runtime.js`、`reverse-patterns.js`）、`src/channels/builders-i18n.cjs` 与 `src/daemon/swarm-session-manager.mjs`，并将其全部加入 `src/platform/install-manifest.cjs` 的 `DEFAULT_OBSOLETE_PATHS`，老版本升级时自动清零磁盘残留。
+  - 从 `src/config/schema.cjs`、`config.example.json`、`settings-panel.js`、`i18n-locales.js`、`src/channels/registry.cjs`、`inject.js` 与 `src/daemon/` 编排链路移除 `hostLocalization` 配置开关及隔离世界外部汉化拦截逻辑，活跃按需通道精简至 10 个，并在 `ui-runtime.js` / `ch1-templates.cjs` 保留对历史窗口残留 `__agPrismHostI18n` 的自动卸载清理。
+  - 保留插件自绘 UI 的 `zh-CN` / `zh-TW` / `en` 三语支持（`language` 配置项）以及 `ui-runtime.js` / `effort-slider` 对官方原生中文界面的只读 DOM 兼容识别。
+
 ## [2.0.8] - 2026-12-22
 
 > **Antigravity Prism Viewer `v2.0.8`（180fps 空转根治与圣诞飘雪精简稳定版）**：移除导致高刷屏下空闲持续 180fps 全屏 2D Canvas 重绘的圣诞老人与全屏飘雪模块，将 Channel 18 收敛为纯 0fps 静态的输入框结霜通道（`composerFrost`），并同步为流式生成期的思考流光着色器（`composer-beam.js`）增加 60fps 节流、DPR 上限与零逐帧分配优化，显著降低长会话渲染进程与 GPU 负载。

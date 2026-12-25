@@ -1046,11 +1046,11 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
     return session;
   }
 
-  // 5A) injectOnce isolates per-window connection error and preserves Host i18n / HOST_I18N_REMOVE_EXPRESSION
+  // 5A) injectOnce isolates per-window connection error and closes healthy session cleanly
   {
     const goodSession = createFakeCdpSession();
     const harness = loadInjectHarness({
-      initialConfig: { hostLocalization: 'on', omniModule: 'off' },
+      initialConfig: { omniModule: 'off' },
       pages: [
         { id: 'bad-win', title: 'Broken Window', webSocketDebuggerUrl: 'ws://bad' },
         { id: 'good-win', title: 'Good Window', webSocketDebuggerUrl: 'ws://good' },
@@ -1063,20 +1063,7 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
 
     await harness.exports.injectOnce();
     assert.ok(goodSession.evaluated.includes('/*MAIN_EXPR*/'), 'Good window must still receive main expression');
-    assert.ok(goodSession.evaluated.includes('/*HOST_I18N_EXPR*/'), 'Host i18n expr must be preserved in injectOnce');
     assert.equal(goodSession.closed, true, 'Good window session must be closed in finally');
-
-    const offSession = createFakeCdpSession();
-    const offHarness = loadInjectHarness({
-      initialConfig: { hostLocalization: 'off', omniModule: 'off' },
-      pages: [{ id: 'w2', title: 'Off Window', webSocketDebuggerUrl: 'ws://off' }],
-      connectHandler: async () => offSession,
-    });
-    await offHarness.exports.injectOnce();
-    assert.ok(
-      offSession.evaluated.includes('/*HOST_I18N_REMOVE*/'),
-      'HOST_I18N_REMOVE_EXPRESSION must be preserved when hostLocalization is off'
-    );
   }
 
   // 5B) watch() rejects untrusted/non-default/subframe contexts (fail-closed) and accepts trusted mainFrame default context
@@ -1087,7 +1074,7 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
 
     const activePages = [{ id: 'win-1', title: 'Primary Window', webSocketDebuggerUrl: 'ws://win-1' }];
     const harness = loadInjectHarness({
-      initialConfig: { hostLocalization: 'off', omniModule: 'off' },
+      initialConfig: { palette: 'obsidian', omniModule: 'off' },
       pages: activePages,
       watchMode: true,
       connectHandler: async (wsUrl) => sessionsByUrl.get(wsUrl),
@@ -1098,10 +1085,10 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
     // (1) Unknown contextId
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 999,
     });
-    assert.equal(harness.getConfig().hostLocalization, 'off', 'Unknown executionContextId must be rejected');
+    assert.equal(harness.getConfig().palette, 'obsidian', 'Unknown executionContextId must be rejected');
 
     // (2) Missing auxData.isDefault (must require aux.isDefault === true)
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1109,10 +1096,10 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 2,
     });
-    assert.equal(harness.getConfig().hostLocalization, 'off', 'Context missing auxData.isDefault === true must be rejected');
+    assert.equal(harness.getConfig().palette, 'obsidian', 'Context missing auxData.isDefault === true must be rejected');
 
     // (3) Subframe context (frameId !== mainFrameId)
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1120,10 +1107,10 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 3,
     });
-    assert.equal(harness.getConfig().hostLocalization, 'off', 'Subframe context must be rejected');
+    assert.equal(harness.getConfig().palette, 'obsidian', 'Subframe context must be rejected');
 
     // (4) Isolated world context (type !== 'default')
     await s1.emitEvent('Runtime.executionContextCreated', {
@@ -1131,23 +1118,22 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Host 
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 4,
     });
-    assert.equal(harness.getConfig().hostLocalization, 'off', 'Isolated world context must be rejected');
+    assert.equal(harness.getConfig().palette, 'obsidian', 'Isolated world context must be rejected');
 
-    // (5) Trusted mainFrame default context toggles hostLocalization -> 'on'
+    // (5) Trusted mainFrame default context toggles palette -> 'warm'
     await s1.emitEvent('Runtime.executionContextCreated', {
       context: { id: 10, auxData: { frameId: 'main-frame-1', isDefault: true, type: 'default' } },
     });
     await s1.emitEvent('Runtime.bindingCalled', {
       name: '__agPrismSetSetting',
-      payload: JSON.stringify({ key: 'hostLocalization', value: 'on' }),
+      payload: JSON.stringify({ key: 'palette', value: 'warm' }),
       executionContextId: 10,
     });
 
-    assert.equal(harness.getConfig().hostLocalization, 'on');
-    assert.ok(s1.evaluated.includes('/*HOST_I18N_EXPR*/'), 'Host i18n expr must be injected on hot toggle');
+    assert.equal(harness.getConfig().palette, 'warm');
   }
 });
 

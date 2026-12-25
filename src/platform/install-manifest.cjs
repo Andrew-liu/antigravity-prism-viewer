@@ -98,6 +98,14 @@ const DEFAULT_OBSOLETE_PATHS = Object.freeze([
   // 退役圣诞老人与全屏飘雪模块（移除 180fps 全屏 2D Canvas 空转源，保留 0fps 静态输入框结霜）
   'src/runtime/christmas-santa.js',
   'src/channels/builders-christmas.cjs',
+  // 退役宿主汉化模块（ADR-009：Antigravity 官方已内置中文支持，彻底移除 Ch4 hostI18n / Ch4.5 swarmI18n）
+  'vendor/host-i18n/zh-CN.json',
+  'vendor/host-i18n/swarm-zh-CN.json',
+  'vendor/host-i18n/host-i18n-runtime.js',
+  'vendor/host-i18n/swarm-i18n-runtime.js',
+  'vendor/host-i18n/reverse-patterns.js',
+  'src/channels/builders-i18n.cjs',
+  'src/daemon/swarm-session-manager.mjs',
 ]);
 const ATOMIC_UPGRADE_RETRY_BACKOFFS_MS = Object.freeze([100, 250, 500]);
 

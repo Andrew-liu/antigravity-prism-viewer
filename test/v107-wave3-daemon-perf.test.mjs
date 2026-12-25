@@ -220,7 +220,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     // 0) Never write .bundle-cache.json when cachePath is omitted (repo/test safety)
     const cdpNoCache = loadFreshCdp(snap.cdpPath);
     cdpNoCache.buildOmniClientExpression(null);
-    cdpNoCache.buildHostI18nExpression({ ...cdpNoCache.DEFAULT_CONFIG, hostLocalization: 'on' });
     cdpNoCache.buildInlineDiffInjectExpression(cdpNoCache.DEFAULT_CONFIG);
     cdpNoCache.buildSettingsChannelExpression(null);
     cdpNoCache.buildMascotChannelExpression({ ...cdpNoCache.DEFAULT_CONFIG, mascot: 'crab' });
@@ -236,11 +235,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
       cachePath,
       deferCacheWrite: true,
     });
-    const hostI18nCold = cdpCold.buildHostI18nExpression(
-      { ...cdpCold.DEFAULT_CONFIG, hostLocalization: 'on' },
-      null,
-      { cachePath, deferCacheWrite: true }
-    );
     const inlineDiffCold = cdpCold.buildInlineDiffInjectExpression(
       cdpCold.DEFAULT_CONFIG,
       { cachePath, deferCacheWrite: true }
@@ -280,12 +274,12 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     assert.deepEqual(fs.readdirSync(cacheDir), ['.bundle-cache.json'], 'Must reuse ONE .bundle-cache.json with zero extra files');
     assert.equal(cdpCold.getBundleCacheStats().diskWrites, 1);
     assert.equal(cdpCold.getBundleCacheStats().deferredExprHashRuns, 1);
-    assert.equal(cdpCold.getBundleCacheStats().channelCompileRuns, 9);
+    assert.equal(cdpCold.getBundleCacheStats().channelCompileRuns, 8);
 
     const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
     assert.equal(parsed.schemaVersion, cdpCold.BUNDLE_CACHE_SCHEMA_VERSION);
     assert.ok(parsed.channels && typeof parsed.channels === 'object');
-    for (const ch of ['omni', 'hostI18n', 'inlineDiff', 'settings', 'mascot', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
+    for (const ch of ['omni', 'inlineDiff', 'settings', 'mascot', 'telemetry', 'effortSlider', 'workbenchEnhancer', 'dashboard']) {
       assert.ok(parsed.channels[ch], `Expected channels.${ch} in .bundle-cache.json`);
       assert.match(parsed.channels[ch].sourceHash, /^[0-9a-f]{64}$/);
       assert.match(parsed.channels[ch].payloadSha256, /^[0-9a-f]{64}$/);
@@ -300,7 +294,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     const cdpHit = loadFreshCdp(snap.cdpPath);
     let ch1Hit;
     let omniHit;
-    let hostI18nHit;
     let inlineDiffHit;
     let settingsHit;
     let mascotHit;
@@ -327,7 +320,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
 
       const tHit0 = performance.now();
       omniHit = cdpHit.buildOmniClientExpression({ baseUrl: 'http://127.0.0.1:43123', token: 't1' }, null, { cachePath });
-      hostI18nHit = cdpHit.buildHostI18nExpression({ ...cdpHit.DEFAULT_CONFIG, hostLocalization: 'on' }, null, { cachePath });
       inlineDiffHit = cdpHit.buildInlineDiffInjectExpression(cdpHit.DEFAULT_CONFIG, { cachePath });
       settingsHit = cdpHit.buildSettingsChannelExpression(null, { cachePath });
       mascotHit = cdpHit.buildMascotChannelExpression({ ...cdpHit.DEFAULT_CONFIG, mascot: 'crab' }, { cachePath });
@@ -344,7 +336,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     assert.equal(cacheFileReads, 1, 'Multi-channel cold reload must execute fs.readFileSync on .bundle-cache.json exactly once');
     assert.equal(cacheJsonParses, 1, 'Multi-channel cold reload must execute JSON.parse on .bundle-cache.json exactly once');
     assert.equal(omniHit, omniCold);
-    assert.equal(hostI18nHit, hostI18nCold);
     assert.equal(inlineDiffHit, inlineDiffCold);
     assert.equal(settingsHit, settingsCold);
     assert.equal(mascotHit, mascotCold);
@@ -356,9 +347,9 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     const hitStats = cdpHit.getBundleCacheStats();
     assert.equal(hitStats.diskHits, 1);
     assert.equal(hitStats.compileUnifiedRuns, 0);
-    assert.equal(hitStats.channelDiskHits, 9);
+    assert.equal(hitStats.channelDiskHits, 8);
     assert.equal(hitStats.channelCompileRuns, 0);
-    assert.deepEqual(hitStats.channelHitsByName, { omni: 1, hostI18n: 1, swarmI18n: 0, inlineDiff: 1, settings: 1, mascot: 1, telemetry: 1, effortSlider: 1, workbenchEnhancer: 1, dashboard: 1, composerFrost: 0, sidebarBeam: 0 });
+    assert.deepEqual(hitStats.channelHitsByName, { omni: 1, inlineDiff: 1, settings: 1, mascot: 1, telemetry: 1, effortSlider: 1, workbenchEnhancer: 1, dashboard: 1, composerFrost: 0, sidebarBeam: 0 });
     assert.ok(hitMs < coldMs, `Expected sub-channel cache hit (${hitMs.toFixed(1)}ms) faster than cold compile (${coldMs.toFixed(1)}ms)`);
 
     // 3) P2-7a: Repeated warm-base-hit config updates defer exprSha256 until actual flush
@@ -392,7 +383,6 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
 
     // 4) Same-length, same-mtime 1-byte source edits invalidate each channel cleanly via SHA-256
     const omniPath = path.join(snap.pluginDir, 'vendor', 'omni-viewer', 'omni-client.js');
-    const hostDictPath = path.join(snap.pluginDir, 'vendor', 'host-i18n', 'zh-CN.json');
     const inlineDiffPath = path.join(snap.pluginDir, 'vendor', 'inline-diff', 'inline-diff-client.js');
 
     const flipFirstAsciiInLiteral = (src) => {
@@ -407,24 +397,17 @@ test('Wave3 P1-6b & P2-7a: active sub-channels share .bundle-cache.json, detect 
     };
 
     mutateSameLengthSameMtime(omniPath, flipFirstAsciiInLiteral);
-    mutateSameLengthSameMtime(hostDictPath, (raw) => {
-      const idx = raw.indexOf('Settings');
-      assert.ok(idx >= 0, 'Expected Settings key in zh-CN.json');
-      return raw.slice(0, idx) + 'Settin9s' + raw.slice(idx + 8);
-    });
     mutateSameLengthSameMtime(inlineDiffPath, flipFirstAsciiInLiteral);
 
     // Same process (cdpHit) MUST invalidate via SHA-256 even though mtime & byte length are identical!
     cdpHit.resetBundleCacheStats();
     const omniAfter = cdpHit.buildOmniClientExpression({ baseUrl: 'http://127.0.0.1:43123', token: 't1' }, null, { cachePath });
-    const hostI18nAfter = cdpHit.buildHostI18nExpression({ ...cdpHit.DEFAULT_CONFIG, hostLocalization: 'on' }, null, { cachePath });
     const inlineDiffAfter = cdpHit.buildInlineDiffInjectExpression(cdpHit.DEFAULT_CONFIG, { cachePath });
 
     assert.notEqual(omniAfter, omniCold, 'Channel 2 must invalidate on same-length/same-mtime 1-byte change');
-    assert.notEqual(hostI18nAfter, hostI18nCold, 'Channel 4 must invalidate on same-length/same-mtime 1-byte change');
     assert.notEqual(inlineDiffAfter, inlineDiffCold, 'Channel 6 must invalidate on same-length/same-mtime 1-byte change');
     assert.equal(cdpHit.getBundleCacheStats().channelDiskHits, 0);
-    assert.equal(cdpHit.getBundleCacheStats().channelCompileRuns, 3);
+    assert.equal(cdpHit.getBundleCacheStats().channelCompileRuns, 2);
 
     // 5) Tampering channels.omni in .bundle-cache.json gracefully Fail-Opens and self-heals
     const objForTamper = JSON.parse(fs.readFileSync(cachePath, 'utf8'));

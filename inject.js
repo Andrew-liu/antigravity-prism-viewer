@@ -22,11 +22,6 @@ const {
   buildInjectExpression,
   buildConfigRefreshExpression,
   buildOmniClientExpression,
-  shouldEnableHostI18n,
-  buildHostI18nExpression,
-  HOST_I18N_REMOVE_EXPRESSION,
-  ISOLATED_HOST_I18N_PAUSE_EXPRESSION,
-  ISOLATED_HOST_I18N_RESUME_EXPRESSION,
   buildInlineDiffInjectExpression,
   INLINE_DIFF_REMOVE_EXPRESSION,
   buildSettingsChannelExpression,
@@ -87,7 +82,7 @@ async function syncRuntimeChannelScriptsOnEntry(entry, items) {
 async function clearAllEntryScripts(entry, mod = cdpMod) {
   const regKeys = Array.isArray(mod?.CHANNEL_REGISTRY)
     ? mod.CHANNEL_REGISTRY.map((c) => c?.fields?.scriptField).filter(Boolean)
-    : ['omniScriptId', 'hostI18nScriptId', 'inlineDiffScriptId', 'mascotScriptId'];
+    : ['omniScriptId', 'inlineDiffScriptId', 'mascotScriptId'];
   for (const key of ['scriptId', ...regKeys]) {
     if (entry[key]) {
       await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry[key] }).catch(() => {});
@@ -146,42 +141,12 @@ function updateConfigSetting(key, value) {
   return updateConfigBatch({ [key]: value });
 }
 
-async function syncIsolatedHostI18nOnEntry(entry, shouldPause) {
-  if (!entry || !entry.session || entry.session.closed) return { pausedAny: false, newlyPaused: false };
-  if (!(entry.contextFrames instanceof Map) || !entry.mainFrameId) return { pausedAny: false, newlyPaused: false };
-  const expr = shouldPause ? ISOLATED_HOST_I18N_PAUSE_EXPRESSION : ISOLATED_HOST_I18N_RESUME_EXPRESSION;
-  if (!expr) return { pausedAny: false, newlyPaused: false };
-  if (!shouldPause && !entry.isolatedHostI18nPaused) return { pausedAny: false, newlyPaused: false };
-  let pausedAny = false;
-  let newlyPaused = false;
-  for (const [ctxId, meta] of entry.contextFrames.entries()) {
-    if (!meta || meta.frameId !== entry.mainFrameId || meta.isDefault === true || meta.type !== 'isolated') continue;
-    const res = await entry.session
-      .send('Runtime.evaluate', { contextId: ctxId, expression: expr, returnByValue: true })
-      .catch(() => null);
-    const val = res && res.result ? res.result.value : null;
-    if (shouldPause && val && val.ok && val.paused) {
-      pausedAny = true;
-      if (!val.alreadyPaused) newlyPaused = true;
-    }
-  }
-  if (shouldPause) {
-    if (pausedAny) entry.isolatedHostI18nPaused = true;
-  } else {
-    entry.isolatedHostI18nPaused = false;
-  }
-  return { pausedAny, newlyPaused };
-}
-
 function createFastConfigRefreshBroadcaster({
   attached,
   readConfig: readCfg = readConfig,
   buildInjectExpression: buildInj = buildInjectExpression,
   buildConfigRefreshExpression: buildRefresh = buildConfigRefreshExpression,
   buildOmniClientExpression: buildOmni = buildOmniClientExpression,
-  shouldEnableHostI18n: shouldHostI18n = shouldEnableHostI18n,
-  buildHostI18nExpression: buildHostI18n = buildHostI18nExpression,
-  hostI18nRemoveExpression = HOST_I18N_REMOVE_EXPRESSION,
   getInlineDiffHooks = () => ({
     buildExpression: buildInlineDiffInjectExpression,
     removeExpression: INLINE_DIFF_REMOVE_EXPRESSION || FALLBACK_INLINE_DIFF_REMOVE_EXPRESSION,
@@ -222,11 +187,6 @@ function createFastConfigRefreshBroadcaster({
       omniEnabled && typeof buildOmni === 'function'
         ? buildOmni(getOmniServerInfo())
         : '';
-    const hostI18nEnabled = typeof shouldHostI18n === 'function' ? shouldHostI18n(cfgNow) : false;
-    const hostI18nExpr =
-      hostI18nEnabled && typeof buildHostI18n === 'function'
-        ? buildHostI18n(cfgNow)
-        : '';
     const inlineDiffHooks = getInlineDiffHooks() || {};
     const inlineDiffExpr =
       typeof inlineDiffHooks.buildExpression === 'function'
@@ -243,15 +203,13 @@ function createFastConfigRefreshBroadcaster({
     const rtCdp = typeof resolveRuntimeCdp === 'function' ? resolveRuntimeCdp() : null;
     const runtimeChannelItems = rtCdp ? buildRuntimeChannelBundleMap(rtCdp, cfgNow, BUNDLE_CACHE_OPTS) : [];
     if (typeof onExpressionsUpdated === 'function') {
-      onExpressionsUpdated({ expr, omniExpr, hostI18nExpr, inlineDiffExpr, mascotExpr });
+      onExpressionsUpdated({ expr, omniExpr, inlineDiffExpr, mascotExpr });
     }
     const canFastRefresh = typeof buildRefresh === 'function';
     const baseRefreshExpr = canFastRefresh ? buildRefresh() : null;
     for (const entry of attached.values()) {
       if (!entry || entry.session.closed) continue;
       try {
-        const hostI18nOffNow = cfgNow?.hostLocalization === 'off';
-        const isoPauseRes = hostI18nOffNow ? await syncIsolatedHostI18nOnEntry(entry, true) : null;
         const entryAck = perEntryAck.get(entry) || 0;
         const refreshExpr =
           canFastRefresh && entryAck > 0
@@ -262,14 +220,6 @@ function createFastConfigRefreshBroadcaster({
           if (fast && fast.refreshed) {
             if (omniEnabled && omniExpr && !fast.skippedStale) await entry.session.evaluate(omniExpr).catch(() => {});
             if (!fast.skippedStale) {
-              let hiRes = null;
-              if (hostI18nExpr && hostI18nEnabled) hiRes = await entry.session.evaluate(hostI18nExpr).catch(() => null);
-              else if (hostI18nRemoveExpression) await entry.session.evaluate(hostI18nRemoveExpression).catch(() => {});
-              if (hostI18nOffNow && isoPauseRes && isoPauseRes.newlyPaused && (!hiRes || hiRes.reused)) {
-                await entry.session.evaluate("(() => { try { window.__agPrismHostI18n?.setMode?.('off', true); (window.__agPrism || window.__agClaudeStyle)?.sync?.(); } catch {} return true; })()").catch(() => {});
-              } else if (!hostI18nOffNow && entry.isolatedHostI18nPaused) {
-                await syncIsolatedHostI18nOnEntry(entry, false);
-              }
               if (inlineDiffExpr) {
                 if (!entry.inlineDiffSkipped && (!entry.inlineDiffMounted || !entry.inlineDiffScriptId || entry.lastInlineDiffHash !== inlineDiffHash)) {
                   const idRes = await entry.session.evaluate(inlineDiffExpr).catch(() => null);
@@ -316,8 +266,6 @@ function createFastConfigRefreshBroadcaster({
               continue;
             }
             if (omniEnabled && omniExpr) await entry.session.evaluate(omniExpr).catch(() => {});
-            if (hostI18nExpr && hostI18nEnabled) await entry.session.evaluate(hostI18nExpr).catch(() => {});
-            else if (hostI18nRemoveExpression) await entry.session.evaluate(hostI18nRemoveExpression).catch(() => {});
             if (inlineDiffExpr) {
               const idRes = await entry.session.evaluate(inlineDiffExpr).catch(() => null);
               const idSkipped = Boolean(idRes && typeof idRes.status === 'string' && idRes.status.startsWith('skipped-'));
@@ -352,7 +300,6 @@ function createFastConfigRefreshBroadcaster({
         }
         await syncEntryNewDocScript(entry, 'scriptId', expr);
         await syncEntryNewDocScript(entry, 'omniScriptId', omniEnabled && omniExpr ? omniExpr : '');
-        await syncEntryNewDocScript(entry, 'hostI18nScriptId', hostI18nExpr && hostI18nEnabled ? hostI18nExpr : '');
         if (await syncEntryNewDocScript(entry, 'inlineDiffScriptId', inlineDiffExpr || '')) {
           entry.lastInlineDiffHash = inlineDiffHash;
         }
@@ -382,10 +329,6 @@ async function injectOnce() {
   const omniEnabled = cfgNow?.omniModule !== 'off';
   const expr = buildInjectExpression();
   const omniExpr = omniEnabled && typeof buildOmniClientExpression === 'function' ? buildOmniClientExpression(null) : '';
-  const hostI18nExpr =
-    typeof buildHostI18nExpression === 'function'
-      ? buildHostI18nExpression()
-      : '';
   const inlineDiffExpr =
     typeof buildInlineDiffInjectExpression === 'function'
       ? buildInlineDiffInjectExpression(cfgNow)
@@ -416,11 +359,6 @@ async function injectOnce() {
       }
       if (omniExpr) {
         await session.evaluate(omniExpr).catch(() => {});
-      }
-      if (hostI18nExpr) {
-        await session.evaluate(hostI18nExpr).catch(() => {});
-      } else if (HOST_I18N_REMOVE_EXPRESSION) {
-        await session.evaluate(HOST_I18N_REMOVE_EXPRESSION).catch(() => {});
       }
       if (inlineDiffExpr) {
         await session.evaluate(inlineDiffExpr).catch(() => {});
@@ -502,10 +440,6 @@ async function watch() {
     initCfg?.omniModule !== 'off' && typeof buildOmniClientExpression === 'function'
       ? buildOmniClientExpression(omniServer ? omniServer.getServerInfo() : null)
       : '';
-  let hostI18nExpr =
-    typeof buildHostI18nExpression === 'function'
-      ? buildHostI18nExpression()
-      : '';
   let activeBuildInlineDiffExpression = buildInlineDiffInjectExpression;
   let activeInlineDiffRemoveExpression = INLINE_DIFF_REMOVE_EXPRESSION || FALLBACK_INLINE_DIFF_REMOVE_EXPRESSION;
   let inlineDiffExpr =
@@ -544,9 +478,6 @@ async function watch() {
     buildInjectExpression,
     buildConfigRefreshExpression,
     buildOmniClientExpression,
-    shouldEnableHostI18n,
-    buildHostI18nExpression,
-    hostI18nRemoveExpression: HOST_I18N_REMOVE_EXPRESSION,
     getInlineDiffHooks: () => ({
       buildExpression: activeBuildInlineDiffExpression,
       removeExpression: activeInlineDiffRemoveExpression,
@@ -559,7 +490,6 @@ async function watch() {
     onExpressionsUpdated: (next) => {
       expr = next.expr;
       omniExpr = next.omniExpr;
-      hostI18nExpr = next.hostI18nExpr;
       inlineDiffExpr = next.inlineDiffExpr;
     },
   });
@@ -593,12 +523,6 @@ async function watch() {
     const omniEnabled = cfgNow?.omniModule !== 'off';
     await syncEntryNewDocScript(entry, 'omniScriptId', omniEnabled && omniExpr ? omniExpr : '');
     if (omniEnabled && omniExpr) await entry.session.evaluate(omniExpr).catch(() => {});
-
-    if (cfgNow?.hostLocalization === 'off') await syncIsolatedHostI18nOnEntry(entry, true);
-    await syncEntryNewDocScript(entry, 'hostI18nScriptId', hostI18nExpr || '');
-    if (hostI18nExpr) await entry.session.evaluate(hostI18nExpr).catch(() => {});
-    else if (HOST_I18N_REMOVE_EXPRESSION) await entry.session.evaluate(HOST_I18N_REMOVE_EXPRESSION).catch(() => {});
-    if (cfgNow?.hostLocalization !== 'off' && entry.isolatedHostI18nPaused) await syncIsolatedHostI18nOnEntry(entry, false);
 
     const hadInlineDiff = Boolean(entry.inlineDiffScriptId || entry.inlineDiffMounted);
     await syncEntryNewDocScript(entry, 'inlineDiffScriptId', inlineDiffExpr || '');
@@ -663,7 +587,6 @@ async function watch() {
         session,
         scriptId: null,
         omniScriptId: null,
-        hostI18nScriptId: null,
         inlineDiffScriptId: null,
         inlineDiffBindingAdded: false,
         inlineDiffMounted: false,
@@ -909,10 +832,6 @@ async function watch() {
         omniExpr =
           freshCfg?.omniModule !== 'off' && typeof freshCdp.buildOmniClientExpression === 'function'
             ? freshCdp.buildOmniClientExpression(omniServer ? omniServer.getServerInfo() : null)
-            : '';
-        hostI18nExpr =
-          typeof freshCdp.buildHostI18nExpression === 'function'
-            ? freshCdp.buildHostI18nExpression()
             : '';
         activeBuildInlineDiffExpression = freshCdp.buildInlineDiffInjectExpression;
         activeInlineDiffRemoveExpression = freshCdp.INLINE_DIFF_REMOVE_EXPRESSION || FALLBACK_INLINE_DIFF_REMOVE_EXPRESSION;

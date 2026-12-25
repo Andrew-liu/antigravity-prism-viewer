@@ -31,7 +31,6 @@ const {
 } = require('./src/compiler/bundle-cache.cjs');
 const teardown = require('./src/channels/teardown.cjs');
 const { createCoreChannelBuilders } = require('./src/channels/builders-core.cjs');
-const { createI18nChannelBuilders } = require('./src/channels/builders-i18n.cjs');
 const { createAddonChannelBuilders } = require('./src/channels/builders-addons.cjs');
 const { createRuntimeChannelBuilders } = require('./src/channels/builders-runtime.cjs');
 const { createDashboardChannelBuilder } = require('./src/channels/builders-dashboard.cjs');
@@ -83,19 +82,13 @@ const coreBuilders = createCoreChannelBuilders({
   readConfig: configStore.readConfig,
   bundleCache,
 });
-const i18nBuilders = createI18nChannelBuilders({
-  rootDir: ROOT_DIR,
-  readConfig: configStore.readConfig,
-  detectSystemUiLocale: localeDialog.detectSystemUiLocale,
-  bundleCache,
-});
 const addonBuilders = createAddonChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const runtimeBuilders = createRuntimeChannelBuilders({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const dashboardBuilders = createDashboardChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const composerFrostBuilders = createComposerFrostChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const sidebarBeamBuilders = createSidebarBeamChannelBuilder({ rootDir: ROOT_DIR, readConfig: configStore.readConfig, bundleCache });
 const channelRegistry = createChannelRegistry({
-  builders: { ...coreBuilders, ...i18nBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...composerFrostBuilders, ...sidebarBeamBuilders },
+  builders: { ...coreBuilders, ...addonBuilders, ...runtimeBuilders, ...dashboardBuilders, ...composerFrostBuilders, ...sidebarBeamBuilders },
   readConfig: configStore.readConfig,
 });
 
@@ -226,7 +219,6 @@ module.exports = {
   buildInjectExpression: bundleCache.buildInjectExpression,
   ...publicBundleCache,
   ...coreBuilders,
-  ...i18nBuilders,
   ...addonBuilders,
   ...dashboardBuilders,
   ...composerFrostBuilders,

@@ -582,9 +582,6 @@ test('Issue #97 flexible model selector width, Blink CSS pruning, scoped motion=
   assert.ok(
     fs.statSync(path.join(ROOT, 'motion-engine.js')).size + fs.statSync(path.join(ROOT, 'animated-icons.js')).size < 35840
   );
-  const hiSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'host-i18n', 'host-i18n-runtime.js'), 'utf8');
-  assert.ok(hiSrc.includes('hoverBoundaryCache') && hiSrc.includes('getHoverBoundary(') && hiSrc.includes('hasHoverCandidateWork('));
-  assert.ok(hiSrc.includes('domBus.runChunked'));
   const omniSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'omni-viewer', 'omni-client.js'), 'utf8');
   assert.ok(omniSrc.includes('batchCache') && omniSrc.includes("addEventListener('scroll', onWindowBlurOrScroll, { capture: true, passive: true })"));
   assert.ok(uiSrc.includes('const isOwnPluginNode = (t, selfOnly) =>') && uiSrc.includes("D.getElementsByClassName('md-table-host')"));

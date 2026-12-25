@@ -3,7 +3,7 @@
 if (typeof module === 'object' && module.exports) module.exports = factory;
 else root.__agCsUiMain = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (initialConfig) {
-const VERSION = '2.0.8';
+const VERSION = '2.0.9';
 const D = document, W = window, GT = globalThis, ST = setTimeout, CT = clearTimeout, O = Object, AF = Array.from, SJ = JSON.stringify, LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const LEGACY_API_VERSION = 3;
 const CODE_HASH = initialConfig?.codeHash || '';
@@ -93,7 +93,7 @@ out.palette = pickOf(out.palette === 'claude' ? 'warm' : out.palette, 'host|obsi
 out.motionLevel = pickOf(out.motionLevel, 'off|subtle|standard|ultra', 'ultra');
 out.performanceMode = normPerfMode(out.performanceMode);
 out.targetFps = pickOf(out.targetFps, '60|120|180|native', '180');
-for (const k of ['telemetryModule', 'effortSliderModule', 'hostLocalization']) out[k] = pickOf(out[k], 'on|off', 'auto');
+for (const k of ['telemetryModule', 'effortSliderModule']) out[k] = pickOf(out[k], 'on|off', 'auto');
 out.telemetryDensity = pickOf(out.telemetryDensity, 'full|compact|icons|minimal', 'auto');
 for (const [ck, cd] of O.entries(BAR_COLOR_DEFAULTS)) out[ck] = typeof out[ck] === 'string' && HEX_COLOR_RE.test(out[ck].trim()) ? out[ck].trim().toUpperCase() : cd;
 for (const [bKey, sKey] of BOOL_ALIAS_PAIRS) { const v = out[bKey] !== undefined ? out[bKey] : out[sKey], on = v === undefined ? true : v !== false && v !== 'off'; out[bKey] = on; out[sKey] = on ? 'on' : 'off'; }
@@ -741,17 +741,16 @@ safe(() => { const r = motionEngine.springLinear({ stiffness: 420, damping: 32, 
 function syncAbsorbedModules(force = false) {
 const tel = getTel(), eff = W.__agPrismEffortSlider, dash = getDash(), frost = W.__agPrismComposerFrost, sbBeam = W.__agPrismSidebarBeam;
 const omni = W.__agPrismOmni, meta = W.__agPrismOmniServerMeta || null;
-const hiInst = W.__agPrismHostI18n;
-const motionLv = getMotionLevel(), hiMode = aoMode('hostLocalization'), curLang = getLang();
+const motionLv = getMotionLevel(), curLang = getLang();
 const barColSig = [cfg.barColorLightToken, cfg.barColorLightCache, cfg.barColorLightContext, cfg.barColorLightQuota, cfg.barColorDarkToken, cfg.barColorDarkCache, cfg.barColorDarkContext, cfg.barColorDarkQuota].join(',');
-const key = [VERSION, curLang, motionLv, getTelemetryMode(), cfg.telemetryQuotaMode, cfg.telemetryDensity, barColSig, aoMode('effortSliderModule'), onOffMode('effortMemory'), hiMode, onOffMode('omniModule'), getLinkTarget(), onOffMode('dashboardModule'), onOffMode('composerFrost'), cfg.sidebarRunningEffect || 'sweep', cfg.sidebarRunningPalette || 'gemini', meta?.baseUrl || '', +!!tel, +!!eff, +!!hiInst, +!!omni, +!!dash, +!!frost, +!!sbBeam].join('|');
+const key = [VERSION, curLang, motionLv, getTelemetryMode(), cfg.telemetryQuotaMode, cfg.telemetryDensity, barColSig, aoMode('effortSliderModule'), onOffMode('effortMemory'), onOffMode('omniModule'), getLinkTarget(), onOffMode('dashboardModule'), onOffMode('composerFrost'), cfg.sidebarRunningEffect || 'sweep', cfg.sidebarRunningPalette || 'gemini', meta?.baseUrl || '', +!!tel, +!!eff, +!!omni, +!!dash, +!!frost, +!!sbBeam].join('|');
 if (!force && key === lastAbsorbedSyncKey) return;
 lastAbsorbedSyncKey = key;
 safe(() => tel?.sync?.(cfg)); safe(() => eff?.sync?.(cfg)); safe(() => dash?.sync?.(cfg));
 safe(() => { const lx = W.__agPrismChristmas || GT.__agPrismChristmas; if (lx) { lx.destroy?.(); delete W.__agPrismChristmas; delete GT.__agPrismChristmas; } rmAll('#ag-prism-christmas-css,.ag-santa-root,.ag-santa-snow-canvas'); });
+safe(() => { const lh = W.__agPrismHostI18n || GT.__agPrismHostI18n; if (lh) { lh.destroy?.(); delete W.__agPrismHostI18n; delete GT.__agPrismHostI18n; } ra(de(), 'data-ag-prism-host-i18n'); });
 safe(() => frost?.sync?.(cfg));
 safe(() => sbBeam?.sync?.(cfg));
-safe(() => { if (hiMode === 'auto' && curLang !== 'zh-CN') { hiInst?.destroy?.(); ra(de(), 'data-ag-prism-host-i18n'); } else if (isFn(hiInst?.setMode)) hiInst.setMode(hiMode === 'on' ? 'on' : hiMode === 'off' ? 'off' : 'auto'); });
 safe(() => (onOffMode('omniModule') === 'off' ? omni?.destroy?.() : omni?.sync?.(cfg, meta)));
 }
 
@@ -2030,7 +2029,7 @@ runGuardedMut(() => { syncComposers({ cPlan, caretList }, false); });
 markRim();
 });
 };
-const ROOT_ATTR_FILTER = 'class|hidden|aria-expanded|data-state|data-ag-queued-act|data-selected|data-cascade-id|data-ag-prism|data-ag-cs-theme|data-ag-cs-corners|data-ag-prism-host-i18n|data-ag-prism-mode|data-ag-pp-open|data-ag-prism-wallpaper|data-has-browser-hole|data-has-drawer-browser-hole'.split('|');
+const ROOT_ATTR_FILTER = 'class|hidden|aria-expanded|data-state|data-ag-queued-act|data-selected|data-cascade-id|data-ag-prism|data-ag-cs-theme|data-ag-cs-corners|data-ag-prism-mode|data-ag-pp-open|data-ag-prism-wallpaper|data-has-browser-hole|data-has-drawer-browser-hole'.split('|');
 const onRootMutations = (mutations) => {
 try {
 if (destroyed || internalDomMutating || streamChoreoCtl.isStreamMutating() || !mutations || mutations.length === 0) return;
@@ -2046,7 +2045,6 @@ for (let i = 0; i < mutations.length; i++) {
 const m = mutations[i];
 if (m.type === 'attributes') {
 const an = m.attributeName, tgt = m.target;
-if (an === 'data-ag-prism-host-i18n') { dirtyFlags.g = anyRelevant = true; continue; }
 if (tgt === D.body || tgt === de()) {
 if (an === 'data-ag-pp-open') { prismRimCtl.markDirty(); dirtyFlags.c = anyRelevant = true; continue; }
 if (an?.charCodeAt(0) === 100 && /^data-(?:ag-prism-wallpaper|has-(?:drawer-)?browser-hole)$/.test(an)) { dirtyFlags.r = anyRelevant = true; continue; }

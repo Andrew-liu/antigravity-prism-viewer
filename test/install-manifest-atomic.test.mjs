@@ -631,6 +631,13 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
     'vendor/wallpaper/wallpaper-procedural.js',
     'tools/patch-asar.cjs',
     'src/channels/inject-runtime-channels.cjs',
+    'vendor/host-i18n/zh-CN.json',
+    'vendor/host-i18n/swarm-zh-CN.json',
+    'vendor/host-i18n/host-i18n-runtime.js',
+    'vendor/host-i18n/swarm-i18n-runtime.js',
+    'vendor/host-i18n/reverse-patterns.js',
+    'src/channels/builders-i18n.cjs',
+    'src/daemon/swarm-session-manager.mjs',
   ];
 
   for (const rel of expectedRetired) {
@@ -643,7 +650,6 @@ test('DEFAULT_OBSOLETE_PATHS covers retired dead files safely and copyDirRecursi
   // Active v2.0.0 runtime modules must never appear in DEFAULT_OBSOLETE_PATHS
   for (const activeFile of [
     'vendor/omni-viewer/omni-client.js',
-    'vendor/host-i18n/host-i18n-runtime.js',
     'vendor/inline-diff/inline-diff-client.js',
   ]) {
     assert.equal(DEFAULT_OBSOLETE_PATHS.includes(activeFile), false, `Active runtime file must not be in DEFAULT_OBSOLETE_PATHS: ${activeFile}`);

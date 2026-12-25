@@ -9,7 +9,6 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const domBusMod = require(path.join(ROOT, 'src', 'runtime', 'dom-bus.js'));
-const hostI18nMod = require(path.join(ROOT, 'vendor', 'host-i18n', 'host-i18n-runtime.js'));
 const enhancerMod = require(path.join(ROOT, 'host-workbench-enhancer.js'));
 
 function createMockElement(tag = 'div', attrs = {}) {
@@ -376,8 +375,8 @@ test('dom-bus.js: observeSize prefers borderBoxSize[0] (fallback contentBoxSize/
   assert.equal(dbg.observing, false);
 });
 
-test('MO convergence into dom-bus & offscreen skipping across host-i18n, omni-client, workbench-enhancer, stream-choreography, prism-rim-canvas & ui-runtime', () => {
-  // 1) host-i18n-runtime routes MO through dom-bus (only 1 shared root MO) + skips isSkipped elements + charCodeAt getClassTokens
+test('MO convergence into dom-bus & offscreen skipping across omni-client, workbench-enhancer, stream-choreography, prism-rim-canvas & ui-runtime', () => {
+  // 1) dom-bus observes content-visibility skipping
   const env = createRichMockDom();
   const bus = domBusMod.createInstance(env.doc, env.win);
   env.win.__agDomBus = bus;
@@ -392,21 +391,6 @@ test('MO convergence into dom-bus & offscreen skipping across host-i18n, omni-cl
   bus.observeVisibility(skippedBox, () => {});
   skippedBox.dispatchEvent({ type: 'contentvisibilityautostatechange', skipped: true, target: skippedBox });
   assert.equal(bus.isSkipped(skippedBtn), true);
-
-  const inst = hostI18nMod.mountHostI18n({ root: env.win, doc: env.doc, mode: 'on', rafFn: (fn) => { fn(); return 1; } });
-  // Separate isolated MOs in dom-bus: 1 subtree rootMo (0 root-attr pollution) + 1 subtree:false rootAttrMo
-  const activeMos = env.mos.filter((m) => m.connected);
-  assert.equal(activeMos.length, 2, 'host-i18n dom (subtree) & winBlur (root-attr subtree:false) must isolate into rootMo + rootAttrMo');
-  const subtreeMo = activeMos.find((m) => m.opts?.subtree === true);
-  const rootAttrMo = activeMos.find((m) => m.opts?.subtree === false && m.opts?.attributes === true);
-  assert.ok(subtreeMo && !subtreeMo.opts?.attributes, 'Global subtree rootMo must have zero root-attribute pollution');
-  assert.ok(rootAttrMo && rootAttrMo.opts?.childList === false, 'Root-attribute MO must observe with subtree:false and childList:false');
-  assert.equal(skippedTxt.nodeValue, 'Settings', 'Skipped offscreen content-visibility subtree must not be scanned/mutated');
-  const clsProbe = env.doc.createElement('div', { class: '  foo\t ag-cs-panel \n bar  ' });
-  assert.equal(hostI18nMod.isPrismOwnedElement(clsProbe), true);
-  clsProbe.className = 'plain-host-class';
-  assert.equal(hostI18nMod.isPrismOwnedElement(clsProbe), false, 'WeakMap classTokenCache must invalidate on className mutation');
-  inst.destroy();
   bus.destroy(env.doc, env.win);
 
   // 2) host-workbench-enhancer: iframeRo reads borderBoxSize via dom-bus observeSize with 0 getBoundingClientRect calls
@@ -446,9 +430,6 @@ test('MO convergence into dom-bus & offscreen skipping across host-i18n, omni-cl
 
   const rimSrc = fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8');
   assert.ok(rimSrc.includes('bus.observeVisibility(p') && rimSrc.includes('bus.observeSize(box') && rimSrc.includes("bus.measure('rim:rects'"), 'prism-rim-canvas must integrate observeVisibility, observeSize and measure');
-
-  const hiSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'host-i18n', 'host-i18n-runtime.js'), 'utf8');
-  assert.ok(hiSrc.includes('classTokenCache') && hiSrc.includes('raw.charCodeAt(i)') && hiSrc.includes("domBusInst.subscribe('host-i18n-dom'"), 'host-i18n must use WeakMap+charCodeAt getClassTokens and dom-bus subscribe');
 });
 
 test('V8 hot-path: omni-client BARE_TOKEN_RE O(n) pre-check prunes pure prose & slash-heavy non-extension lines without regression', () => {

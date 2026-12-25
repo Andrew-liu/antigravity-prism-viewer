@@ -1,4 +1,4 @@
-// 分通道无损卸载表达式集合与主帧 Isolated Context 协同静音表达式
+// 分通道无损卸载表达式集合
 'use strict';
 
 const OMNI_REMOVE_EXPRESSION = `(() => {
@@ -13,135 +13,6 @@ const OMNI_REMOVE_EXPRESSION = `(() => {
   try { delete window.__agPrismOmniServerMeta; } catch {}
   try { delete window.__agPrismOmniBootCfg; delete globalThis.__agPrismOmniBootCfg; } catch {}
   try { delete window.__agPrismOmniDisableAutoBoot; delete globalThis.__agPrismOmniDisableAutoBoot; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
-const HOST_I18N_REMOVE_EXPRESSION = `(() => {
-  try { window.__agPrismHostI18n?.destroy?.(); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-prism-host-i18n'); } catch {}
-  try { delete window.__agPrismHostI18n; } catch {}
-  try { delete globalThis.__agPrismHostI18n; } catch {}
-  try { delete window.__agPrismHostI18nFactory; } catch {}
-  try { delete globalThis.__agPrismHostI18nFactory; } catch {}
-  try { delete window.__agPrismHostI18nReversePatterns; } catch {}
-  try { delete globalThis.__agPrismHostI18nReversePatterns; } catch {}
-  return { ok: true, status: 'off' };
-})()`;
-
-const ISOLATED_HOST_I18N_PAUSE_EXPRESSION = `(() => {
-  try {
-    const g = globalThis;
-    const prev = g.__agPrismIsoHostI18nState;
-    if (prev && prev.paused) {
-      return { ok: true, detected: true, paused: true, alreadyPaused: true, provider: prev.provider || null };
-    }
-    const st = {
-      paused: false,
-      provider: null,
-      agyCachePaused: false,
-      agyCacheRef: null,
-      agyOrigHasDesc: null,
-      agyOrigGetDesc: null,
-      hansSwitched: false,
-      hansPrevLang: null,
-      patchObserverPaused: false,
-      patchObserverRef: null,
-      patchObserverTarget: null,
-      patchObserverOpts: null,
-    };
-    if (
-      g.__AGY_CACHE__ &&
-      typeof g.__AGY_CACHE__.has === 'function' &&
-      typeof g.__AGY_CACHE__.get === 'function' &&
-      (g.__AGY_I18N_INITIALIZED__ || g.__AGY_I18N_DATA__)
-    ) {
-      const cache = g.__AGY_CACHE__;
-      st.agyCacheRef = cache;
-      st.agyOrigHasDesc = Object.getOwnPropertyDescriptor(cache, 'has') || null;
-      st.agyOrigGetDesc = Object.getOwnPropertyDescriptor(cache, 'get') || null;
-      Object.defineProperty(cache, 'has', { value: () => true, configurable: true, writable: true });
-      Object.defineProperty(cache, 'get', { value: () => null, configurable: true, writable: true });
-      st.agyCachePaused = true;
-      st.paused = true;
-      st.provider = 'yiheng8023';
-    }
-    if (typeof g.__antigravityZhSetLang === 'function') {
-      let stored = null;
-      try { stored = g.localStorage && g.localStorage.getItem('antigravityHansLang'); } catch {}
-      const norm = stored !== null ? String(stored).trim().toLowerCase() : '';
-      if (stored === null || (norm !== 'en' && norm !== 'en-us' && norm !== 'off' && norm !== 'false' && norm !== '0')) {
-        st.hansPrevLang = stored && String(stored).trim() ? String(stored).trim() : 'zh-CN';
-        try {
-          g.__antigravityZhSetLang('en');
-          st.hansSwitched = true;
-          st.paused = true;
-          if (!st.provider) st.provider = 'yuexps/Antigravity-Hans';
-        } catch {}
-      }
-    } else if (
-      g.__antigravityZhPatchObserver &&
-      typeof g.__antigravityZhPatchObserver.disconnect === 'function' &&
-      typeof g.__antigravityZhPatchObserver.observe === 'function'
-    ) {
-      try {
-        const obs = g.__antigravityZhPatchObserver;
-        st.patchObserverRef = obs;
-        st.patchObserverTarget = obs._target || obs.target || (typeof document !== 'undefined' && (document.documentElement || document.body)) || null;
-        st.patchObserverOpts = obs.options || { childList: true, subtree: true, characterData: true };
-        obs.disconnect();
-        st.patchObserverPaused = true;
-        st.paused = true;
-        if (!st.provider) st.provider = 'yuexps/Antigravity-Hans';
-      } catch {}
-    }
-    if (!st.paused) {
-      return { ok: true, detected: false, paused: false, alreadyPaused: false, provider: null };
-    }
-    g.__agPrismIsoHostI18nState = st;
-    return { ok: true, detected: true, paused: true, alreadyPaused: false, provider: st.provider };
-  } catch (e) {
-    return { ok: false, error: String(e && e.message ? e.message : e) };
-  }
-})()`;
-
-const ISOLATED_HOST_I18N_RESUME_EXPRESSION = `(() => {
-  try {
-    const g = globalThis;
-    const st = g.__agPrismIsoHostI18nState;
-    if (!st || !st.paused) {
-      return { ok: true, resumed: false, provider: null };
-    }
-    try { delete g.__agPrismIsoHostI18nState; } catch { g.__agPrismIsoHostI18nState = null; }
-    if (st.agyCachePaused && st.agyCacheRef) {
-      try {
-        if (st.agyOrigHasDesc) Object.defineProperty(st.agyCacheRef, 'has', st.agyOrigHasDesc);
-        else delete st.agyCacheRef.has;
-        if (st.agyOrigGetDesc) Object.defineProperty(st.agyCacheRef, 'get', st.agyOrigGetDesc);
-        else delete st.agyCacheRef.get;
-      } catch {}
-      try {
-        if (typeof g.__AGY_RUN_FULL_SCAN__ === 'function') g.__AGY_RUN_FULL_SCAN__();
-      } catch {}
-    }
-    if (st.patchObserverPaused && st.patchObserverRef && st.patchObserverTarget) {
-      try { st.patchObserverRef.observe(st.patchObserverTarget, st.patchObserverOpts); } catch {}
-    }
-    if (st.hansSwitched && typeof g.__antigravityZhSetLang === 'function') {
-      try { g.__antigravityZhSetLang(st.hansPrevLang || 'zh-CN'); } catch {}
-    }
-    return { ok: true, resumed: true, provider: st.provider || null };
-  } catch (e) {
-    return { ok: false, error: String(e && e.message ? e.message : e) };
-  }
-})()`;
-
-const SWARM_I18N_REMOVE_EXPRESSION = `(() => {
-  try { window.__agPrismSwarmI18n?.destroy?.(); } catch {}
-  try { document.documentElement?.removeAttribute?.('data-ag-prism-swarm-i18n'); } catch {}
-  try { delete window.__agPrismSwarmI18n; } catch {}
-  try { delete globalThis.__agPrismSwarmI18n; } catch {}
-  try { delete window.__agPrismSwarmI18nFactory; } catch {}
-  try { delete globalThis.__agPrismSwarmI18nFactory; } catch {}
   return { ok: true, status: 'off' };
 })()`;
 
@@ -307,8 +178,6 @@ const SIDEBAR_BEAM_REMOVE_EXPRESSION = `(() => {
 
 const CHANNEL_TEARDOWN_MAP = Object.freeze({
   omni: OMNI_REMOVE_EXPRESSION,
-  hostI18n: HOST_I18N_REMOVE_EXPRESSION,
-  swarmI18n: SWARM_I18N_REMOVE_EXPRESSION,
   inlineDiff: INLINE_DIFF_REMOVE_EXPRESSION,
   settings: SETTINGS_REMOVE_EXPRESSION,
   mascot: MASCOT_REMOVE_EXPRESSION,
@@ -322,10 +191,6 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
 
 module.exports = {
   OMNI_REMOVE_EXPRESSION,
-  HOST_I18N_REMOVE_EXPRESSION,
-  ISOLATED_HOST_I18N_PAUSE_EXPRESSION,
-  ISOLATED_HOST_I18N_RESUME_EXPRESSION,
-  SWARM_I18N_REMOVE_EXPRESSION,
   INLINE_DIFF_REMOVE_EXPRESSION,
   SETTINGS_REMOVE_EXPRESSION,
   MASCOT_REMOVE_EXPRESSION,

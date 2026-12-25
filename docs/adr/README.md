@@ -13,6 +13,7 @@
 | [ADR-006](./ADR-006-zero-innerhtml-and-cssom-hygiene.md) | 运行期 0 `innerHTML`、CSSOM 卫生与桥接观测隔离 | 铁律 ⑥ · [`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs) |
 | [ADR-007](./ADR-007-readonly-trajectory-sqlite.md) | 混合只读轨迹解析边界（只读 `conversations/*.db`） | 铁律 ⑦ · [`security-redteam.test.mjs`](../../test/gates/security-redteam.test.mjs) |
 | [ADR-008](./ADR-008-trilingual-and-script-installer.md) | 纯 UI/统计定位、三语精简与脚本一键安装 | 铁律 ③ ④ ⑦ ⑨ · [`i18n-and-version-sync.test.mjs`](../../test/gates/i18n-and-version-sync.test.mjs) |
+| [ADR-009](./ADR-009-retire-host-localization.md) | 退役宿主 UI 汉化通道（Ch4 `hostI18n` / Ch4.5 `swarmI18n`） | 铁律 ③ ④ ⑨ · [`bundle-budget.test.mjs`](../../test/gates/bundle-budget.test.mjs) |
 
 ## 新增 ADR 流程
 

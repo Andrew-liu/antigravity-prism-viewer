@@ -106,8 +106,6 @@ const LEGACY_SIZE_RATCHET = Object.freeze({
   'vendor/clawd-mascot/octopath-stage-webgl.js': { maxLines: 1920, maxBytes: 83926 },
   'vendor/clawd-mascot/tavern-atlas-data.js': { maxLines: 39, maxBytes: 236452 },
   'vendor/effort-slider/upstream-client.js': { maxLines: 2525, maxBytes: 139337 },
-  'vendor/host-i18n/host-i18n-runtime.js': { maxLines: 4060, maxBytes: 141820 },
-  'vendor/host-i18n/swarm-i18n-runtime.js': { maxLines: 1117, maxBytes: 35924 },
   'vendor/inline-diff/inline-diff-client.js': { maxLines: 1460, maxBytes: 69394 },
   'vendor/omni-viewer/omni-client.js': { maxLines: 3240, maxBytes: 133430 },
   'vendor/omni-viewer/omni-server.mjs': { maxLines: 1413, maxBytes: 52674 },

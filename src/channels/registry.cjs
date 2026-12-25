@@ -84,37 +84,6 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     cfgSig: (cfg) => (cfg?.omniModule === 'off' || cfg?.omniModule === false ? 'off' : String(cfg?.omniModule || 'on')),
   }),
   defineSpec({
-    id: 'hostI18n', cacheFormat: 'runtimeAndDict', channelNumber: 4, order: 40, tier: 'i18n',
-    label: 'Host UI Localization', configKeys: ['hostLocalization', 'language'],
-    files: ['vendor/host-i18n/reverse-patterns.js', 'vendor/host-i18n/host-i18n-runtime.js', 'vendor/host-i18n/zh-CN.json'],
-    mountGlobal: '__agPrismHostI18n', respectSkippedByLiveCfg: true, budgetBytes: 560 * 1024,
-    probeLines: [
-      'hasHostI18n: Boolean(window.__agPrismHostI18n)',
-      "hostI18nMode: String(window.__agPrismHostI18n?.getStatus?.()?.mode || '')",
-      "hostI18nCodeHash: String(window.__agPrismHostI18n?.__prismCodeHash || '')",
-    ],
-    fieldOverrides: {
-      hashField: '', hashSrcField: '', cdpShouldFn: 'shouldEnableHostI18n',
-      cdpBuildFn: 'buildHostI18nExpression', cdpRemoveConst: 'HOST_I18N_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: () => false,
-    cfgSig: (cfg) => `${cfg?.hostLocalization || 'auto'}:${cfg?.language || cfg?.lang || 'auto'}`,
-  }),
-  defineSpec({
-    id: 'swarmI18n', cacheFormat: 'runtimeAndDict', channelNumber: 4.5, order: 45, tier: 'i18n',
-    injectMode: 'oopif-swarm', precompileOnBoot: false,
-    label: 'Swarm Board Localization', configKeys: ['hostLocalization', 'language'],
-    files: ['vendor/host-i18n/swarm-i18n-runtime.js', 'vendor/host-i18n/swarm-zh-CN.json'],
-    mountGlobal: '__agPrismSwarmI18n', probeKey: '', probeHashKey: '', probeExpr: '', budgetBytes: 48 * 1024,
-    fieldOverrides: {
-      hashSrcField: '', scriptField: '', mountedField: '', sigField: '', scriptSigField: '',
-      probeHasField: '', probeHashField: '', cdpShouldFn: 'shouldEnableSwarmI18n',
-      cdpBuildFn: 'buildSwarmI18nExpression', cdpRemoveConst: 'SWARM_I18N_REMOVE_EXPRESSION',
-    },
-    defaultShouldEnable: () => false,
-    cfgSig: (cfg) => `${cfg?.hostLocalization || 'auto'}:${cfg?.language || cfg?.lang || 'auto'}`,
-  }),
-  defineSpec({
     id: 'inlineDiff', cacheFormat: 'minCode', channelNumber: 6, order: 60, tier: 'core', topLevelPack: true,
     label: 'Inline Diff Preview', files: ['vendor/inline-diff/inline-diff-client.js'],
     mountGlobal: '__agPrismInlineDiff', bindingConst: 'INLINE_DIFF_BINDING',
@@ -381,8 +350,6 @@ function createChannelRegistry({ builders, readConfig }) {
       builders.buildOmniClientExpression,
       (_cfg, opts) => builders.buildOmniClientExpression(null, null, opts)
     ),
-    bindEntry('hostI18n', builders.shouldEnableHostI18n, builders.buildHostI18nExpression, (cfg, opts) => builders.buildHostI18nExpression(cfg, null, opts)),
-    bindEntry('swarmI18n', builders.shouldEnableSwarmI18n, builders.buildSwarmI18nExpression, (cfg, opts) => builders.buildSwarmI18nExpression(cfg, null, opts)),
     bindEntry('inlineDiff', alwaysEnabled, builders.buildInlineDiffInjectExpression),
     bindEntry('settings', alwaysEnabled, builders.buildSettingsChannelExpression),
     bindEntry('mascot', builders.shouldEnableMascot, builders.buildMascotChannelExpression),

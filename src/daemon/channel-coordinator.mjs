@@ -133,9 +133,6 @@ export function isSpecEnabledForConfig(cdpMod, spec, cfg) {
 export function computeSpecCfgSig(spec, cfg, exprHash = '') {
   try {
     if (!spec) return '';
-    if (spec.id === 'hostI18n') {
-      return typeof spec.cfgSig === 'function' ? spec.cfgSig(cfg) : `${cfg?.hostLocalization || 'auto'}:${cfg?.language || cfg?.lang || 'auto'}`;
-    }
     if (spec.tracksSkippedNonHost) {
       return exprHash;
     }

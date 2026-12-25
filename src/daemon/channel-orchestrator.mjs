@@ -22,7 +22,6 @@ import {
   computeSpecCfgSig,
 } from './channel-coordinator.mjs';
 import { ChannelServiceManager } from './channel-services.mjs';
-import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import {
   ensureChannelBinding,
   removeChannelBinding,
@@ -83,18 +82,6 @@ export class ChannelOrchestrator {
         }
       },
     });
-
-    this.swarmManager = new SwarmSessionManager({
-      getCdp: () => this.getCdp(),
-      isRunning: () => this.isRunning(),
-      log: (m) => this.log(m),
-      redact: (t) => this.redact(t),
-      getBrowserSession: () => this.sessionRegistry.browserSession,
-      getSessions: () => this.sessionRegistry.sessions,
-      getManagedTimers: () => this.sessionRegistry._managedTimers,
-      getChannelCacheOpts: (defer) => this.getChannelCacheOpts(defer),
-      scheduleBundleCacheFlush: () => this.scheduleBundleCacheFlush(),
-    });
   }
 
   get sessionRegistry() { return this._deps.sessionRegistry; }
@@ -129,16 +116,11 @@ export class ChannelOrchestrator {
   }
 
   getChannelExpr(id) {
-    if (id === 'swarmI18n') return this.swarmManager.swarmI18nExpr;
     return this._getSlot(id).expr;
   }
 
   setChannelExpr(id, expr) {
     const next = typeof expr === 'string' ? expr : expr === null || expr === undefined ? '' : expr;
-    if (id === 'swarmI18n') {
-      this.swarmManager.swarmI18nExpr = next;
-      return next;
-    }
     const spec = this.getRegisteredChannel(id);
     const slot = this._getSlot(id);
     slot.expr = next;
@@ -148,15 +130,10 @@ export class ChannelOrchestrator {
   }
 
   getChannelHash(id) {
-    if (id === 'swarmI18n') return this.swarmManager.swarmI18nCodeHash;
     return this._getSlot(id).hash;
   }
 
   setChannelHash(id, hash) {
-    if (id === 'swarmI18n') {
-      this.swarmManager.swarmI18nCodeHash = String(hash || '');
-      return;
-    }
     this._getSlot(id).hash = String(hash || '');
   }
 
@@ -343,16 +320,6 @@ export class ChannelOrchestrator {
       return this.setChannelExpr('omni', expr);
     }
 
-    if (id === 'hostI18n') {
-      if (typeof cdp?.buildHostI18nExpression !== 'function' || !this.isChannelEnabled(spec, cfg)) {
-        return this.setChannelExpr('hostI18n', '');
-      }
-      const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
-      const expr = opts ? buildFn(cfg, null, opts) : buildFn(cfg);
-      if (cacheOpts === undefined && opts && this.isRunning()) this.scheduleBundleCacheFlush();
-      return this.setChannelExpr('hostI18n', expr);
-    }
-
     if (typeof cdpBuildFn !== 'function') {
       return this.setChannelExpr(id, '');
     }
@@ -423,8 +390,7 @@ export class ChannelOrchestrator {
     const activeSpecs = Array.isArray(cdp?.CHANNEL_REGISTRY) && cdp.CHANNEL_REGISTRY.length > 0 ? cdp.CHANNEL_REGISTRY : CHANNEL_STATIC_SPECS;
     for (const spec of activeSpecs) {
       if (!spec.precompileOnBoot) {
-        if (spec.id === 'swarmI18n') this.swarmManager.resetCompiledCache();
-        else this.setChannelExpr(spec.id, '');
+        this.setChannelExpr(spec.id, '');
         continue;
       }
       this.buildChannelExpr(spec, cfg, cacheOpts);

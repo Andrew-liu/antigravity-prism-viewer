@@ -523,7 +523,6 @@ test('inject expression mounts cleanly without model-button or telemetry conflic
       'convRipple',
       'logoInk',
       'language',
-      'hostLocalization',
       'effortMemory',
       'composerRestyle',
       'placeholderStyle',

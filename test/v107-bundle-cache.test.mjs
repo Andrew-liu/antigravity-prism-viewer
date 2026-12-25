@@ -523,12 +523,11 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
   const origReadFileSync = fs.readFileSync;
   const origJsonParse = JSON.parse;
   try {
-    // 1) Enable all 8 precompiled sub-channels (omni, hostI18n, inlineDiff, mascot, telemetry, effortSlider, workbenchEnhancer, dashboard)
+    // 1) Enable all precompiled sub-channels (omni, inlineDiff, mascot, telemetry, effortSlider, workbenchEnhancer, dashboard, composerFrost, sidebarBeam)
     const cdpSeed = loadFreshCdp(snap.cdpPath);
     cdpSeed.writeConfig({
       ...cdpSeed.DEFAULT_CONFIG,
       omniModule: 'on',
-      hostLocalization: 'on',
       dashboardModule: 'on',
     });
 
@@ -541,7 +540,6 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
     const coldInjectExpr = dCold.rebuildBundle();
     assert.equal(fs.existsSync(cachePath), true);
     assert.ok(dCold.omniExpr.length > 0);
-    assert.ok(dCold.hostI18nExpr.length > 0);
     assert.ok(dCold.inlineDiffExpr.length > 0);
     assert.ok(dCold.mascotExpr.length > 0);
     assert.ok(dCold.telemetryExpr.length > 0);
@@ -583,7 +581,6 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
 
     assert.equal(hitInjectExpr, coldInjectExpr);
     assert.equal(dHit.omniExpr, dCold.omniExpr);
-    assert.equal(dHit.hostI18nExpr, dCold.hostI18nExpr);
     assert.equal(dHit.inlineDiffExpr, dCold.inlineDiffExpr);
     assert.equal(dHit.mascotExpr, dCold.mascotExpr);
     assert.equal(dHit.telemetryExpr, dCold.telemetryExpr);
@@ -595,9 +592,8 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
 
     const hitStats = dHit.cdp.getBundleCacheStats();
     assert.equal(hitStats.diskHits, 1);
-    assert.equal(hitStats.channelDiskHits, 10);
+    assert.equal(hitStats.channelDiskHits, 9);
     assert.equal(hitStats.channelHitsByName.omni, 1);
-    assert.equal(hitStats.channelHitsByName.hostI18n, 1);
     assert.equal(hitStats.channelHitsByName.inlineDiff, 1);
     assert.equal(hitStats.channelHitsByName.mascot, 1);
     assert.equal(hitStats.channelHitsByName.telemetry, 1);
@@ -605,6 +601,7 @@ test('v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-c
     assert.equal(hitStats.channelHitsByName.workbenchEnhancer, 1);
     assert.equal(hitStats.channelHitsByName.dashboard, 1);
     assert.equal(hitStats.channelHitsByName.composerFrost, 1);
+    assert.equal(hitStats.channelHitsByName.sidebarBeam, 1);
     assert.equal(hitStats.compileUnifiedRuns, 0);
     assert.equal(hitStats.channelCompileRuns, 0);
 

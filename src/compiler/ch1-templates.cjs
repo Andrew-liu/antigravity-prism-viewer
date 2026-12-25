@@ -202,11 +202,11 @@ function createCh1Templates({
           T(() => ra('data-ag-prism-mode,data-ag-prism-chat-kind,data-ag-prism-chat-telemetry,data-ag-cs-space,data-ag-cs-space-palette,data-ag-cs-space-accent'));
         } else T(() => W.__agPrismSidebar?.sync?.(e, W.__agPrismSidebarMeta || null));
         T(() => {
-          const m = e?.hostLocalization, l = e?.language;
-          const navL = String((typeof navigator !== 'undefined' && (navigator.languages?.[0] || navigator.language)) || '').trim();
-          if (m === 'off' || m === 'on') W.__agPrismHostI18n?.setMode?.(m);
-          else if ((l && l !== 'zh-CN' && l !== 'tr' && l !== 'auto') || ((!l || l === 'auto') && navL && !/^(?:zh(?:$|-(?:cn|hans|sg)(?:-|$))|tr(?:$|-))/i.test(navL))) W.__agPrismHostI18n?.destroy?.();
-          else W.__agPrismHostI18n?.setMode?.('auto');
+          if (W.__agPrismHostI18n) {
+            W.__agPrismHostI18n.destroy?.();
+            try { delete W.__agPrismHostI18n; } catch {}
+            D.documentElement?.removeAttribute?.('data-ag-prism-host-i18n');
+          }
         });
         if (off(e?.mascot)) {
           T(() => W.__agDualMascotRig?.dispose?.()); T(() => api.sync?.());

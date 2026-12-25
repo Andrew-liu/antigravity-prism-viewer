@@ -168,7 +168,6 @@
     convRipple: mkSp(['off', 'subtle', 'medium', 'full'], 'off', { on: 'medium', true: 'medium', false: 'off' }),
     logoInk: mkSp(['accent', 'foreground']),
     language: mkSp(['auto', 'zh-CN', 'zh-TW', 'en'], 'auto', { yue: 'zh-CN', 'zh-HK': 'zh-TW', 'zh-MO': 'zh-TW' }),
-    hostLocalization: S_AUTO,
     composerRestyle: S_T,
     composerFrost: S_ON,
     placeholderStyle: mkSp(['studio', 'host']),
@@ -1500,7 +1499,7 @@
     return spec.allowed.includes(val) ? { valid: true, value: val } : { valid: false };
   };
 
-  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.8') => {
+  const buildSanitizedConfigExport = (currentSettings = {}, _unused = null, version = '2.0.9') => {
     const settings = {};
     for (const [k, spec] of O.entries(PRISM_SETTINGS_SCHEMA)) {
       if (k === 'language' && String(currentSettings[k] ?? '').trim().toLowerCase() === 'auto') {
@@ -1510,7 +1509,7 @@
       const c = sanitizeKeyVal(k, currentSettings[k]);
       settings[k] = c.valid ? c.value : spec.default;
     }
-    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.8'), exportedAt: new Date().toISOString(), settings };
+    return { schema: 'antigravity-prism-viewer-config-v2', version: String(version || '2.0.9'), exportedAt: new Date().toISOString(), settings };
   };
 
   const validateImportedConfigJson = (rawInput) => {
@@ -1707,8 +1706,7 @@
       const isLightTheme =
         themeAttr === 'light' ||
         (!themeAttr && (Boolean(de?.[K_CL]?.contains?.('light')) || Boolean(doc.body?.[K_CL]?.contains?.('light'))));
-      const hiState = de?.getAttribute?.('data-ag-prism-host-i18n') || '';
-      const sigParts = [l, isLightTheme ? 1 : 0, hiState, ns];
+      const sigParts = [l, isLightTheme ? 1 : 0, ns];
       for (const k of SCHEMA_KEYS) sigParts.push(effVal(k, l));
       const nextSig = sigParts.join('\x1f');
       if (rootEl.__lastSyncSig === nextSig) return;
@@ -1875,87 +1873,6 @@
           rootEl.__agMascotStageApi.sync();
           if (rootEl.__agMascotStageApi.isOpen()) rootEl.__agMascotStageApi.renderNow();
         } catch {}
-      }
-      const hiRow = qs(rootEl, '[data-ag-cs-row="hostLocalization"]');
-      const hiDescEl = hiRow ? qs(hiRow, '[data-k="d"]') : null;
-      if (hiDescEl) {
-        const hiModeNow = effVal('hostLocalization', l);
-        const hiDisabledNow = hiModeNow === 'off' || (hiModeNow === 'auto' && l !== 'zh-CN');
-        let extZhActive = false;
-        if (hiDisabledNow) {
-          try {
-            const winRef = doc.defaultView || globalThis;
-            if (
-              winRef?.__antigravityZhInstalled ||
-              winRef?.__AGY_HANS__ ||
-              qs(doc, '[data-agy-hans-ui], #agy-theme-switcher, #antigravity-translation-audit')
-            ) {
-              extZhActive = true;
-            } else {
-              for (const hn of qa(doc, '[data-testid="new-conversation-button"], [role="dialog"] h1, [role="dialog"] h2, [data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"]')) {
-                if (hn && !hn.closest?.('#' + SETTINGS_SEC_ID) && /[\u4e00-\u9fff]/.test(String(hn.textContent || ''))) {
-                  extZhActive = true;
-                  break;
-                }
-              }
-            }
-          } catch {}
-        }
-        const isOffEnforced = hiState === 'off-enforced';
-        const isOffBlocked = hiState === 'off-blocked';
-        const hiWarn =
-          hiModeNow === 'auto' && hiState === 'yielded' && u.hostI18nYieldHint
-            ? '1'
-            : !isOffBlocked && hiDisabledNow && extZhActive && u.hostI18nOffExtHint
-              ? 'ext'
-              : '';
-        const hiText =
-          hiWarn === '1'
-            ? u.hostI18nYieldHint
-            : hiWarn === 'ext'
-              ? u.hostI18nOffExtHint
-              : (u.setHostI18nDesc || '');
-        if (hiDescEl[K_TC] !== hiText) hiDescEl[K_TC] = hiText;
-        if (hiWarn) sa(hiDescEl, 'data-ag-cs-hi-warn', hiWarn);
-        else ra(hiDescEl, 'data-ag-cs-hi-warn');
-
-        const titleLine = qs(hiRow, '.ag-cs-settings-title-line');
-        let hiBadge = titleLine ? qs(titleLine, '[data-ag-cs-hi-badge="1"]') : null;
-        if (isOffEnforced && titleLine) {
-          if (!hiBadge) {
-            hiBadge = doc.createElement('span');
-            hiBadge.className = 'ag-cs-repo-chip';
-            sa(hiBadge, 'data-ag-cs-hi-badge', '1');
-            sa(hiBadge, 'data-status', 'ok');
-            ap(titleLine, hiBadge);
-          }
-          const badgeTxt = u.hostLocStatusEnforced || 'Enforcing native English UI';
-          if (hiBadge[K_TC] !== badgeTxt) hiBadge[K_TC] = badgeTxt;
-          hiBadge.hidden = false;
-          ra(hiBadge, 'hidden');
-        } else if (hiBadge) {
-          hiBadge.hidden = true;
-          sa(hiBadge, 'hidden');
-        }
-
-        const textCol = hiDescEl.parentElement;
-        let hiBlockedBar = textCol ? qs(textCol, '[data-ag-cs-hi-blocked="1"]') : null;
-        if (isOffBlocked && textCol) {
-          if (!hiBlockedBar) {
-            hiBlockedBar = doc.createElement('div');
-            hiBlockedBar.className = 'ag-cs-beta-notice';
-            if (hiBlockedBar.style) hiBlockedBar.style.marginTop = '4px';
-            sa(hiBlockedBar, 'data-ag-cs-hi-blocked', '1');
-            ap(textCol, hiBlockedBar);
-          }
-          const blkTxt = u.hostLocStatusBlocked || 'External localization override blocked by loop guard.';
-          if (hiBlockedBar[K_TC] !== blkTxt) hiBlockedBar[K_TC] = blkTxt;
-          hiBlockedBar.hidden = false;
-          ra(hiBlockedBar, 'hidden');
-        } else if (hiBlockedBar) {
-          hiBlockedBar.hidden = true;
-          sa(hiBlockedBar, 'hidden');
-        }
       }
     };
 
@@ -2125,7 +2042,6 @@
             ]),
             RS('logoInk', [['accent', U('optAccent')], ['foreground', U('optForeground')]]),
             RS('language', langOpts),
-            RS('hostLocalization', [['auto', U('optHostI18nAuto', 'Auto')], ['on', U('optHostI18nOn', U('onLabel', 'On'))], ['off', U('optHostI18nOff', U('offLabel', 'Off'))]], 'HostI18n'),
             RS('composerRestyle', onOff, 'Composer'),
             R('composerFrost', 'setComposerFrostTitle', 'setComposerFrostDesc', onOffStr),
             RS('placeholderStyle', [['studio', 'Studio'], ['host', U('optPlaceholderHost')]], 'Placeholder'),
@@ -2254,7 +2170,7 @@
               sections: [
                 { id: 'theme', keys: ['palette', 'lightPreset', 'accentTone', 'cornerStyle', 'logoInk'] },
                 { id: 'motion', keys: ['ambientIntensity', 'darkAuraStyle', 'darkAura', 'motionLevel', 'targetFps', 'homeRipple', 'convRipple'] },
-                { id: 'locale', keys: ['language', 'hostLocalization'] },
+                { id: 'locale', keys: ['language'] },
               ],
             },
             {
