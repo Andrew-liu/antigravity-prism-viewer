@@ -82,6 +82,24 @@
       return raw === 'auto' ? W?.navigator?.language || 'en' : raw;
     };
 
+    const pendingDash = new Map();
+    let prevDashResolve = null;
+    const dispatchDash = (rid, data) => {
+      const p = pendingDash.get(rid);
+      if (p) {
+        pendingDash.delete(rid);
+        clearTimeout(p.t);
+        p.r(data || { ok: false });
+        return;
+      }
+      if (typeof prevDashResolve === 'function') prevDashResolve(rid, data);
+    };
+    const ensureDashResolver = () => {
+      if (W[DASH_RESOLVE] === dispatchDash) return;
+      if (typeof W[DASH_RESOLVE] === 'function') prevDashResolve = W[DASH_RESOLVE];
+      W[DASH_RESOLVE] = dispatchDash;
+    };
+
     const callDaemon = (action, input = {}) => {
       if (typeof opts.invokeAction === 'function') {
         return Promise.resolve(opts.invokeAction(action, input));
@@ -96,33 +114,19 @@
       }
       return new Promise((resolve) => {
         const id = 700_000_000 + reqSeq++;
-        const prev = W[DASH_RESOLVE];
-        let done = false;
+        ensureDashResolver();
         const timeoutMs = action === 'overview' || action === 'refresh' ? 15000 : 8000;
-        const timer = setTimeout(() => {
-          if (done) return;
-          done = true;
-          if (W[DASH_RESOLVE] === cb) W[DASH_RESOLVE] = prev;
+        const t = setTimeout(() => {
+          if (!pendingDash.delete(id)) return;
           resolve({ ok: false, timeout: true });
         }, timeoutMs);
-        const cb = (rid, data) => {
-          if (rid === id) {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            if (W[DASH_RESOLVE] === cb) W[DASH_RESOLVE] = prev;
-            resolve(data || { ok: false });
-            return;
-          }
-          if (typeof prev === 'function') prev(rid, data);
-        };
-        W[DASH_RESOLVE] = cb;
+        t?.unref?.();
+        pendingDash.set(id, { t, r: resolve });
         try {
           fn(JSON.stringify({ id, action, input }));
         } catch {
-          done = true;
-          clearTimeout(timer);
-          if (W[DASH_RESOLVE] === cb) W[DASH_RESOLVE] = prev;
+          pendingDash.delete(id);
+          clearTimeout(t);
           resolve({ ok: false });
         }
       });
@@ -759,6 +763,13 @@
           try { hostEl.remove?.(); } catch {}
         }
         borrowCtrl?.destroy?.();
+        for (const p of pendingDash.values()) { clearTimeout(p.t); p.r({ ok: false, destroyed: true }); }
+        pendingDash.clear();
+        if (W && W[DASH_RESOLVE] === dispatchDash) {
+          if (prevDashResolve) W[DASH_RESOLVE] = prevDashResolve;
+          else try { delete W[DASH_RESOLVE]; } catch { W[DASH_RESOLVE] = undefined; }
+        }
+        prevDashResolve = null;
         if (navMutTimer !== null) { clearTimeout(navMutTimer); navMutTimer = null; }
         try { navObserver?.disconnect?.(); } catch {}
         if (D?.removeEventListener) D.removeEventListener('keydown', onKeyDown, true);

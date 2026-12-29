@@ -59,23 +59,21 @@
       dark: { token: '#60A5FA', cache: '#34D399', context: '#A78BFA', quota: '#FBBF24' },
     };
 
-    let destroyed = false;
-    let hostEl = null;
-    let portalEl = null;
-    let shadow = null;
-    let stripEl = null;
-    let cardSlot = null;
-    let activeCard = null;
-    let pinnedCard = false;
-    let hoverTimer = null;
-    let leaveTimer = null;
-    let lastCardClosedAt = 0;
-    let pollTimer = null;
-    let mountObserver = null;
-    let themeObserver = null;
-    let footerRo = null;
-    let footerWidth = 640;
-    let reqSeq = 1;
+    let destroyed = false, hostEl = null, portalEl = null, shadow = null, stripEl = null, cardSlot = null;
+    let activeCard = null, pinnedCard = false, hoverTimer = null, leaveTimer = null, lastCardClosedAt = 0;
+    let pollTimer = null, mountObserver = null, themeObserver = null, footerRo = null, footerWidth = 640;
+    let reqSeq = 1, inFlight = null, inFlightCid = '', prevRes = null;
+    const pendingMap = new Map();
+    const dispatchRes = (rid, data) => {
+      const p = pendingMap.get(rid);
+      if (p) { pendingMap.delete(rid); clearTimeout(p.t); p.r(data); return; }
+      if (typeof prevRes === 'function') prevRes(rid, data);
+    };
+    const ensureRes = () => {
+      if (W[METRICS_RESOLVE] === dispatchRes) return;
+      if (typeof W[METRICS_RESOLVE] === 'function') prevRes = W[METRICS_RESOLVE];
+      W[METRICS_RESOLVE] = dispatchRes;
+    };
     let cfg = opts.initialConfig && typeof opts.initialConfig === 'object' ? { ...opts.initialConfig } : {};
     let colors = extractColorsFromCfg(cfg, defaults);
     const pills = {};
@@ -415,6 +413,7 @@
         cardsMod?.resetSessionState?.(state, reqCid);
         renderPillTexts();
       }
+      if (inFlight && inFlightCid === reqCid) return inFlight;
       const reqInput = reqCid ? { includeConversations: false, conversationId: reqCid } : { includeConversations: false };
       const acceptRes = (res) => {
         if (!res || destroyed) return res || null;
@@ -423,43 +422,26 @@
         ingestMetrics(res, reqCid || curCid);
         return res;
       };
+      const track = (p) => {
+        const q = p.finally(() => { if (inFlight === q) { inFlight = null; inFlightCid = ''; } });
+        inFlight = q;
+        inFlightCid = reqCid;
+        return q;
+      };
       const bridge = W?.__agPrismMetricsBridge;
       if (bridge && typeof bridge.getMetrics === 'function') {
-        return Promise.resolve(bridge.getMetrics(reqInput)).then(acceptRes).catch(() => null);
+        return track(Promise.resolve(bridge.getMetrics(reqInput)).then(acceptRes).catch(() => null));
       }
       const callFn = W?.[METRICS_CALL];
       if (typeof callFn !== 'function') return Promise.resolve(null);
-      return new Promise((resolve) => {
+      return track(new Promise((resolve) => {
         const id = 800_000_000 + reqSeq++;
-        const prev = W[METRICS_RESOLVE];
-        let done = false;
-        const timer = setTimeout(() => {
-          if (done) return;
-          done = true;
-          if (W[METRICS_RESOLVE] === cb) W[METRICS_RESOLVE] = prev;
-          resolve(null);
-        }, 2200);
-        const cb = (rid, data) => {
-          if (rid === id) {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            if (W[METRICS_RESOLVE] === cb) W[METRICS_RESOLVE] = prev;
-            resolve(acceptRes(data));
-            return;
-          }
-          if (typeof prev === 'function') prev(rid, data);
-        };
-        W[METRICS_RESOLVE] = cb;
-        try {
-          callFn(JSON.stringify({ id, input: reqInput }));
-        } catch {
-          done = true;
-          clearTimeout(timer);
-          if (W[METRICS_RESOLVE] === cb) W[METRICS_RESOLVE] = prev;
-          resolve(null);
-        }
-      });
+        ensureRes();
+        const t = setTimeout(() => { if (pendingMap.delete(id)) resolve(null); }, 2200);
+        t?.unref?.();
+        pendingMap.set(id, { t, r: (data) => resolve(acceptRes(data)) });
+        try { callFn(JSON.stringify({ id, input: reqInput })); } catch { pendingMap.delete(id); clearTimeout(t); resolve(null); }
+      }));
     };
 
     const buildDom = () => {
@@ -662,16 +644,14 @@
     if (typeof W?.MutationObserver === 'function' && D?.body) {
       try {
         mountObserver = new W.MutationObserver(() => {
-          if (destroyed || mountMutTimer !== null) return;
-          const needMount = !(hostEl && hostEl.isConnected);
-          const nextCid = needMount ? '' : getActiveConvId();
-          if (!needMount && (!nextCid || nextCid === state.activeConvId)) return;
+          if (destroyed || mountMutTimer !== null || D?.hidden) return;
           mountMutTimer = setTimeout(() => {
             mountMutTimer = null;
             if (destroyed) return;
             if (!hostEl || !hostEl.isConnected) ensureMounted();
             onConvSwapCheck();
-          }, 80);
+          }, 160);
+          mountMutTimer?.unref?.();
         });
         mountObserver.observe(D.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-cascade-id'] });
       } catch {}
@@ -748,29 +728,24 @@
         clearHoverTimers();
         if (mountMutTimer !== null) { clearTimeout(mountMutTimer); mountMutTimer = null; }
         if (pollTimer !== null) { clearTimeout(pollTimer); pollTimer = null; }
-        try { mountObserver?.disconnect?.(); } catch {}
-        try { themeObserver?.disconnect?.(); } catch {}
-        try { footerRo?.disconnect?.(); } catch {}
-        if (D?.removeEventListener) {
-          D.removeEventListener('click', onDocClick, true);
-          D.removeEventListener('keydown', onKeyDown, true);
+        for (const p of pendingMap.values()) { clearTimeout(p.t); p.r(null); }
+        pendingMap.clear();
+        inFlight = null; inFlightCid = '';
+        if (W && W[METRICS_RESOLVE] === dispatchRes) {
+          if (prevRes) W[METRICS_RESOLVE] = prevRes;
+          else try { delete W[METRICS_RESOLVE]; } catch { W[METRICS_RESOLVE] = undefined; }
         }
+        prevRes = null;
+        for (const o of [mountObserver, themeObserver, footerRo]) { try { o?.disconnect?.(); } catch {} }
+        if (D?.removeEventListener) { D.removeEventListener('click', onDocClick, true); D.removeEventListener('keydown', onKeyDown, true); }
         if (W?.removeEventListener) W.removeEventListener('popstate', onConvSwapCheck);
-        try { hostEl?.remove?.(); } catch {}
-        try { portalEl?.remove?.(); } catch {}
+        for (const n of [hostEl, portalEl]) { try { n?.remove?.(); } catch {} }
         hostEl = portalEl = shadow = stripEl = cardSlot = null;
-        try { if (W?.__agPrismTelemetry?.isDestroyed?.()) delete W.__agPrismTelemetry; } catch {}
-        try { if (G?.__agPrismTelemetry?.isDestroyed?.()) delete G.__agPrismTelemetry; } catch {}
+        for (const r of [W, G]) { try { if (r?.__agPrismTelemetry?.isDestroyed?.()) delete r.__agPrismTelemetry; } catch {} }
       },
     };
   }
 
   const inst = typeof document !== 'undefined' && typeof module !== 'object' ? createTelemetryStrip() : null;
-  if (inst) return inst;
-  return {
-    HOST_ID,
-    COLOR_CFG_MAP,
-    computeAdaptiveDensity,
-    createTelemetryStrip,
-  };
+  return inst || { HOST_ID, COLOR_CFG_MAP, computeAdaptiveDensity, createTelemetryStrip };
 });

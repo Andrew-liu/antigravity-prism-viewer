@@ -445,3 +445,76 @@ test('compiled buildDashboardChannelExpression preserves DASH_CALL/DASH_RESOLVE 
   assert.equal(host.shadowRoot.querySelector('[data-dash-status]'), null);
   win.__agPrismDashboard.destroy();
 });
+
+test('dashboard-client uses flat Map resolver across overlapping out-of-order CDP calls and restores on destroy', async () => {
+  const doc = {};
+  const html = makeMiniEl('html');
+  const body = makeMiniEl('body');
+  const nav = makeMiniEl('nav');
+  nav.setAttribute('aria-label', 'Main');
+  body.appendChild(nav);
+  html.appendChild(body);
+  html.setAttribute('data-ag-cs-theme', 'dark');
+  doc.documentElement = html;
+  doc.body = body;
+  doc.createElement = (t) => makeMiniEl(t);
+  doc.createElementNS = (_ns, t) => makeMiniEl(t);
+  doc.createDocumentFragment = () => makeMiniEl('#FRAGMENT');
+  doc.querySelector = (s) => (s.includes('nav') ? nav : null);
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+
+  const sent = [];
+  const externalCalls = [];
+  const externalPrev = (rid, data) => externalCalls.push({ rid, data });
+  const win = {
+    document: doc,
+    navigator: { language: 'zh-CN' },
+    __agPrismDashboardResolve: externalPrev,
+    __agPrismDashboardCall: (raw) => sent.push(JSON.parse(raw)),
+  };
+
+  const dash = dashClientMod.createDashboardClient({
+    win,
+    doc,
+    cssMod: dashCssMod,
+    chartsMod: dashChartsMod,
+    reqsMod: dashReqsMod,
+    sideMod: dashSideMod,
+    initialConfig: { dashboardModule: 'on', language: 'zh-CN' },
+  });
+
+  // Opening on 'requests' tab fires both overview + requests concurrently over CDP
+  dash.openFullscreen('requests');
+  assert.equal(sent.length, 2);
+  const resolverRef = win.__agPrismDashboardResolve;
+  assert.equal(typeof resolverRef, 'function');
+  assert.notEqual(resolverRef, externalPrev);
+
+  // Trigger another refresh while both are still pending -> resolver ref MUST remain unchanged (no chain wrapping)
+  const pRefresh = dash.refresh();
+  assert.equal(sent.length, 3);
+  assert.equal(win.__agPrismDashboardResolve, resolverRef, 'Concurrent dashboard calls must NOT wrap __agPrismDashboardResolve');
+
+  // Resolve out of order (first, third, second)
+  const okOverview = {
+    ok: true,
+    kpi: { totalTokens: 1000, inputTokens: 200, cacheReadTokens: 700, outputTokens: 100, cacheHitPercent: 77.8, totalRequests: 1, errorCount: 0, totalCostUsd: 0.01, anomalyCounts: { total: 0 } },
+    sources: { desktop: { tokens: 1000, requests: 1 }, cli: { tokens: 0, requests: 0 } },
+    models: [],
+    trend: [],
+    heatmap53w: { weeks: 53, activeDays: 1, cells: [] },
+    recentRequests: [],
+  };
+  win.__agPrismDashboardResolve(sent[0].id, okOverview);
+  win.__agPrismDashboardResolve(sent[2].id, okOverview);
+  win.__agPrismDashboardResolve(sent[1].id, { ok: true, items: [], total: 0, hasMore: false });
+  await pRefresh;
+
+  // Unknown ID forwards cleanly to external handler
+  win.__agPrismDashboardResolve(99, { ext: true });
+  assert.deepEqual(externalCalls, [{ rid: 99, data: { ext: true } }]);
+
+  dash.destroy();
+  assert.equal(win.__agPrismDashboardResolve, externalPrev, 'destroy() must restore prior __agPrismDashboardResolve');
+});

@@ -505,3 +505,106 @@ test('quota popup lets user click 5h or 7d card to switch bottom quota pill and 
   assert.equal(qPill2.getAttribute('data-quota-win'), '5h');
   inst2.destroy();
 });
+
+test('telemetry-strip uses flat Map resolver (no closure chain leak), dedupes in-flight same-conv calls, and debounces mountObserver', async () => {
+  const CID_A = 'aaaaaaaa-1111-4222-8333-444444444444';
+  const CID_B = 'bbbbbbbb-2222-4333-8444-555555555555';
+
+  const doc = { hidden: false };
+  const html = makeMiniEl('html', doc);
+  const head = makeMiniEl('head', doc);
+  const body = makeMiniEl('body', doc);
+  const convView = makeMiniEl('div', doc);
+  convView.setAttribute('data-testid', 'conversation-view');
+  convView.setAttribute('data-cascade-id', CID_A);
+  const footer = makeMiniEl('div', doc);
+  footer.className = 'agy-composer-footer';
+  convView.appendChild(footer);
+  body.appendChild(convView);
+  html.appendChild(head);
+  html.appendChild(body);
+  html.setAttribute('data-ag-cs-theme', 'dark');
+
+  let qsCalls = 0;
+  doc.documentElement = html;
+  doc.head = head;
+  doc.body = body;
+  doc.createElement = (t) => makeMiniEl(t, doc);
+  doc.createElementNS = (_ns, t) => makeMiniEl(t, doc);
+  doc.querySelector = (s) => {
+    qsCalls += 1;
+    if (s.includes('conversation-view')) return convView;
+    if (s.includes('agy-composer-footer')) return footer;
+    return null;
+  };
+  doc.querySelectorAll = () => [];
+  doc.getElementById = () => null;
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+
+  const moList = [];
+  class MockMO {
+    constructor(cb) { this._cb = cb; this._target = null; }
+    observe(t) { this._target = t; moList.push(this); }
+    disconnect() { const i = moList.indexOf(this); if (i >= 0) moList.splice(i, 1); }
+  }
+
+  const externalCalls = [];
+  const externalPrev = (rid, data) => externalCalls.push({ rid, data });
+  const cdpCalls = [];
+  const win = {
+    document: doc,
+    location: { pathname: `/c/${CID_A}` },
+    navigator: { language: 'zh-CN' },
+    MutationObserver: MockMO,
+    __agPrismMetricsResolve: externalPrev,
+    __agPrismMetricsCall: (raw) => cdpCalls.push(JSON.parse(raw)),
+  };
+
+  const inst = stripMod.createTelemetryStrip({
+    win,
+    doc,
+    cssMod,
+    cardsMod,
+    autoPoll: false,
+    initialConfig: { telemetryModule: 'on', language: 'zh-CN' },
+  });
+
+  // 1) Overlapping calls for the same conversation share a single in-flight CDP request
+  const p1 = inst.refreshMetrics();
+  const resolverRef = win.__agPrismMetricsResolve;
+  const p2 = inst.refreshMetrics();
+  assert.equal(p1, p2, 'Concurrent same-conversation fetches must share the in-flight promise');
+  assert.equal(cdpCalls.length, 1);
+  assert.equal(win.__agPrismMetricsResolve, resolverRef, 'Resolver must stay a single stable dispatcher');
+
+  // 2) Switch conversation while first request is still pending -> second CDP request starts,
+  //    resolver function reference STILL does not wrap/chain, and out-of-order responses settle cleanly
+  convView.setAttribute('data-cascade-id', CID_B);
+  win.location.pathname = `/c/${CID_B}`;
+  const p3 = inst.refreshMetrics();
+  assert.equal(cdpCalls.length, 2);
+  assert.equal(win.__agPrismMetricsResolve, resolverRef, 'Overlapping CDP calls must NOT wrap/chain __agPrismMetricsResolve');
+
+  // Resolve older request #1 FIRST, then request #2
+  win.__agPrismMetricsResolve(cdpCalls[0].id, { speed: { conversationId: CID_A, context: { usedTokens: 99999, maxTokens: 200000, usedFraction: 0.5 } } });
+  win.__agPrismMetricsResolve(cdpCalls[1].id, { speed: { conversationId: CID_B, context: { usedTokens: 12345, maxTokens: 200000, usedFraction: 0.06 } } });
+  await Promise.all([p1, p3]);
+  assert.equal(inst.getDebugState().usedTokens, 12345);
+  assert.equal(win.__agPrismMetricsResolve, resolverRef);
+
+  // Unknown request IDs still forward cleanly to prior external resolver
+  win.__agPrismMetricsResolve(42, { ok: true });
+  assert.deepEqual(externalCalls, [{ rid: 42, data: { ok: true } }]);
+
+  // 3) Burst DOM mutations on body do NOT synchronously scan querySelector per mutation
+  const bodyMo = moList.find((o) => o._target === body);
+  assert.ok(bodyMo, 'mountObserver should observe document.body');
+  const qsBefore = qsCalls;
+  for (let i = 0; i < 20; i++) bodyMo._cb([]);
+  assert.equal(qsCalls, qsBefore, 'mountObserver must debounce before running DOM querySelector');
+
+  // 4) destroy() restores prior external resolver
+  inst.destroy();
+  assert.equal(win.__agPrismMetricsResolve, externalPrev, 'destroy() must restore prior __agPrismMetricsResolve');
+});
