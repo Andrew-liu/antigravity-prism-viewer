@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [2.0.10] - 2026-12-30
+
+> **Antigravity Prism Viewer `v2.0.10`（底栏 5h/7d 配额自由切换与长会话 CDP 稳定性加固版）**：新增底部额度胶囊点击 `5h` / `7d` 悬浮卡即时切换与偏好持久化，并将遥测条与统计大盘的 CDP 回调解析链路重构为无闭包链泄漏的 `Map` 单分发器，叠加同会话在途请求去重与 `mountObserver` 防抖，进一步降低长会话与空闲期渲染进程负载。
+
+### 新增功能
+- **底栏配额胶囊支持 `5h` / `7d` 一键切换与持久化**：
+  - 点击配额悬浮卡内的 `5h` 或 `7d` 窗口行即可实时切换底栏额度胶囊显示与告警阈值，自动持久化偏好至 `localStorage`；当选中分组缺少周额度数据时自动安全回退至 `5h` 窗口。
+
+### 缺陷修复与稳定性加固
+- **消除遥测条与统计大盘 CDP 回调闭包链泄漏**：
+  - 将 `src/runtime/telemetry-strip.js`（`__agPrismMetricsResolve`）与 `src/runtime/dashboard-client.js`（`__agPrismDashboardResolve`）从重叠/超时场景下可能持续串联的 `prev` 闭包链重构为单一稳定分发器 + `Map<id, { t, r }>`，`destroy()` 时统一清理挂起定时器并还原既有外部处理器。
+- **遥测轮询在途去重与 `mountObserver` 防抖**：
+  - 为 `fetchMetricsOnce()` 增加按 `conversationId` 隔离的在途 Promise 复用，避免定时轮询、开卡刷新与会话切换触发重复并发请求；为 `document.body` 的 `mountObserver` 增加 `160ms` 前置防抖与隐藏态跳过守卫，减少高频 DOM 变更下的同步 `querySelector` 开销。
+
 ## [2.0.9] - 2026-12-25
 
 > **Antigravity Prism Viewer `v2.0.9`（宿主汉化彻底退役精简版 · ADR-009）**：鉴于 Antigravity 官方客户端现已原生内置中文界面支持，本版本彻底退役并删除插件侧宿主 UI 汉化通道（Channel 4 `hostI18n` 与 Channel 4.5 `swarmI18n`），减重近 **680 KB** 词典与注入代码并消除与官方中文文案的潜在冲突；同时完整保留插件自身 UI（设置面板、光学统计大盘、底部四图标悬浮卡）的简中 / 繁中 / 英文三语切换。
